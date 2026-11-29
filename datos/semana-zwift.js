@@ -18,7 +18,7 @@
     "total": 296,
     "sesiones": [
       {
-        "id": "rod-1",
+        "id": "s11-1",
         "t": "Rodillo 1 de 4",
         "min": 55,
         "pts": 42,
@@ -92,10 +92,12 @@
         "pct": 73,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "el pulso manda hasta 135",
-        "nota": "Arranque del bloque. Liso, centro de tu Z2. SI AMANECES CON EL REPOSO EN 52 O MAS: bajas con el boton - y me lo dices. Lo que buscamos esta semana es dormir mejor."
+        "nota": "Arranque del bloque. Liso, centro de tu Z2. SI AMANECES CON EL REPOSO EN 52 O MAS: bajas con el boton - y me lo dices. Lo que buscamos esta semana es dormir mejor.",
+        "dia": "2026-11-30",
+        "corto": "Bici"
       },
       {
-        "id": "rod-2",
+        "id": "s11-2",
         "t": "Rodillo 2 de 4",
         "min": 60,
         "pts": 49,
@@ -184,10 +186,12 @@
         "pct": 75,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "el pulso manda hasta 137",
-        "nota": "El bloque grande de Z2 antes de la carrera. Su deriva se compara con el 4,9 % del 26-nov. Mañana es la carrera: no aprietes de mas."
+        "nota": "El bloque grande de Z2 antes de la carrera. Su deriva se compara con el 4,9 % del 26-nov. Mañana es la carrera: no aprietes de mas.",
+        "dia": "2026-12-01",
+        "corto": "Bici"
       },
       {
-        "id": "rod-3",
+        "id": "s11-3",
         "t": "Carrera Amateur · Cerro de San Pedro",
         "min": 50,
         "pts": 75,
@@ -200,10 +204,12 @@
         "pct": null,
         "persigue": "La carrera de la semana: sustituye a la sesión de intensidad o a la larga, y si llegas a tope a tu umbral te recalibra el FTP.",
         "pulso": "a tope en la subida final: ahi el pulso tiene que llegar a tu umbral (158) o mas",
-        "nota": "TU PRIMERA CARRERA y tu primera calibracion. En el simulador: catalogo, Cerro de San Pedro desde Guadalix de la Sierra (unos 46'), Carrera con bots, Categoria 5 · Amateur. Calienta 10' antes. Si en los ultimos 20' vas a tope y el pulso llega a 155 o mas, te recalibra el FTP solo. Si el lunes o el martes amaneces con el reposo en 52 o mas: carrera a ritmo, sin ir a tope, y me lo dices."
+        "nota": "TU PRIMERA CARRERA y tu primera calibracion. En el simulador: catalogo, Cerro de San Pedro desde Guadalix de la Sierra (unos 46'), Carrera con bots, Categoria 5 · Amateur. Calienta 10' antes. Si en los ultimos 20' vas a tope y el pulso llega a 155 o mas, te recalibra el FTP solo. Si el lunes o el martes amaneces con el reposo en 52 o mas: carrera a ritmo, sin ir a tope, y me lo dices.",
+        "dia": "2026-12-02",
+        "corto": "🏁 Carrera"
       },
       {
-        "id": "rod-4",
+        "id": "s11-4",
         "t": "Rodillo 3 de 4",
         "min": 50,
         "pts": 35,
@@ -277,10 +283,12 @@
         "pct": 70,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "el pulso manda hasta 130",
-        "nota": "Suave, de recuperar la carrera. Sin apretar nada."
+        "nota": "Suave, de recuperar la carrera. Sin apretar nada.",
+        "dia": "2026-12-03",
+        "corto": "Bici"
       },
       {
-        "id": "largo",
+        "id": "s11-5",
         "t": "Rodillo largo",
         "min": 120,
         "pts": 95,
@@ -444,7 +452,9 @@
         "pct": 72,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "por debajo de 135 ppm",
-        "nota": "El largo de la semana. La grupeta de 2 h derivo un 8 %: este es el que construye la base de las dos horas. Bebe cada 15'. Si la carrera salio muy cara, se puede acortar a 90'."
+        "nota": "El largo de la semana. La grupeta de 2 h derivo un 8 %: este es el que construye la base de las dos horas. Bebe cada 15'. Si la carrera salio muy cara, se puede acortar a 90'.",
+        "dia": "2026-12-04",
+        "corto": "Larga"
       }
     ]
   };

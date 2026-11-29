@@ -2290,6 +2290,7 @@
      «Caminar a buen paso», «Descanso». Los que genera la rampa sí se abrevian,
      porque son siempre los mismos cuatro. */
   function cortoBloque(s) {
+    if (s.corto) return s.corto + (s.min >= 120 ? " " + horasTxt(Math.round(s.min / 30) / 2) : (s.min ? " " + s.min + "'" : ""));   // v696: las sesiones de la semana del simulador
     if (s.dia) {
       var t = String(s.t || "").split(",")[0];
       return t + (s.min ? " " + s.min + "'" : "");
@@ -2452,8 +2453,12 @@
     var SZ = global.SEMANA_ZWIFT;
     if (SZ && SZ.desde === sem.desde && SZ.sesiones && SZ.sesiones.length) {
       SZ.sesiones.forEach(function (x) {
+        /* 29-nov-2026 (v696, Carlos: «no ha modificado el plan de la semana que viene»):
+           cada sesión trae su DÍA del plan y su nombre corto («🏁 Carrera»). Con el
+           día, la app la coloca donde dice la revisión y no por el orden de siempre. */
         out.push({ id: x.id, idv: "b" + num, t: x.t, min: x.min,
-                   fam: x.fam || "bici", pts: x.pts, largo: !!x.largo, zwift: true });
+                   fam: x.fam || "bici", pts: x.pts, largo: !!x.largo, zwift: true,
+                   dia: x.dia || undefined, corto: x.corto || undefined });
         num++;
       });
     } else {
@@ -3415,6 +3420,8 @@
      hueco: se queda sin colocar, como antes. */
   function diaParaNuevo(sem, mapa, bloque) {
     var hoy = U.hoyISO(), dias = diasDe(sem), ultimo = dias[dias.length - 1];
+    /* v696: un bloque que trae su día del plan (la semana del simulador) va a ese día si está libre de hoy en adelante */
+    if (bloque && bloque.dia && bloque.dia >= hoy && !noHabilDe(bloque.dia)) return bloque.dia;
     var libres = diasHabilesDe(sem).filter(function (f) { return f >= hoy && f !== ultimo; });
     if (!libres.length) return null;
     var b = bolsilloDe(sem) || [], carga = {}, misma = {};
@@ -3555,7 +3562,7 @@
       bl.forEach(function (x) {
         if (rep[x.id] === iso) lista.push({ t: x.t, min: x.min, fam: x.fam, largo: x.largo,
                                             pts: x.pts, modo: x.modo,
-                                            dia: x.dia, bid: x.id });
+                                            dia: x.dia, corto: x.corto, bid: x.id });
       });
     } else if (exc) {
       lista = exc.map(function (s) { return { t: s.t, min: s.min }; });
