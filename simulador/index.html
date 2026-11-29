@@ -15,7 +15,7 @@ if (window.THREE) { (()=>{var be=Object.create;var pe=Object.defineProperty;var 
    Mapa 2D, perfil, datos, rivales y tramos funcionan igual; el 3D enseña un vídeo de demostración.
    Para probar: ?ligero=1 fuerza el modo ligero y ?3d=1 lo quita. */
 window.LIGERO = /[?&]ligero=1/.test(location.search) || (!/[?&]3d=1/.test(location.search) && !matchMedia('(any-pointer: fine)').matches);
-if (!LIGERO) document.write(['modelos','vegetacion','texturas','edificios','edificios-extra','iglesias','animales','huevos','coches','rios','riberas','vias','modelos-extra','bici','ambientes','lugares','sitios'].map(f => '<script src="recursos/' + f + '.js"><\/script>').join(''));
+if (!LIGERO) document.write(['modelos','vegetacion','texturas','edificios','edificios-extra','iglesias','animales','huevos','coches','coches-q','rios','riberas','vias','modelos-extra','bici','ambientes','lugares','sitios'].map(f => '<script src="recursos/' + f + '.js"><\/script>').join(''));
 </script>
 <script src="recursos/rutas.js"></script>
 <script src="recursos/circuitos.js"></script>
@@ -388,7 +388,7 @@ if (!LIGERO) document.write(['modelos','vegetacion','texturas','edificios','edif
 </style>
 </head>
 <body>
-<h1>Simulador · Reproductor de sesiones <span class="sub">v352 · arroyo del Nacimiento y río de Alboreca, hasta el Henares en Alcuneza, con arboleda de ribera espesa · v351: los rivales giran plato y ruedas con los pies; ruedas con borrón al rodar rápido · v350: caballos y ovejas · v349: hitos apoyados en el suelo que se ve; el tren donde la vía va pegada · v348: «Ver una carrera» empieza siempre en el catálogo, como «Rodar», y la carrera se elige por categoría (6 Cicloturista … 1 Pro); Sigüenza: baldosa sólo junto a las casas; ríos sin cortes · v347: «Mi semana» con la carrera de la semana y días flexibles · v346: carreras y grupetas por categoría; v338 · el tren sale siempre que hay vía paralela, en tu sentido y algo más rápido que el pelotón; herraduras sin trozos de asfalto que las cortan; v337 · ríos sin cortes; rutas del catálogo sin entradas en vía muerta (Riofrío); v336 · los gemelos de los bots pedalean; ramas sin flotar; ermita sin reflejo; cerca de la ruta ya no quedan cajas lisas: se visten con más margen o se quitan; v335 · estaciones de tren en los pueblos con vía (Sigüenza…); v334 · pasos a nivel: las barreras bajan y las luces parpadean cuando pasa un tren; v333 · paso a nivel: la vía llega hasta la calzada; v332 · cruces con la vía: paso a nivel siempre que la diferencia sea de hasta 7 m; v331 · cruces con la vía: pasos a nivel con barreras y puentes; v330 · «Ver carrera»: sin temblores con imágenes desiguales (dron en Riofrío); v329 · más edificios vestidos (cuestas, manzanas y edificios grandes); v328 · edificios públicos, gasolineras y bares de carretera nuevos; capas: B para confirmar y arranque solo a los 6 s; v327 · granjas: pajares, tenadas, silos, vaquerías, palomares y heniles; v326 · chalets: siete tipos (con tu casa de pueblo); v325 · v324 · catedral de Sigüenza; v323 · iglesias y ermitas nuevas: con textura, torre o espadaña con campanas, ábside, pórtico; v322 · subiendo ya no se cae nadie: el riesgo de caída depende de la velocidad en la curva; v321 · las vallas publicitarias ya no parpadean; fuera las 77 «rotondas» falsas de las medias vueltas; v320 · carreteras de alrededor grises/marrones, continuas y unidas en los cruces; cinco formas de árbol sin hojas; la caída dice «el barro» en tierra; v319 · nombres sobre los corredores: duran más y se leen a distancia; v318 · Ventosilla: 40 casas del mapa del IGN y sabinares hasta Las Casas Altas; v317 · el mapa de elegir ruta se acerca con la rueda y se arrastra; v316 · castillo de Sigüenza (Parador) en su sitio; v315 · casas de pueblo nuevas (7 tipos, tradicionales y nuevas); San Bartolomé y la finca de Carlos en Ventosilla; v314: modelos de la finca y la iglesia; v313: naves industriales nuevas; v312 · bloque de pisos renovado: rótulos, balconeras, ático; v311: curvas: te sales o te caes si entras pasado; lluvia; águilas sobre la carretera; v310: todos los animales a 2–25 m del borde de la carretera; v309: más animales junto a la carretera; baches, parches y desgaste en el asfalto; v308: cenital y dron por el centro de la carretera, sin saltitos de lado; los bots solo cabecean reventados o en pájara; v307: carga un 40 % más rápida (misma escena); v306: bruma azulada a lo lejos; v305: troncos de robles y chopos metidos en la copa; v304: pedaleo con teclado sin pisar las teclas del Play (vatios: + − y Mayús+1…5); v303: con el pedaleo de teclado, B y Z contestan a «¿Terminar?»; v302: salida neutralizada sin tirones; v301: sin tirones dentro de grupos grandes; opciones fijadas con B y movidas con ← → en los dos sentidos; v300: tu cámara sin temblor al pedalear; bancos paralelos a la carretera y más gente; v299: molinos de viento de Olmedillas; v298: ninguna farola ni señal en mitad de la calzada; v297: nada de árboles ni piedras sobre las vías del tren; v296: árboles de calle cuando la carretera pasa entre casas; v295: bloques de ciudad: ventanas distintas, balcones, portales de madera, cornisa e impostas; v294: casas con canalón, antena, macetones, poyo, farol y leña; v293: árboles con hojas y corteza, hierba en las cunetas y grava en el arcén; v292: sitios del IGN junto a la carretera (cuevas, fuentes, ermitas, castillos, miradores); v291: las Cuevas de Olmedillas en su barranco, y los locutores las nombran; v290: arbustos y rocas en laderas y barrancos casi vacíos; v289: pueblos con poco mapa rellenos de casas (Alboreca) y trenes por Sigüenza; v288: con un .zwo en marcha el mando vuelve a abrir el menú; v287: cuestas sin rampas falsas: la altura se promedia en ±300 m (salvo ciclocrós y critérium); v286: al volver de ×10 a ×1 ya no se para; fuera el quiosco de la curva de Recoletos y los edificios que se metían en la calzada (salida de Riaza); el catálogo abre directamente la ficha de la ruta; Cámara 6 cenital (tecla 6); bicis inclinadas con la cuesta (sin ruedas hundidas); Cibeles y Neptuno más grandes y detalladas; v285: los locutores cuentan por dónde pasa la carrera en Madrid y en qué vuelta vais; v284: puertas en las vallas donde pasa la ruta (salida del Retiro); v283: suelo llano bajo plazas y aceras de Madrid; Palacio de Cristal fuera de la pista; v282: aceras de Madrid con baldosa de cuatro tacos y sin losas montadas, plazas de granito; v281: cámara del espectador sin vaivén; corredores sin temblor cuando son muchos; v280: capas del paisaje con la tecla K; aligerado: árboles y azoteas como antes, ritmo de imágenes como antes; v279: gente de pie mirando la carretera, sin paseantes; animales quietos (zorro y lobo, cortos paseos); en el critérium solo se carga lo cercano (1,2 km; árboles 1,5 km); v278: árboles con sombra propia, más ramilletes y ramas; critérium de Madrid: curvas redondeadas, acera hasta las fachadas, escaparates distintos y portales, más gente, verjas sin huecos, copas redondas; trazado suave y rampas hasta el 8 %, pasos de cebra, parques con césped y verjas, Palacio Real, Plaza de España y Sol pavimentadas, bulevar del Prado y Recoletos, árboles de las calles, lagos hundidos, casetas de Moyano de colores, árboles menos «de bolas»</span></h1>
+<h1>Simulador · Reproductor de sesiones <span class="sub">v358 · personas de Quaternius en el público, las aceras y los pueblos (aplaudiendo, de pie, con ropa de colores); coches nuevos en el tráfico; sin árboles flotando; bloques de 3 o 4 plantas fuera de las ciudades; el pavimento de los pueblos llega sólo hasta las fachadas; orillas de los ríos con el color del suelo y el arroyo de Alboreca más estrecho · v357: animales de Quaternius (dominio público) con sus animaciones: ovejas, vacas castañas, negras y frisonas, algún toro, caballos castaños, blancos y negros, burros, ciervos, ciervas, lobos, zorros y perros · v356: todos los árboles del mismo paquete (pinos, robles, encinas, sabinas, chopos, hayas, abedules, matas y pelados): el modelo entero cerca y su «postal» lejos; sin árboles donde aún no hay suelo · v355: roble, haya y chopo de verdad junto a la carretera (paquete de deni_spa, CC-BY) · v354: Medinaceli: arco romano de tres vanos y castillo, con sillería dorada · v353: árboles revisados: arbusto sin palo, chopo más ancho, chopo sin hojas con ramas abiertas, fuera los sauces llorones · v352: arroyo del Nacimiento y río de Alboreca, hasta el Henares en Alcuneza, con arboleda de ribera espesa · v351: los rivales giran plato y ruedas con los pies; ruedas con borrón al rodar rápido · v350: caballos y ovejas · v349: hitos apoyados en el suelo que se ve; el tren donde la vía va pegada · v348: «Ver una carrera» empieza siempre en el catálogo, como «Rodar», y la carrera se elige por categoría (6 Cicloturista … 1 Pro); Sigüenza: baldosa sólo junto a las casas; ríos sin cortes · v347: «Mi semana» con la carrera de la semana y días flexibles · v346: carreras y grupetas por categoría; v338 · el tren sale siempre que hay vía paralela, en tu sentido y algo más rápido que el pelotón; herraduras sin trozos de asfalto que las cortan; v337 · ríos sin cortes; rutas del catálogo sin entradas en vía muerta (Riofrío); v336 · los gemelos de los bots pedalean; ramas sin flotar; ermita sin reflejo; cerca de la ruta ya no quedan cajas lisas: se visten con más margen o se quitan; v335 · estaciones de tren en los pueblos con vía (Sigüenza…); v334 · pasos a nivel: las barreras bajan y las luces parpadean cuando pasa un tren; v333 · paso a nivel: la vía llega hasta la calzada; v332 · cruces con la vía: paso a nivel siempre que la diferencia sea de hasta 7 m; v331 · cruces con la vía: pasos a nivel con barreras y puentes; v330 · «Ver carrera»: sin temblores con imágenes desiguales (dron en Riofrío); v329 · más edificios vestidos (cuestas, manzanas y edificios grandes); v328 · edificios públicos, gasolineras y bares de carretera nuevos; capas: B para confirmar y arranque solo a los 6 s; v327 · granjas: pajares, tenadas, silos, vaquerías, palomares y heniles; v326 · chalets: siete tipos (con tu casa de pueblo); v325 · v324 · catedral de Sigüenza; v323 · iglesias y ermitas nuevas: con textura, torre o espadaña con campanas, ábside, pórtico; v322 · subiendo ya no se cae nadie: el riesgo de caída depende de la velocidad en la curva; v321 · las vallas publicitarias ya no parpadean; fuera las 77 «rotondas» falsas de las medias vueltas; v320 · carreteras de alrededor grises/marrones, continuas y unidas en los cruces; cinco formas de árbol sin hojas; la caída dice «el barro» en tierra; v319 · nombres sobre los corredores: duran más y se leen a distancia; v318 · Ventosilla: 40 casas del mapa del IGN y sabinares hasta Las Casas Altas; v317 · el mapa de elegir ruta se acerca con la rueda y se arrastra; v316 · castillo de Sigüenza (Parador) en su sitio; v315 · casas de pueblo nuevas (7 tipos, tradicionales y nuevas); San Bartolomé y la finca de Carlos en Ventosilla; v314: modelos de la finca y la iglesia; v313: naves industriales nuevas; v312 · bloque de pisos renovado: rótulos, balconeras, ático; v311: curvas: te sales o te caes si entras pasado; lluvia; águilas sobre la carretera; v310: todos los animales a 2–25 m del borde de la carretera; v309: más animales junto a la carretera; baches, parches y desgaste en el asfalto; v308: cenital y dron por el centro de la carretera, sin saltitos de lado; los bots solo cabecean reventados o en pájara; v307: carga un 40 % más rápida (misma escena); v306: bruma azulada a lo lejos; v305: troncos de robles y chopos metidos en la copa; v304: pedaleo con teclado sin pisar las teclas del Play (vatios: + − y Mayús+1…5); v303: con el pedaleo de teclado, B y Z contestan a «¿Terminar?»; v302: salida neutralizada sin tirones; v301: sin tirones dentro de grupos grandes; opciones fijadas con B y movidas con ← → en los dos sentidos; v300: tu cámara sin temblor al pedalear; bancos paralelos a la carretera y más gente; v299: molinos de viento de Olmedillas; v298: ninguna farola ni señal en mitad de la calzada; v297: nada de árboles ni piedras sobre las vías del tren; v296: árboles de calle cuando la carretera pasa entre casas; v295: bloques de ciudad: ventanas distintas, balcones, portales de madera, cornisa e impostas; v294: casas con canalón, antena, macetones, poyo, farol y leña; v293: árboles con hojas y corteza, hierba en las cunetas y grava en el arcén; v292: sitios del IGN junto a la carretera (cuevas, fuentes, ermitas, castillos, miradores); v291: las Cuevas de Olmedillas en su barranco, y los locutores las nombran; v290: arbustos y rocas en laderas y barrancos casi vacíos; v289: pueblos con poco mapa rellenos de casas (Alboreca) y trenes por Sigüenza; v288: con un .zwo en marcha el mando vuelve a abrir el menú; v287: cuestas sin rampas falsas: la altura se promedia en ±300 m (salvo ciclocrós y critérium); v286: al volver de ×10 a ×1 ya no se para; fuera el quiosco de la curva de Recoletos y los edificios que se metían en la calzada (salida de Riaza); el catálogo abre directamente la ficha de la ruta; Cámara 6 cenital (tecla 6); bicis inclinadas con la cuesta (sin ruedas hundidas); Cibeles y Neptuno más grandes y detalladas; v285: los locutores cuentan por dónde pasa la carrera en Madrid y en qué vuelta vais; v284: puertas en las vallas donde pasa la ruta (salida del Retiro); v283: suelo llano bajo plazas y aceras de Madrid; Palacio de Cristal fuera de la pista; v282: aceras de Madrid con baldosa de cuatro tacos y sin losas montadas, plazas de granito; v281: cámara del espectador sin vaivén; corredores sin temblor cuando son muchos; v280: capas del paisaje con la tecla K; aligerado: árboles y azoteas como antes, ritmo de imágenes como antes; v279: gente de pie mirando la carretera, sin paseantes; animales quietos (zorro y lobo, cortos paseos); en el critérium solo se carga lo cercano (1,2 km; árboles 1,5 km); v278: árboles con sombra propia, más ramilletes y ramas; critérium de Madrid: curvas redondeadas, acera hasta las fachadas, escaparates distintos y portales, más gente, verjas sin huecos, copas redondas; trazado suave y rampas hasta el 8 %, pasos de cebra, parques con césped y verjas, Palacio Real, Plaza de España y Sol pavimentadas, bulevar del Prado y Recoletos, árboles de las calles, lagos hundidos, casetas de Moyano de colores, árboles menos «de bolas»</span></h1>
 <details class="sub" style="margin:-4px 0 8px"><summary style="cursor:pointer">▸ novedades anteriores</summary>v167 · 🎮 botones nuevos: Play (← → girar, ↑ ↓ inclinar, frenos zoom, A órdenes, Z pantalla limpia, Y menú, lateral dcho. clasificación) y bici (abajo izq. relevo, abajo dcha. cámara, arriba dcha. grabar, 2 s terminar); el teclado igual · v166 · 🎚 el nivel de las carreras sigue a tu FTP y tu peso (salvo que lo pongas a mano) · v165 · ☰ menú por grupos: App, TV, Actividad, Carrera, Mundo (M y luego 1–5) · 🎥 cinco cámaras; acercar/alejar en todas (rueda, RePág/AvPág, I/U), mirar arriba/abajo (; :) y cambios suaves · v164 · 🎽 cada equipo con su franja de color en el maillot · v163 · 👀 selector «Corro yo | Solo miro», velocidades ×1–×10 sin pausas, 📜 crónica al acabar, sin «Tú» ni resumen de demostración · v162 · 🏁 la sigla del equipo entre paréntesis en las clasificaciones · 👀 «Solo miro» en la configuración de carrera; velocidad ×1 ×2 ×5 · ⛰ el pelotón sube a un ritmo que aguanta (cuenta el viento) y persigue de verdad · Australia de dorado · v161: 🗣 los locutores dicen el país, no la sigla · v160: 📱 tablet: columna de datos más estrecha y paneles más pequeños · v159: 🎙 Andrés con voz de hombre · 👀 el espectador entra solo al 3D · v158: 👀 modo espectador · Susana es el 21 en tus carreras (y tú el 22 en las suyas) · v157: ☁ tu ficha y la de Susana, en todos los aparatos (repositorio privado) · v156: 🎙 dos locutores: Andrés narra y Marga comenta, con voz y texto · v155: 🔧 incidentes: pinchazos, cadena, averías y coche de equipo · v154: 🇪🇸 órdenes a tu equipo: 7 Venid conmigo · 8 Tirad · 9 Esperadme · B Tren · X Libres · v153: 🏁 finales: trenes, ataques en la subida final, farol, repecho · v152: 🚵 10 circuitos de ciclocrós por tus caminos (Cerro Almodóvar con las zetas, Vicálvaro) · v151: 🏃 fugas, metas volantes y premios de montaña, te vigilan, grupeta de cortados · v150: 🚴 60 corredores con ficha, dorsal y selección; grupos que aguantan · v149: 🛣 las vueltas por el mismo sitio se dibujan como una sola carretera · v148: ⏱ 630 segmentos cronometrados (puertos, subidas, repechos, sprints, llanos, bajadas y recorridos) · v147: 🔄 «,» y «.» giran la vista en cualquier cámara · 🙂 cuello más corto y barbilla menos saliente · (v145: muñeco nuevo, bici verde, barba; bots con dos niveles de detalle)</details>
 <div class="sub">Cierra Zwift antes de empezar. La bici pone los vatios de la sesión; tú solo pedaleas.</div>
 
@@ -4576,7 +4576,9 @@ async function ponerLugares(esc, via, TEMA, hSuelo){
       const x = o.x - 1.5 * o.dz, z = o.z + 1.5 * o.dx; if (v3.edifTapado && v3.edifTapado(x, z)) continue; if (v3.cercana && v3.cercana(x, z).d < 6) continue; if (((o.p * 7) % 100) / 100 > F + 0.15) continue;
       gente.push([POSES[(o.p >> 2) % POSES.length], { x, z, y: (v3.sobreAcera || ((x, z, y) => y))(x, z, suelo(x, z, v3.suelo ? v3.suelo(x, z) : 0) - 0.03), giro: Math.atan2(o.dx, o.dz), h: o.p * 40503 + 17 }]); }
     if (v3.paseos) for (const q of v3.paseos) { if (v3.edifTapado && v3.edifTapado(q.x, q.z)) continue; if (v3.cercana && v3.cercana(q.x, q.z).d < 7) continue; gente.push([q.h % 2 ? 'p_pie_h' : 'p_pie_m', { x: q.x, z: q.z, y: (v3.sobreAcera || ((x, z, y) => y))(q.x, q.z, suelo(q.x, q.z, v3.suelo ? v3.suelo(q.x, q.z) : 0) - 0.03), giro: q.giro, h: q.h }]); }
-    for (const [pose, p] of gente) { const M = await pieza(pose); if (!M) continue; const azar = p.h != null ? (() => { let a = p.h >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })() : Math.random; const pa = new THREE.Color(ROPA[Math.floor(azar() * 10)]), ca = new THREE.Color(ROPA[Math.floor(azar() * 10)]), pi = new THREE.Color(PIEL[Math.floor(azar() * 4)]), zap = new THREE.Color(0x222222);
+    const hayQ = !!(await cargarGenteQ()); for (const [pose, p] of gente) { const azar = p.h != null ? (() => { let a = p.h >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })() : Math.random;
+      if (hayQ) { const fq = figuraQ(azar, /saluda|anima/.test(pose)); if (fq) { fq.scale.setScalar(0.95 + azar() * 0.1); fq.position.set(p.x, p.y, p.z); fq.rotation.y = p.giro + (azar() - 0.5) * 0.8; esc.add(fq); nGente++; continue; } }
+      const M = await pieza(pose); if (!M) continue; const pa = new THREE.Color(ROPA[Math.floor(azar() * 10)]), ca = new THREE.Color(ROPA[Math.floor(azar() * 10)]), pi = new THREE.Color(PIEL[Math.floor(azar() * 4)]), zap = new THREE.Color(0x222222);
       const grp = new THREE.Group(); for (const { g } of M.partes) { const gg = g.clone(), pos = gg.getAttribute('position'), col = new Float32Array(pos.count * 3);
         for (let k = 0; k < pos.count; k++) { const f = pos.getY(k) / M.alto, c = f < 0.06 ? zap : f < 0.47 ? pa : f < 0.83 ? ca : pi; col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b; }
         gg.setAttribute('color', new THREE.BufferAttribute(col, 3)); gg.computeVertexNormals(); const me = new THREE.Mesh(gg, new THREE.MeshLambertMaterial({ vertexColors: true })); me.castShadow = true; grp.add(me); }
@@ -4687,7 +4689,7 @@ async function conCanyon(g, Kc){
     /* v351 (Carlos: «que parezca que giran las ruedas»): un disco gris translúcido dentro de cada llanta que aparece con la velocidad, como el borrón de los radios */
     try { u.canyon.discos = u.canyon.ruedas.map(r => { const s = r.b.getWorldScale(new THREE.Vector3()).x || 1, m = new THREE.Mesh(new THREE.CircleGeometry(0.285 / s, 32), new THREE.MeshBasicMaterial({ color: 0xa7adb3, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), r.eje); m.renderOrder = 2; r.b.add(m); return m; }); } catch(e) {}
-    $('credito3d').textContent = R.credito || '';
+    $('credito3d').textContent = [R.credito, window.CREDITO_ARB].filter(Boolean).join(' · ');
     log('3D: bici Canyon puesta bajo el ciclista.');
   } catch(e) { log('3D: no se pudo poner la Canyon (' + e.message + '); queda la bici dibujada.'); }
   return g;
@@ -5096,7 +5098,7 @@ async function cargarCiclista(){
     const caja = new THREE.Box3().setFromObject(env), c = caja.getCenter(new THREE.Vector3());
     env.position.set(-c.x, -caja.min.y, -c.z);
     g.userData = { mezclador: mez, vuelta: R.vuelta || 0.79, caja };
-    $('credito3d').textContent = R.credito || '';
+    $('credito3d').textContent = [R.credito, window.CREDITO_ARB].filter(Boolean).join(' · ');
     log('3D: ciclista descargado cargado.');
     return g;
   } catch(e) { log('3D: no se pudo cargar el ciclista descargado (' + e.message + '); uso el dibujado.'); return null; }
@@ -5202,7 +5204,16 @@ function dibujarRios(esc, TEMA, D){
   const agua = new THREE.Mesh(ga, new THREE.MeshStandardMaterial({ map: tex, color: 0xb8d4e4, roughness: 0.15, metalness: 0.05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }));
   agua.receiveShadow = true; esc.add(agua);
   const gr = new THREE.BufferGeometry(); gr.setAttribute('position', new THREE.Float32BufferAttribute(ra, 3)); gr.setIndex(ri); gr.computeVertexNormals();
-  const ribera = new THREE.Mesh(gr, new THREE.MeshLambertMaterial({ color: TEMA.montana ? 0x4c5a2e : 0x56622f, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+  /* v358 (Carlos: «la lámina verde» del arroyo de Alboreca): la orilla lleva la textura y el color del suelo de al lado, y sólo junto al agua se oscurece (tierra húmeda); antes era un verde liso que se veía como una lámina recortada */
+  const CS = v3.colorSuelo, MS = v3.matSuelo; let matR;
+  if (CS && MS && MS.map) { const n = ra.length / 3, col = new Float32Array(n * 3), uv = new Float32Array(n * 2), hum = new THREE.Color(TEMA.montana ? 0x4c5a2e : 0x5a6432), br = v3.brilloSuelo || 1;
+    for (let i = 0; i < n; i++) { const x = ra[i * 3], y = ra[i * 3 + 1], z = ra[i * 3 + 2], c = CS(x, z, y, 0.95, Math.round(x * 7 + z * 13)), dentro = (i % 4 === 1 || i % 4 === 2);
+      let r = Math.min(1, c[0] * br), g = Math.min(1, c[1] * br), b = Math.min(1, c[2] * br); if (dentro) { r = r * 0.35 + hum.r * 0.65; g = g * 0.35 + hum.g * 0.65; b = b * 0.35 + hum.b * 0.65; }
+      col.set([r, g, b], i * 3); uv[i * 2] = x / 22; uv[i * 2 + 1] = z / 22; }
+    gr.setAttribute('color', new THREE.BufferAttribute(col, 3)); gr.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    matR = new THREE.MeshLambertMaterial({ vertexColors: true, map: MS.map, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }); }
+  else matR = new THREE.MeshLambertMaterial({ color: TEMA.montana ? 0x4c5a2e : 0x56622f, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
+  const ribera = new THREE.Mesh(gr, matR);
   ribera.receiveShadow = true; esc.add(ribera);
   v3.aguaTex = tex; log('3D: ' + nRios + ' ríos y arroyos dibujados.');
 }
@@ -5477,6 +5488,33 @@ function moverTren(dt, aqui, dRuta){
 }
 
 // v227 (Carlos: modelos de Sketchfab que trajo él): tranvía CAF Urbos, locomotora de vapor y personas low poly (recursos/modelos-extra.js)
+/* v358 (Carlos: «toma estos caracteres»): personas de Quaternius (dominio público), cuatro hombres y cuatro mujeres; cada figura es la persona congelada en una postura
+   (quieta, aplaudiendo o de pie), con ropa y piel de colores al azar. Las usan el público, las aceras y los pueblos; si el fichero no llega, siguen las de antes */
+async function cargarGenteQ(){ if (cargarGenteQ.r !== undefined) return cargarGenteQ.r;
+  try { if (!(window.RECURSOS_SIM && RECURSOS_SIM.genteQ)) await cargarScript('recursos/gente-q.js'); const R = {};
+    for (const [k, d] of Object.entries(RECURSOS_SIM.genteQ)) R[k] = await new Promise((ok, mal) => new GLTFLoaderSim().parse(b64aBuffer(d.glb), '', ok, mal));
+    log('3D: personas de Quaternius: ' + Object.keys(R).length + '.'); return cargarGenteQ.r = R; }
+  catch(e) { log('3D: sin personas de Quaternius (' + e.message + ')'); return cargarGenteQ.r = null; } }
+const ROPA_Q = [0x2f4b7c, 0xa8322a, 0x2e7d4f, 0xc9a227, 0x6c3f8e, 0x34495e, 0xd9772b, 0xe8e6e0, 0x1f8a7a, 0x7f8c8d, 0x9b2335, 0x3b5f8a, 0xd4c3a3, 0x4a4a4a],
+  PANT_Q = [0x1d2633, 0x2b2b2b, 0x3a4f6e, 0x5c4a36, 0x6b6b66, 0x223a5e, 0xb9ab8c], PIEL_Q = [0xf1c9a5, 0xe8b98f, 0xd9a273, 0xc68642, 0x8d5524], PELO_Q = [0x1a120c, 0x2b1d12, 0x4a3020, 0x6b4a2a, 0x8c8279, 0xc9b28a];
+function posturaQ(k, pose, t){ const C = posturaQ.c || (posturaQ.c = {}), key = k + '|' + pose + '|' + t; if (C[key]) return C[key]; const gl = cargarGenteQ.r && cargarGenteQ.r[k]; if (!gl) return null;
+  const o = clonarConEsqueleto(gl.scene), mez = new THREE.AnimationMixer(o), cl = gl.animations.find(a => a.name === pose) || gl.animations.find(a => a.name === 'Idle'); if (cl) { mez.clipAction(cl).play(); mez.setTime(cl.duration * t); }
+  o.updateMatrixWorld(true); const v = new THREE.Vector3(), partes = [], bb = new THREE.Box3();
+  o.traverse(m => { if (!m.isMesh) return; if (m.isSkinnedMesh) m.skeleton.update(); const g0 = m.geometry, p = g0.attributes.position, pos = new Float32Array(p.count * 3);
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (m.isSkinnedMesh) m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); pos.set([v.x, v.y, v.z], i * 3); bb.expandByPoint(v); }
+    const base = new THREE.BufferGeometry(); base.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const idx = g0.index ? Array.from(g0.index.array) : [...Array(p.count).keys()];
+    const mats = [].concat(m.material), grupos = g0.groups.length ? g0.groups : [{ start: 0, count: idx.length, materialIndex: 0 }];
+    for (const G of grupos) { const g = base.clone(); g.setIndex(idx.slice(G.start, G.start + G.count)); const gg = g.toNonIndexed(); gg.computeVertexNormals(); partes.push({ geo: gg, mat: mats[G.materialIndex] || mats[0] }); } });
+  const alto = bb.max.y - bb.min.y, cx = (bb.max.x + bb.min.x) / 2, cz = (bb.max.z + bb.min.z) / 2, s = (/^Female/.test(k) ? 1.66 : 1.76) / (pose === 'Idle' || pose === 'Clapping' ? alto : alto);
+  for (const P of partes) { P.geo.translate(-cx, -bb.min.y, -cz); P.geo.scale(s, s, s); }
+  return C[key] = { partes, alto: alto * s }; }
+function vestirQ(mat, rnd){ const n = mat.name || '', m = new THREE.MeshLambertMaterial({ color: mat.color ? mat.color.clone() : 0xffffff, side: THREE.DoubleSide });
+  const azar = L => L[Math.floor(rnd() * L.length)];
+  if (/Skin/i.test(n)) m.color.setHex(azar(PIEL_Q)); else if (/Pant/i.test(n)) m.color.setHex(azar(PANT_Q)); else if (/Shirt|Dress|Jacket|Tank/i.test(n)) m.color.setHex(azar(ROPA_Q)); else if (/^Hair$/i.test(n)) m.color.setHex(azar(PELO_Q)); else if (/Shoe/i.test(n)) m.color.setHex(0x1e1e1e);
+  return m; }
+const POSES_Q = [['Idle', 0.1], ['Idle', 0.45], ['Idle', 0.8], ['Clapping', 0.2], ['Clapping', 0.65], ['Standing', 0.0]];
+function figuraQ(rnd, animo){ const R = cargarGenteQ.r; if (!R) return null; const ks = Object.keys(R), k = ks[Math.floor(rnd() * ks.length)], L = animo ? POSES_Q.slice(3) : POSES_Q.slice(0, 3), [pose, t] = L[Math.floor(rnd() * L.length)], P = posturaQ(k, pose, t); if (!P) return null;
+  const g = new THREE.Group(), cache = new Map(); for (const pt of P.partes) { const nm = pt.mat.name || pt.mat.uuid; if (!cache.has(nm)) cache.set(nm, vestirQ(pt.mat, rnd)); const me = new THREE.Mesh(pt.geo, cache.get(nm)); me.castShadow = true; g.add(me); } return g; }
 async function cargarModelosExtra(){
   if (window._mExtra) return window._mExtra; const R = window.RECURSOS_SIM && RECURSOS_SIM.extra; if (!R || typeof GLTFLoaderSim === 'undefined') return null;
   const leer = async k => (await new Promise((ok, mal) => new GLTFLoaderSim().parse(b64aBuffer(R[k].glb), '', ok, mal)));
@@ -5510,6 +5548,11 @@ async function cargarModelosExtra(){
         for (const pz of g2.piezas) { pz.geo.translate(-pie.x, -pie.y, -pie.z); const k = pz.mat.uuid; if (!porMat.has(k)) porMat.set(k, { mat: pz.mat, geos: [] }); porMat.get(k).geos.push(pz.geo); }
         return { alto: (g2.b.max.y - g2.b.min.y) * esc2, partes: [...porMat.values()].map(x => { const mt = x.mat.clone(); mt.side = THREE.DoubleSide; return { mats: variantesRopa(mt, 2), geo: unirGeos(x.geos).scale(esc2, esc2, esc2) }; }) }; });   /* por las dos caras; y 3 colores de ropa por persona */
     } catch(e) { log('3D: personas: ' + e.message); }
+  try { if (await cargarGenteQ()) { const out = []; let sem = 11; const rnd = () => { sem = (sem * 16807) % 2147483647; return sem / 2147483647; };
+      for (const k of Object.keys(cargarGenteQ.r)) for (const [pose, t] of POSES_Q.slice(2)) { const P = posturaQ(k, pose, t); if (!P) continue; const porMat = new Map();
+        for (const pt of P.partes) { const nm = pt.mat.name || pt.mat.uuid; if (!porMat.has(nm)) porMat.set(nm, { mat: pt.mat, geos: [] }); porMat.get(nm).geos.push(pt.geo); }
+        out.push({ alto: P.alto, partes: [...porMat.values()].map(x => ({ mats: [0, 1, 2].map(() => vestirQ(x.mat, rnd)), geo: x.geos.length > 1 ? unirGeos(x.geos) : x.geos[0] })) }); }
+      if (out.length) { M.gente = out; log('3D: público con ' + out.length + ' figuras de Quaternius.'); } } } catch(e) { log('3D: público de Quaternius: ' + e.message); }
   window._mExtra = M; return M;
 }
 function variantesRopa(mat, n){ const out = [mat]; const img = mat.map && mat.map.image; if (!img || !img.width) return out;
@@ -7076,6 +7119,14 @@ function matGranitoAcu(){ if (TEX_EDIF._granAcu) return TEX_EDIF._granAcu;   /* 
     for (let k = 0; k < 5200; k++) { const v = R() < 0.5 ? 40 : 250; g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v - 10) + ',' + (R() * 0.13) + ')'; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); }
     for (let k = 0; k < 40; k++) { g.fillStyle = 'rgba(' + (R() < 0.5 ? '70,72,58' : '150,140,96') + ',' + (0.05 + R() * 0.08) + ')'; g.beginPath(); g.arc(R() * w, R() * h, 4 + R() * 14, 0, 6.283); g.fill(); } });
   return TEX_EDIF._granAcu = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide }); }
+function matArenisca(){ if (TEX_EDIF._arenisca) return TEX_EDIF._arenisca;   /* v354 (Carlos: «dale textura a Medinaceli»): arenisca dorada pareja, sillares de distinto largo, juntas finas y manchas de desgaste (arco y castillo de Medinaceli) */
+  const t = texEdif('arenisca', 256, 256, (g, w, h) => { let a = 7121; const R = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; g.fillStyle = '#b8996c'; g.fillRect(0, 0, w, h);
+    for (let r = 0; r < 8; r++) { let x = -R() * 50; while (x < w) { const bw = 44 + R() * 56, v = R() * 26 - 13, k = R(), c = k < 0.15 ? [204 + v, 176 + v, 128 + v] : k < 0.3 ? [230 + v, 210 + v, 168 + v] : [218 + v, 194 + v, 150 + v];
+        g.fillStyle = 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')'; const xx = Math.max(0, x + 1), x1 = Math.min(w, x + bw - 1); g.fillRect(xx, r * 32 + 1, x1 - xx, 30); if (x + bw > w) g.fillRect(0, r * 32 + 1, x + bw - w - 1, 30);
+        g.fillStyle = 'rgba(255,250,235,0.12)'; g.fillRect(xx, r * 32 + 1, x1 - xx, 3); g.fillStyle = 'rgba(80,60,30,0.10)'; g.fillRect(xx, r * 32 + 27, x1 - xx, 4); x += bw; } }
+    for (let k = 0; k < 6000; k++) { const v = R() < 0.5 ? 60 : 250; g.fillStyle = 'rgba(' + v + ',' + (v - 10) + ',' + (v - 30) + ',' + (R() * 0.12) + ')'; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); }
+    for (let k = 0; k < 30; k++) { g.fillStyle = 'rgba(' + (R() < 0.6 ? '120,96,60' : '240,225,190') + ',' + (0.05 + R() * 0.08) + ')'; g.beginPath(); g.arc(R() * w, R() * h, 6 + R() * 18, 0, 6.283); g.fill(); } });
+  return TEX_EDIF._arenisca = new THREE.MeshLambertMaterial({ map: t, vertexColors: true, side: THREE.DoubleSide }); }
 function matSillarRojo(){ if (TEX_EDIF._sillR) return TEX_EDIF._sillR;   /* sillería dorada con sillares rojizos sueltos y en manchas, como en las fotos */
   const t = texEdif('sillarRojo', 192, 192, (g, w, h) => { let a = 1966; const R = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; g.fillStyle = '#d6bfa6'; g.fillRect(0, 0, w, h);
     for (let r = 0; r < 6; r++) for (let x = -(r % 2) * 32 - 64; x < w + 64; x += 64) { const v = R() * 30 - 15, rojo = R() < 0.24;
@@ -7616,6 +7667,31 @@ function arreglarSimetria(sm){ const B = sm.skeleton.bones, inv = sm.skeleton.bo
   for (let k = 0; k < si.count; k++) { const x = vv.fromBufferAttribute(pos, k).applyMatrix4(sm.bindMatrix).getComponent(eje) - mid;   /* el vértice, en el mismo espacio que los huesos */ if (Math.abs(x) < sep * 0.08) continue; const quiere = Math.sign(x) === sL ? 'L' : 'R';
     for (let c = 0; c < si.itemSize; c++) { const b = B[si.getComponent(k, c)]; if (!b) continue; const l = lado(b.name); if (!l || l === quiere) continue; const j = idx.get(gemelo(b.name)); if (j == null) continue; si.setComponent(k, c, j); n++; } }
   if (n) si.needsUpdate = true; return n; }
+/* v356 (Carlos: «los caballos son raros», «las ovejas podría mejorarse» y sus modelos de Quaternius, dominio público): oveja, vaca, toro, caballo, burro, ciervo, cierva, lobo, zorro y perro
+   con su modelo y sus animaciones (andar, quieto, comer); colores distintos por variante. Si el fichero no llega, siguen los hechos por código */
+const ANIMQ = { oveja: { m: ['oveja', 'oveja', 'oveja'], alto: 1.05, tintes: [null, { 'White.002': 0xd8cfbf }, { 'White.002': 0xb9ad98 }] },
+  vaca: { m: ['vaca', 'vaca', 'vacaFrisona', 'toro'], alto: [1.45, 1.45, 1.45, 1.55], tintes: [null, { Main: 0x161412, Main_Light: 0x3a352f, Muzzle: 0x2a201a }, null, null] },
+  caballo: { m: ['caballoCastano', 'caballo', 'caballoCastano', 'burro'], alto: [1.7, 1.7, 1.7, 1.35], tintes: [null, null, { Main: 0x161311, Main_Dark: 0x0c0a08, Main_Light: 0x2a2622 }, null] },
+  ciervo: { m: ['ciervo'], alto: 1.9 }, cierva: { m: ['cierva'], alto: 1.35 }, lobo: { m: ['lobo'], alto: 0.85 }, zorro: { m: ['zorro'], alto: 0.5 },
+  perro: { m: ['perro', 'perroLobo', 'perro'], alto: [0.6, 0.7, 0.6], tintes: [null, null, { Main: 0x2a2520 }] } };
+async function cargarAnimalesQ(){ if (cargarAnimalesQ.r !== undefined) return cargarAnimalesQ.r;
+  try { if (!(window.RECURSOS_SIM && RECURSOS_SIM.animalesQ)) await cargarScript('recursos/animales-q.js'); const R = {};
+    for (const [k, d] of Object.entries(RECURSOS_SIM.animalesQ)) R[k] = await new Promise((ok, mal) => new GLTFLoaderSim().parse(b64aBuffer(d.glb), '', ok, mal));
+    log('3D: animales de Quaternius: ' + Object.keys(R).join(', ') + '.'); return cargarAnimalesQ.r = R; }
+  catch(e) { log('3D: sin animales de Quaternius (' + e.message + ')'); return cargarAnimalesQ.r = null; } }
+function modeloQ(esp, v){ const A = ANIMQ[esp], R = cargarAnimalesQ.r; if (!A || !R) return null; const i = (v || 0) % A.m.length, k = A.m[i], gl = R[k]; if (!gl) return null;
+  const clave = 'q:' + esp + ':' + i; if (cacheModelos[clave]) return cacheModelos[clave];
+  const { SkeletonUtils } = THREE; const m = clonarConEsqueleto(gl.scene), tinte = A.tintes && A.tintes[i];
+  m.traverse(o => { if (!o.isMesh) return; o.castShadow = true; o.frustumCulled = false; if (tinte) o.material = [].concat(o.material).map(x => tinte[x.name] != null ? Object.assign(x.clone(), { color: new THREE.Color(tinte[x.name]) }) : x).reduce((a, x, j, L) => L.length > 1 ? L : x, null); });
+  const env = new THREE.Group(), g = new THREE.Group(); env.add(m); g.add(env);
+  const clip = re => gl.animations.find(a => re.test(a.name)), ren = (c, n) => { if (!c) return null; const x = c.clone(); x.name = n; return x; };
+  const clips = [ren(clip(/^Walk$/), 'andar'), ren(clip(/^Idle$/), 'quieto'), ren(clip(/^Eating$/) || clip(/^Idle\.00[12]$/) || clip(/^Idle$/), 'comer')].filter(Boolean);
+  const mez = new THREE.AnimationMixer(m); const q = clips.find(c => c.name === 'quieto'); if (q) { mez.clipAction(q).play(); mez.update(0.01); } m.updateMatrixWorld(true);
+  m.traverse(o => { if (o.isSkinnedMesh) { o.skeleton.update(); o.boundingBox = null; } });
+  const c1 = new THREE.Box3().setFromObject(env), alto = Array.isArray(A.alto) ? A.alto[i] : A.alto; env.scale.setScalar(alto / Math.max(0.01, c1.getSize(new THREE.Vector3()).y)); env.updateMatrixWorld(true);
+  const c2 = new THREE.Box3().setFromObject(env), cc = c2.getCenter(new THREE.Vector3()); env.position.set(-cc.x, -c2.min.y, -cc.z); mez.stopAllAction();
+  const P = PROC_DISENOS[esp] ? procModelo(esp, 0) : null;
+  return cacheModelos[clave] = { g, clips, vuela: false, anda: true, vel: P ? P.vel : 1 }; }
 async function modeloAnimal(k, fuente){
   const clave = 'a:' + (fuente || 'animales') + ':' + k; if (cacheModelos[clave]) return cacheModelos[clave];
   const d = RECURSOS_SIM[fuente || 'animales'][k];
@@ -7942,19 +8018,19 @@ async function decorarReal(esc, D){
       const aw = mez.clipAction(M.clips.find(c => c.name === 'andar')), ai = mez.clipAction(M.clips.find(c => c.name === (pausa || 'quieto')) || M.clips.find(c => c.name === 'quieto')); aw.play(); ai.play(); ai.setEffectiveWeight(0);
       if (esc_) g2.scale.setScalar(esc_); g2.position.set(cx, hT(cx, cz), cz); g2.rotation.y = Math.atan2(dx, dz); esc.add(g2);
       /* v279 (Carlos: «los animales, un movimiento de cabeza, o un desplazamiento corto en el caso del zorro y el lobo»): los demás se quedan en su sitio con la animación de estar quietos */
-      if (!corto) { aw.setEffectiveWeight(0); ai.setEffectiveWeight(1); } v3.fauna.push({ g: g2, mez, anda: corto, aw, ai, cx, cz, dx, dz, L: corto ? Math.min(L, 7) : L, v: M.vel, P: corto ? P + 3 : P, t: t0, lat }); };
+      if (!corto) { aw.setEffectiveWeight(0); ai.setEffectiveWeight(1); } v3.fauna.push({ g: g2, mez, anda: corto, aw, ai, cx, cz, dx, dz, L: corto ? Math.min(L, 7) : L, v: M.vel, P: corto ? P + 3 : P, t: t0, lat, esp }); };
     const libreDe = (x, z) => { if (cercana(x, z).d <= 5.5) return false; const e = bordeA(x, z); return e >= 2 && e <= 25 && !(v3.edifTapado && v3.edifTapado(x, z)); };   /* v310: dentro de la franja de 2 a 25 m del borde */
     const tangente = (x, z) => { const c = cercana(x, z), a = via[Math.max(0, c.i - 2)], b = via[Math.min(via.length - 1, c.i + 2)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / L, (b.z - a.z) / L]; };
     /* v271 (Carlos, 26-nov: «hagamos nuestros animales, todos»): cada especie con su modelo propio, su tramo y su costumbre (los de pasto pacen en las paradas) */
-    const COSTUMBRE = { oveja: [3, 8, 'comer', 8, 20, 3], vaca: [3, 8, 'comer', 10, 25, 3], caballo: [5, 12, 'comer', 8, 20, 3], ciervo: [8, 16, 'comer', 5, 12, 1], cierva: [8, 16, 'comer', 5, 12, 1], jabali: [8, 16, 'comer', 4, 10, 1],
+    const COSTUMBRE = { oveja: [3, 8, 'comer', 8, 20, 3], vaca: [3, 8, 'comer', 10, 25, 4], caballo: [5, 12, 'comer', 8, 20, 4], ciervo: [8, 16, 'comer', 5, 12, 1], cierva: [8, 16, 'comer', 5, 12, 1], jabali: [8, 16, 'comer', 4, 10, 1],
       lobo: [14, 26, 'quieto', 3, 8, 1], conejo: [2, 5, 'comer', 4, 10, 2], gallina: [2, 5, 'comer', 3, 8, 3], gallo: [2, 5, 'comer', 3, 8, 1], perro: [6, 14, 'quieto', 3, 8, 3] };   /* [L mín, L máx, pausa, P mín, P máx, variantes] */
-    const GRANDE = { conejo: 1.4, gallina: 1.4, gallo: 1.4 };
+    const GRANDE = { conejo: 1.4, gallina: 1.4, gallo: 1.4 }; await cargarAnimalesQ();
     for (const o of FAU) { const esp = ESPA[o.p >> 4]; if (!COSTUMBRE[esp]) continue; if (cercana(o.x, o.z).d > 250) continue;
       let sa = (Math.imul(Math.round(o.x * 10), 2246822519) ^ Math.imul(Math.round(o.z * 10), 3266489917)) >>> 0; const R = () => { sa = (sa + 0x6D2B79F5) | 0; let t = Math.imul(sa ^ (sa >>> 15), 1 | sa); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const [l0, l1, pausa, p0, p1, nv] = COSTUMBRE[esp], n = o.p & 15;
       for (let j = 0; j < n; j++) { const a = R() * 6.28, dx = Math.cos(a), dz = Math.sin(a), L = l0 + R() * (l1 - l0), x = o.x + (R() - 0.5) * (n > 1 ? 14 : 0), z = o.z + (R() - 0.5) * (n > 1 ? 14 : 0), v = Math.floor(R() * nv), t0 = R() * 40, P = p0 + R() * (p1 - p0);
         if (!libreDe(x - dx * L / 2, z - dz * L / 2) || !libreDe(x + dx * L / 2, z + dz * L / 2) || !libreDe(x, z)) continue;
-        andante(procModelo(esp, v), x, z, dx, dz, L, t0, 0, P, pausa, GRANDE[esp], esp); } }
+        andante(modeloQ(esp, v) || procModelo(esp, v % 3), x, z, dx, dz, L, t0, 0, P, pausa, GRANDE[esp], esp); } }
     for (const o of FAU) { const esp = ESPA[o.p >> 4]; if (!['cuervo', 'aguila'].includes(esp)) continue; if (cercana(o.x, o.z).d > 250) continue;
       let sa = (Math.imul(Math.round(o.x * 10), 2654435761) ^ Math.imul(Math.round(o.z * 10), 40503)) >>> 0; const R = () => { sa = (sa + 0x6D2B79F5) | 0; let t = Math.imul(sa ^ (sa >>> 15), 1 | sa); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
       const M = procModelo(esp, 0), n = o.p & 15, cx = o.x, cz = o.z, ag = esp === 'aguila';
@@ -7966,7 +8042,7 @@ async function decorarReal(esc, D){
       if (esp === 'paseo') { const [dx, dz] = tangente(o.x, o.z), L = 36, t0 = R() * 60, P = 3 + R() * 4; if (!libreDe(o.x - dx * 18, o.z - dz * 18) || !libreDe(o.x + dx * 18, o.z + dz * 18)) continue;
         continue; }   /* v279: sin personas paseando el perro */
       if (esp === 'gato' || esp === 'zorro') { for (let j = 0; j < n; j++) { const a = R() * 6.28, dx = Math.cos(a), dz = Math.sin(a), L = esp === 'gato' ? 5 + R() * 6 : 14 + R() * 14, x = o.x + (R() - 0.5) * 8, z = o.z + (R() - 0.5) * 8;
-          if (!libreDe(x - dx * L / 2, z - dz * L / 2) || !libreDe(x + dx * L / 2, z + dz * L / 2) || !libreDe(x, z)) continue; andante(procModelo(esp, Math.floor(R() * 3)), x, z, dx, dz, L, R() * 30, 0, 2 + R() * 6, undefined, undefined, esp); } continue; }
+          if (!libreDe(x - dx * L / 2, z - dz * L / 2) || !libreDe(x + dx * L / 2, z + dz * L / 2) || !libreDe(x, z)) continue; { const vv = Math.floor(R() * 3); andante((esp === 'zorro' && modeloQ(esp, vv)) || procModelo(esp, vv), x, z, dx, dz, L, R() * 30, 0, 2 + R() * 6, undefined, undefined, esp); } } continue; }
       if (esp === 'paloma') { const M = procModelo('paloma', 0), cx = o.x, cz = o.z; for (let j = 0; j < n; j++) { const g2 = clonarConEsqueleto(M.g), mez = new THREE.AnimationMixer(g2.children[0].children[0]), ac = mez.clipAction(M.clips.find(c => c.name === 'volar')); ac.play(); ac.time = R() * 0.2;
           g2.scale.setScalar(1.6); esc.add(g2); v3.fauna.push({ g: g2, mez, vuela: true, frente: true, cx, cz, y0: hT(cx, cz) + 10 + R() * 10, r: 8 + R() * 10, w: 0.45 * (R() < 0.5 ? -1 : 1), fase: R() * 6.28 }); } continue; }
       if (esp === 'gorrion') { const M = procModelo('gorrion', 0); for (let j = 0; j < n; j++) { const x = o.x + (R() - 0.5) * 6, z = o.z + (R() - 0.5) * 6; if (!libreDe(x, z)) continue;
@@ -8043,13 +8119,13 @@ function crearTrafico(esc){
   if (R) {
     const hayCarretera = !ruta.tramos || !v3.tema.real || ruta.tramos.ruta.tramos.runs.some(r => RUTAS_SIM.SUP[r[1]] === 'carretera');
     if (hayCarretera) for (let k = 0; k < nCoche; k++) v3.coches.push({ g: null, d: 0, sentido: -1, v: 0, vivo: false, espera: Math.random() * 20 });
-    v3.modelosCoche = Object.keys(R).filter(k => v3.tema.montana ? true : !R[k].monte || k === 'suv');
+    v3.modelosCoche = Object.keys(R).filter(k => (v3.tema.montana ? true : !R[k].monte || k === 'suv') && k !== 'q_policia'); if (R.q_policia && Math.random() < 0.5) v3.modelosCoche.push('q_policia');   /* la policía, de vez en cuando */
   }
 }
 async function modeloCoche(k){
   const clave = 'c:' + k; if (cacheModelos[clave]) return cacheModelos[clave];
   const d = RECURSOS_SIM.coches[k], gl = await new Promise((ok, mal) => new GLTFLoaderSim().parse(b64aBuffer(d.glb), '', ok, mal));
-  const m = gl.scene, env = new THREE.Group(); env.add(m); m.updateMatrixWorld(true);
+  const m = gl.scene, env = new THREE.Group(); env.add(m); if (d.zArriba) m.rotation.x = -Math.PI / 2; m.updateMatrixWorld(true);   /* v358: los de Quaternius vienen con el eje Z hacia arriba */
   let caja = new THREE.Box3().setFromObject(m), t = caja.getSize(new THREE.Vector3());
   if (t.x > t.z) m.rotation.y = Math.PI / 2;                  // que lo largo vaya en el eje de la marcha
   m.updateMatrixWorld(true); caja = new THREE.Box3().setFromObject(m); t = caja.getSize(new THREE.Vector3());
@@ -8338,6 +8414,49 @@ function geoPuerta(P){ let sxx = 0, szz = 0, sxz = 0; for (const [x, z] of P) { 
   for (const sv of [-1, 1]) O.caja(-1.1, 1.1, H - 0.2, H + 2.2, sv * (Wd / 2 - 0.2) - 0.08, sv * (Wd / 2 - 0.2) + 0.08, tono(0x8a7f6c));   /* escudo */
   for (const u of [-5.6, -3.4, 3.4, 5.6]) { O.caja(u - 0.25, u + 0.25, H - 0.5, H + 0.8, -0.25, 0.25, piedra); O.caja(u - 0.12, u + 0.12, H + 0.8, H + 1.6, -0.12, 0.12, tono(0xd8ae5a)); }   /* remates */
   return geoFin(O.out); }
+/* v354 (Carlos, con fotos: «el arco es así?»): el arco romano de Medinaceli tiene TRES vanos (uno central grande y dos laterales bajos), es de arenisca dorada,
+   con moldura en los arranques y cornisa arriba; antes salía la puerta genérica (un vano, blanca, con escudo y remates dorados) */
+function geoArcoMedinaceli(P){ let sxx = 0, szz = 0, sxz = 0; for (const [x, z] of P) { sxx += x * x; szz += z * z; sxz += x * z; } const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz), O = obraLocal(ang);
+  const piedra = tono(0xfbf3e6), piedra2 = tono(0xe9dcc6), oscura = tono(0xf1e6d2), L = 13.2, Wd = 2.2, H = 8.1;
+  const cen = curvaArco(-2.7, 2.7, 3.6, 2.7, 16), izq = curvaArco(-5.55, -3.65, 2.65, 0.95, 10), der = curvaArco(3.65, 5.55, 2.65, 0.95, 10);
+  const huecos = [cen, izq, der].map(a => a.map(([u, y]) => [u, Math.max(y, 0)]));
+  for (const sg of [-1, 1]) O.cara(sg * Wd / 2, [[-L / 2, -0.6], [L / 2, -0.6], [L / 2, H], [-L / 2, H]], huecos, piedra, sg);
+  for (const a of [cen, izq, der]) for (let k = 0; k < a.length - 1; k++) { const [ua, ya] = a[k], [ub, yb] = a[k + 1]; if (Math.hypot(ub - ua, yb - ya) < 1e-3) continue; const um = (ua + ub) / 2, c = (a[0][0] + a[a.length - 1][0]) / 2;
+    O.quad([ua, ya, -Wd / 2], [ub, yb, -Wd / 2], [ub, yb, Wd / 2], [ua, ya, Wd / 2], piedra2, [c, Math.max(ya, yb) - 5, 0]); }   /* intradós y jambas */
+  for (const sg of [-1, 1]) O.quad([sg * L / 2, -0.6, -Wd / 2], [sg * L / 2, -0.6, Wd / 2], [sg * L / 2, H, Wd / 2], [sg * L / 2, H, -Wd / 2], piedra, [0, H / 2, 0]);   /* testeros */
+  O.caja(-L / 2, L / 2, H - 0.01, H, -Wd / 2, Wd / 2, piedra);
+  O.caja(-L / 2 - 0.25, L / 2 + 0.25, H - 0.55, H - 0.15, -Wd / 2 - 0.25, Wd / 2 + 0.25, piedra2);   /* cornisa */
+  O.caja(-L / 2 - 0.12, L / 2 + 0.12, H - 1.75, H - 1.5, -Wd / 2 - 0.12, Wd / 2 + 0.12, piedra2);   /* moldura bajo el ático */
+  for (const [u0, u1] of [[-L / 2 - 0.08, -2.75], [2.75, L / 2 + 0.08]]) O.caja(u0, u1, 3.5, 3.72, -Wd / 2 - 0.08, Wd / 2 + 0.08, piedra2);   /* impostas del arco central */
+  for (const u of [-6.35, -3.15, 3.15, 6.35]) for (const sv of [-1, 1]) O.caja(u - 0.28, u + 0.28, -0.6, H - 1.75, sv * Wd / 2 - (sv > 0 ? 0 : 0.1), sv * Wd / 2 + (sv > 0 ? 0.1 : 0), oscura);   /* pilastras planas */
+  for (const sv of [-1, 1]) for (const u of [-4.6, 4.6]) O.caja(u - 1.1, u + 1.1, 4.4, 5.9, sv * Wd / 2 - (sv > 0 ? 0 : 0.05), sv * Wd / 2 + (sv > 0 ? 0.05 : 0), oscura);   /* hornacinas (marcas de los relieves perdidos) */
+  return geoFin(O.out); }
+/* v354 (Carlos: «dale textura a Medinaceli»): coordenadas de textura proyectadas según hacia dónde mira cada cara (un sillar mide lo mismo en todas) */
+function uvPlanar(g, s){ s = s || 3; const P = g.getAttribute('position'), U = new Float32Array(P.count * 2), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+  for (let i = 0; i + 2 < P.count; i += 3) { a.fromBufferAttribute(P, i); b.fromBufferAttribute(P, i + 1); c.fromBufferAttribute(P, i + 2); n.subVectors(b, a).cross(c.clone().sub(a)); const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    for (let k = 0; k < 3; k++) { const q = [a, b, c][k]; let u, v; if (ay >= ax && ay >= az) { u = q.x; v = q.z; } else if (ax >= az) { u = q.z; v = q.y; } else { u = q.x; v = q.y; } U[(i + k) * 2] = u / s; U[(i + k) * 2 + 1] = v / s; } }
+  g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); return g; }
+const CASTILLO_MEDINACELI = { lat: 41.17443, lon: -2.43482, pueblo: [41.1716, -2.4335] };
+/* v354 (Carlos, con fotos): castillo de Medinaceli: planta cuadrada de sillería sin ventanas, torres redondas en tres esquinas y la del homenaje (rectangular, más alta) en la que mira al pueblo; una sola puerta */
+function geoCastilloMedinaceli(P, haciaPueblo){ let cx = 0, cz = 0; for (const [x, z] of P) { cx += x; cz += z; } cx /= P.length; cz /= P.length;
+  let sxx = 0, szz = 0, sxz = 0; for (const [x, z] of P) { sxx += (x - cx) ** 2; szz += (z - cz) ** 2; sxz += (x - cx) * (z - cz); } const ang = 0.5 * Math.atan2(2 * sxz, sxx - szz), ca = Math.cos(ang), sa = Math.sin(ang);
+  let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity; for (const [x, z] of P) { const u = (x - cx) * ca + (z - cz) * sa, v = -(x - cx) * sa + (z - cz) * ca; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+  const O = obraLocal(ang), hu = Math.max(14, Math.min(30, (u1 - u0) / 2)), hv = Math.max(14, Math.min(30, (v1 - v0) / 2)), e = 2.2, H = 10, oc = (u1 + u0) / 2, ov = (v1 + v0) / 2;
+  const muro = tono(0xf7efe2), muro2 = tono(0xe8dcc8), puerta = tono(0x4a3424);
+  const pu = haciaPueblo ? haciaPueblo[0] * ca + haciaPueblo[1] * sa : 1, pv = haciaPueblo ? -haciaPueblo[0] * sa + haciaPueblo[1] * ca : 1, su = pu >= 0 ? 1 : -1, sv = pv >= 0 ? 1 : -1;   /* esquina que mira al pueblo */
+  const U0 = oc - hu, U1 = oc + hu, V0 = ov - hv, V1 = ov + hv;
+  O.caja(U0, U1, -1.5, H, V0, V0 + e, muro); O.caja(U0, U1, -1.5, H, V1 - e, V1, muro); O.caja(U0, U0 + e, -1.5, H, V0, V1, muro); O.caja(U1 - e, U1, -1.5, H, V0, V1, muro);
+  O.caja(U0 + e, U1 - e, -1.5, 0.3, V0 + e, V1 - e, muro2);   /* patio */
+  const ku = su > 0 ? U1 : U0, kv = sv > 0 ? V1 : V0, kw = 13, kd = 11;   /* torre del homenaje */
+  O.caja(Math.min(ku, ku - su * kw), Math.max(ku, ku - su * kw), -1.5, 15, Math.min(kv, kv - sv * kd), Math.max(kv, kv - sv * kd), muro);
+  const cil = (u, v, r, h) => { const n = 16; for (let k = 0; k < n; k++) { const a0 = k / n * 6.2832, a1 = (k + 1) / n * 6.2832, A = [u + r * Math.cos(a0), v + r * Math.sin(a0)], B = [u + r * Math.cos(a1), v + r * Math.sin(a1)];
+      O.quad([A[0], -1.5, A[1]], [B[0], -1.5, B[1]], [B[0], h, B[1]], [A[0], h, A[1]], muro, [u, h / 2, v]); O.tri([u, h, v], [A[0], h, A[1]], [B[0], h, B[1]], muro2, [u, h - 5, v]); } };
+  for (const [cu, cv] of [[U0, V0], [U1, V0], [U0, V1], [U1, V1]]) { if (Math.sign(cu - oc) === su && Math.sign(cv - ov) === sv) continue; cil(cu, cv, 3.4, 11.5); }
+  /* la puerta, en arco, en el lienzo largo que mira al pueblo, a un tercio desde la torre redonda */
+  { const vf = sv > 0 ? V1 + 0.03 : V0 - 0.03, uc = oc - su * hu * 0.35, ar = curvaArco(uc - 1.0, uc + 1.0, 2.2, 1.0, 8);
+    for (let k = 1; k < ar.length - 2; k++) { const [ua, ya] = ar[k], [ub, yb] = ar[k + 1]; O.tri([uc, 0, vf], [ua, ya, vf], [ub, yb, vf], puerta, [uc, 1.5, vf - sv]); }
+    O.quad([uc - 1.0, 0, vf], [uc + 1.0, 0, vf], [uc + 1.0, 2.2, vf], [uc - 1.0, 2.2, vf], puerta, [uc, 1.1, vf - sv]); }
+  const g = geoFin(O.out); g.translate(0, 0, 0); return g; }
 function geoRuinas(o){ const O = obraLocal((o.rumbo || 0) * Math.PI / 180), L = o.largo || 30, W = o.ancho || 22, e = 1.8, d = o.drop || 1; let sem = 9137; const rnd = () => { sem = (sem * 16807) % 2147483647; return sem / 2147483647; };
   const muro = (u0, v0, u1, v1) => { const Lm = Math.hypot(u1 - u0, v1 - v0), n = Math.max(2, Math.round(Lm / 1.6)), du = (u1 - u0) / n, dv = (v1 - v0) / n;
     for (let k = 0; k < n; k++) { const h = rnd() < 0.18 ? 0.4 + rnd() * 0.6 : 2.5 + rnd() * 5.5; if (rnd() < 0.08) continue; const ua = u0 + du * k, va = v0 + dv * k, col = tono(0xb8ae9a, (rnd() - 0.5) * 0.08);
@@ -8857,6 +8976,10 @@ function despejarRect(cx, cz, lx, lz, fx, fz, u0, u1, w0, w1){ if (!v3.zonasArb)
     for (let t = 0; t < L.length; t += 2) { const o = L[t], k = L[t + 1]; o.getMatrixAt(k, m4); const e = m4.elements; if (e[0] === 0 && e[5] === 0) continue; const dx = e[12] - cx, dz = e[14] - cz, u = dx * lx + dz * lz, w = dx * fx + dz * fz;
       if (u > u0 && u < u1 && w > w0 && w < w1) { o.setMatrixAt(k, cero); tocados.add(o); } } }
   for (const o of tocados) o.instanceMatrix.needsUpdate = true; }
+/* v358 (Carlos, Sigüenza: «ese edificio blanco… no pega»): fuera de las ciudades grandes (más de 40.000 habitantes) los bloques son de 3 o 4 plantas, y nunca más de 5 */
+function ciudadGrandeEn(X, Z){ const C = ciudadGrandeEn.c || (ciudadGrandeEn.c = (window.RECURSOS_SIM && RECURSOS_SIM.nucleosGrandes && v3.aXZ) ? RECURSOS_SIM.nucleosGrandes.filter(n => n[3] > 40000).map(([n, la, lo, pop]) => { const q = v3.aXZ(la, lo); return { x: q.x, z: q.z, R: pop > 1000000 ? 12000 : 3000 }; }) : []);
+  return C.some(g => Math.hypot(g.x - X, g.z - Z) < g.R); }
+function plantasBloque(lv, h0, X, Z){ if (ciudadGrandeEn(X, Z)) return Math.max(3, Math.min(14, lv || (5 + (h0 >> 3) % 4))); return Math.max(2, Math.min(5, lv || (3 + (h0 >> 3) % 2))); }
 function vestirEdificio(tipo, lv, P, hR, acum, prof = 0){
   // rectángulo mínimo que la envuelve (probando la dirección de cada lado)
   let area = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; area += a[0] * b[1] - b[0] * a[1]; } area = Math.abs(area) / 2; if (area < 25) return false;
@@ -8873,7 +8996,7 @@ function vestirEdificio(tipo, lv, P, hR, acum, prof = 0){
     for (const [ax, az] of [[ux, uz], [-ux, -uz], [-uz, ux], [uz, -ux]]) { const dd = ax * tx + az * tz; if (dd > best) { best = dd; fx = ax; fz = az; } } } else if (h0 % 2) { fx = -fx; fz = -fz; }
   const lx = fz, lz = -fx, extX = Math.abs(lx * ux + lz * uz) > 0.5 ? mejor.w : mejor.d, extZ = Math.abs(lx * ux + lz * uz) > 0.5 ? mejor.d : mejor.w;
   // v272: las hileras largas (casas pegadas, bloques en línea) se parten en tramos y cada tramo es un modelo distinto
-  let lista = fam === 'bloque' ? Array.from({ length: 8 }, (_, i) => { const pl = Math.max(3, Math.min(14, lv || (5 + (h0 >> 3) % 4))); return ['bloque_' + (i + 1) + '_' + pl, { gen: 'bloque', seed: i + 1, min: pl, max: pl }]; }) : FAMILIAS_EDIF[fam]();
+  let lista = fam === 'bloque' ? Array.from({ length: 8 }, (_, i) => { const pl = plantasBloque(lv, h0, X, Z); return ['bloque_' + (i + 1) + '_' + pl, { gen: 'bloque', seed: i + 1, min: pl, max: pl }]; }) : FAMILIAS_EDIF[fam]();
   /* v329 (Carlos: «vamos con ello» — que los modelos que hay se pongan donde fallaban): las medidas típicas son la media de la familia (no la del primero),
      y si una pieza no cabe se prueba con una o dos piezas más a lo ancho o a lo largo antes de rendirse */
   const todos = lista.map(([k, d]) => modeloGen(k, d)), anchoMed = todos.reduce((s, M) => s + M.ancho, 0) / todos.length, fondoMed = todos.reduce((s, M) => s + M.fondo, 0) / todos.length, minE = fam === 'nave' || fam === 'granja' ? 0.4 : 0.45;
@@ -8979,9 +9102,10 @@ function geoEdificios(ed, hR, base){ const O = obraEdif(), mats = matsCasa(), C 
       O.caja('liso', cx - ax - 0.05, y0 + 5.05, cz - az - 0.05, cx + ax + 0.05, y0 + 5.35, cz + az + 0.05, C(0xc8102e), 1, 1, true);
       for (const [sx, sz] of [[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.5], [0.6, 0.5]]) O.caja('liso', cx + sx * ax - 0.2, y0 - 0.5, cz + sz * az - 0.2, cx + sx * ax + 0.2, y0 + 5, cz + sz * az + 0.2, C(0xdedede));
       k++; continue; }
+    if (tipo === 'ruina' && v3.aXZ) { let x = 0, z = 0; for (const [a, b] of P) { x += a; z += b; } x = x / P.length + acum.base.x; z = z / P.length + acum.base.z; const q = v3.aXZ(CASTILLO_MEDINACELI.lat, CASTILLO_MEDINACELI.lon); if (Math.hypot(x - q.x, z - q.z) < 45) continue; }   /* v354: ahí va el castillo de Medinaceli, con su modelo */
     if (tipo === 'monumento' || tipo === 'ruina') { monumentoOSM(O, P, yb, ym, h0, tipo === 'ruina', area); k++; continue; }   /* v340 */
     const E = ESTILO_EDIF[tipo] || ESTILO_EDIF.casa, mat = E.mat[(h0 >> 5) % E.mat.length], col = mat === 'revoco' || mat === 'chapa' ? C(E.pal[h0 % E.pal.length]) : blanco;
-    const pl = E.H ? 1 : Math.min(30, lv || E.pl(area, h0)), H = E.H ? E.H : pl * E.hp + 0.4, cp = carp[(h0 >> 3) % carp.length], su = TEX_M[mat] || 1.5;
+    const pl = E.H ? 1 : /^bloque/.test(tipo) ? (() => { let x = 0, z = 0; for (const [a, b] of P) { x += a; z += b; } return plantasBloque(lv, h0, x / P.length + acum.base.x, z / P.length + acum.base.z); })() : Math.min(30, lv || E.pl(area, h0)), H = E.H ? E.H : pl * E.hp + 0.4, cp = carp[(h0 >> 3) % carp.length], su = TEX_M[mat] || 1.5;
     let lado = -1, Lmax = 0; for (let i = 0; i < P.length; i++) { const L = Math.hypot(P[(i + 1) % P.length][0] - P[i][0], P[(i + 1) % P.length][1] - P[i][1]); if (L > Lmax) { Lmax = L; lado = i; } }
     for (let i = 0; i < P.length; i++) { const [x1, z1] = P[i], [x2, z2] = P[(i + 1) % P.length], L = Math.hypot(x2 - x1, z2 - z1); if (L < 0.2) continue;
       O.quad(mat, [x1, ym - 1, z1], [x2, ym - 1, z2], [x2, yb + H, z2], [x1, yb + H, z1], col, su, su);
@@ -9086,7 +9210,7 @@ function apartarDeRuta(h, holgura){ if (h._apartado || !v3.cercana || !v3.via ||
   h.lat += dLa; h.lon += dLo; mov(h.planta); mov(h.agua); mov(h.monumento); (h.lineas || []).forEach(mov); log('3D: ' + (h.nombre || h.tipo) + ' apartado ' + Math.hypot(dx, dz).toFixed(1) + ' m de la ruta.'); }
 /* v339 (Carlos, Segovia: «hay que quitar hierba y pavimentar como hicimos en Madrid»): calle de ciudad = dentro de un núcleo grande y con al menos dos edificios del mapa
    entre 1 y 30 m del borde de la calzada en 60 m de calle, a ese lado. Devuelve por punto de la vía: bit 1 = lado izquierdo (s = +1), bit 2 = derecho (s = -1) */
-function ladosUrbanos(){ const nE = v3.edifCel ? v3.edifCel.size : 0; if (v3.urb && v3.urb.via === v3.via && v3.urb.nE === nE) return v3.urb.L; const via = v3.via, N = via ? via.length : 0, L = new Uint8Array(N); v3.urb = { via, L, nE }; if (!N || !v3.edifCel || !v3.aXZ) return L;
+function ladosUrbanos(){ const nE = v3.edifCel ? v3.edifCel.size : 0; if (v3.urb && v3.urb.via === v3.via && v3.urb.nE === nE) return v3.urb.L; const via = v3.via, N = via ? via.length : 0, L = new Uint8Array(N), FI = new Float32Array(N), FD = new Float32Array(N); v3.urb = { via, L, nE, FI, FD }; if (!N || !v3.edifCel || !v3.aXZ) return L;
   const GR = ((window.RECURSOS_SIM && RECURSOS_SIM.nucleosGrandes) || []).map(([n, la, lo, pop]) => { const q = v3.aXZ(la, lo); return { x: q.x, z: q.z, R: pop > 1000000 ? 12000 : pop > 40000 ? 2500 : 1500, ciudad: pop > 40000 }; });
   { const LG = window.RECURSOS_SIM && RECURSOS_SIM.lugares; if (LG && LG.pueblos) for (const [n, la, lo, tp, pob] of LG.pueblos) if ((pob || 0) >= 3000) { const q = v3.aXZ(la, lo); if (isFinite(q.x)) GR.push({ x: q.x, z: q.z, R: Math.min(1500, 400 + pob * 0.08) }); } }   /* v339 (Carlos: «también en pueblos grandes como Sigüenza»): pueblos de más de 3.000 habitantes */
   if (!GR.length) return L; const G = new Map(), C = 25, k = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C);
@@ -9094,12 +9218,12 @@ function ladosUrbanos(){ const nE = v3.edifCel ? v3.edifCel.size : 0; if (v3.urb
   if (!G.size) return L;
   const ciu = new Uint8Array(N); for (let i = 0; i < N; i++) { const v = via[i]; ciu[i] = GR.some(g => g.ciudad && Math.hypot(g.x - v.x, g.z - v.z) < g.R) ? 1 : 0; }
   for (let i = 0; i < N; i++) { const v = via[i], a = via[Math.max(0, i - 1)], b = via[Math.min(N - 1, i + 1)]; let tx = b.x - a.x, tz = b.z - a.z; const Lt = Math.hypot(tx, tz) || 1; tx /= Lt; tz /= Lt;
-    const an = anchoEn(v.d); let nI = 0, nD = 0; const cx = Math.floor(v.x / C), cz = Math.floor(v.z / C);
-    for (let p = -2; p <= 2; p++) for (let q = -2; q <= 2; q++) for (const [x, z] of (G.get((cx + p) + ',' + (cz + q)) || [])) { const dx = x - v.x, dz = z - v.z, u = dx * tx + dz * tz, w = -dx * tz + dz * tx; if (Math.abs(u) > 30) continue; const lat = Math.abs(w) - an; if (lat < 1 || lat > 30) continue; if (w > 0) nI++; else nD++; }
+    const an = anchoEn(v.d); let nI = 0, nD = 0, mI = 99, mD = 99; const cx = Math.floor(v.x / C), cz = Math.floor(v.z / C);
+    for (let p = -2; p <= 2; p++) for (let q = -2; q <= 2; q++) for (const [x, z] of (G.get((cx + p) + ',' + (cz + q)) || [])) { const dx = x - v.x, dz = z - v.z, u = dx * tx + dz * tz, w = -dx * tz + dz * tx; if (Math.abs(u) > 30) continue; const lat = Math.abs(w) - an; if (lat < 1 || lat > 30) continue; if (w > 0) { nI++; mI = Math.min(mI, lat); } else { nD++; mD = Math.min(mD, lat); } }
     if (nI + nD < 2) continue;
     /* v348 (Carlos, Sigüenza: «en las zonas sin casas demasiado pavimentado»): en CIUDAD (núcleos grandes) se pavimentan los dos lados, como pidió en Segovia;
        en un PUEBLO, 28 m sólo del lado con casas y al otro una acera de 3 m. Bits: 1/2 = pavimento a la izquierda/derecha, 4/8 = sólo acera */
-    if (ciu[i]) L[i] = 3; else L[i] = (nI ? 1 : 4) | (nD ? 2 : 8); }
+    if (ciu[i]) { L[i] = 3; FI[i] = FD[i] = 28; } else { L[i] = (nI ? 1 : 4) | (nD ? 2 : 8); FI[i] = nI ? Math.max(3, Math.min(28, mI - 5)) : 3; FD[i] = nD ? Math.max(3, Math.min(28, mD - 5)) : 3; } }   /* v358 (Carlos, Sigüenza: «la explanada gris»): en pueblo, el pavimento llega hasta las fachadas (el centro de la casa más cercana menos 5 m), no 28 m por encima de prados y plazas */
   /* huecos de menos de 90 m entre manzanas: en ciudad, pavimento; en pueblo, sólo acera */
   { let ult = -1; for (let i = 0; i < N; i++) if (L[i]) { if (ult >= 0 && i - ult > 1 && via[i].d - via[ult].d < 90) for (let k = ult + 1; k < i; k++) L[k] = (ciu[k] && ciu[i] && ciu[ult]) ? 3 : 12; ult = i; } }
   return L; }
@@ -9127,6 +9251,12 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
           G.position.set(g_.x - Math.cos(g_.ang) * 2.1 * s, (lo_ + hi) / 2 - 0.1, g_.z + Math.sin(g_.ang) * 2.1 * s); G.rotation.y = g_.ang; return G; }
         const me = mallaIglesia({ L: g_.L, W: g_.W, tipo: g_.tipo, seed: g_.seed, drop: hi - lo_ + 0.6, lat: la });   /* v323: la zona decide el estilo (toledano al sur, románico de sillería al norte) */
         me.position.set(g_.x, hi - 0.15, g_.z); me.rotation.y = g_.ang; me.castShadow = me.receiveShadow = calidad().sombra; return me; } }); }
+  // v354: el castillo de Medinaceli, con su planta de OSM (la «ruina» grande del extremo oeste del cerro)
+  { const CM = CASTILLO_MEDINACELI, q = v3.aXZ(CM.lat, CM.lon); if (isFinite(q.x) && C.dentro(q.x, q.z)) L.push({ k: 'castilloMed', x: q.x, z: q.z, r: 60, nombre: 'Castillo de Medinaceli', hacer: () => {
+      let P = null; if (v3.edifCel) for (const c of v3.edifCel.values()) for (const e of c.l) { if (!e[2] || e[2].length < 3) continue; let x = 0, z = 0; for (const [a, b] of e[2]) { x += a; z += b; } x /= e[2].length; z /= e[2].length; if (Math.hypot(x - q.x, z - q.z) < 30) { P = e[2].map(([a, b]) => [a - q.x, b - q.z]); break; } }
+      if (!P) P = [[-20, -20], [20, -20], [20, 20], [-20, 20]]; const pb = v3.aXZ(CM.pueblo[0], CM.pueblo[1]), dir = [pb.x - q.x, pb.z - q.z];
+      let lo_ = Infinity; for (const [x, z] of P.concat([[0, 0]])) lo_ = Math.min(lo_, hVis(q.x + x, q.z + z));
+      const me = new THREE.Mesh(uvPlanar(geoCastilloMedinaceli(P, dir), 4), matArenisca()); me.position.set(q.x, lo_ + 0.2, q.z); me.castShadow = me.receiveShadow = calidad().sombra; log('3D: castillo de Medinaceli en su sitio.'); return me; } }); }
   // v316: monumentos singulares hechos a mano (el castillo de Sigüenza), en el sitio de su planta de OSM
   for (const S of SINGULARES_MONUMENTO) { const q = v3.aXZ(S.lat, S.lon); if (!C.dentro(q.x, q.z)) continue;
     L.push({ k: 'hito', x: q.x, z: q.z, r: 60, hacer: () => { const G = grupoSingular(S.gen()), a = S.giro, fx = Math.sin(a), fz = Math.cos(a); let lo_ = Infinity;
@@ -9164,9 +9294,9 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
         log('3D: ' + h.nombre + ' en su sitio.'); return me; } }); continue; }
     if ((h.tipo === 'puente' || h.tipo === 'puerta') && h.planta) { const P = h.planta.map(([la, lo]) => { const p = v3.aXZ(la, lo); return [p.x - q.x, p.z - q.z]; }), r = Math.max(...P.map(([x, z]) => Math.hypot(x, z)));
       L.push({ k: h.tipo, x: q.x, z: q.z, r, nombre: h.nombre, hacer: () => { let lo_ = Infinity, hi = -Infinity; for (const [x, z] of P.concat([[0, 0]])) { const hh = hVis(q.x + x, q.z + z); lo_ = Math.min(lo_, hh); hi = Math.max(hi, hh); }
-        let g; if (h.tipo === 'puerta') g = geoPuerta(P); else { const alto = Math.max(h.estilo === 'rey' ? 6 : 8, hi - lo_), r = (h.eje || 0) * Math.PI / 180;   /* eje: rumbo en grados (0 norte, 90 este) */
+        let g, matT = null; if (h.tipo === 'puerta') { if (/Medinaceli/.test(h.nombre || '')) { g = uvPlanar(geoArcoMedinaceli(P), 4); matT = matArenisca(); } else g = geoPuerta(P); } else { const alto = Math.max(h.estilo === 'rey' ? 6 : 8, hi - lo_), r = (h.eje || 0) * Math.PI / 180;   /* eje: rumbo en grados (0 norte, 90 este) */
           g = geoPuente(P, { arcos: h.arcos, estilo: h.estilo, alto, drop: 2, eje: h.eje == null ? null : Math.atan2(-Math.cos(r), Math.sin(r)) }); }
-        const me = new THREE.Mesh(g, C.hitos.mat); me.position.set(q.x, h.tipo === 'puerta' ? hVis(q.x, q.z) : Math.max(lo_, hi - Math.max(h.estilo === 'rey' ? 6 : 8, hi - lo_)), q.z); me.castShadow = me.receiveShadow = calidad().sombra; log('3D: ' + h.nombre + ' en su sitio.'); return me; } }); continue; }
+        const me = new THREE.Mesh(g, matT || C.hitos.mat); me.position.set(q.x, h.tipo === 'puerta' ? hVis(q.x, q.z) : Math.max(lo_, hi - Math.max(h.estilo === 'rey' ? 6 : 8, hi - lo_)), q.z); me.castShadow = me.receiveShadow = calidad().sombra; log('3D: ' + h.nombre + ' en su sitio.'); return me; } }); continue; }
     if (h.tipo === 'muralla' || h.tipo === 'plaza' || h.tipo === 'torre') { const loc = arr => arr.map(([la, lo]) => { const p = v3.aXZ(la, lo); return [p.x - q.x, p.z - q.z]; });
       const lineas = (h.lineas || [h.planta]).map(loc), todos = [].concat(...lineas), r = Math.max(20, ...todos.map(([x, z]) => Math.hypot(x, z)));
       L.push({ k: h.tipo, x: q.x, z: q.z, r, nombre: h.nombre, hacer: () => { const base = hVis(q.x, q.z), hR = (x, z) => hVis(q.x + x, q.z + z) - base;
@@ -9203,7 +9333,7 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
           if (Math.hypot(w.x - v.x, w.z - v.z) < 0.05) continue; const [tvx, tvz] = nrm(i), [twx, twz] = nrm(i + 1), an = t.sup === 'paseo' ? 2.0 : 4.35;
           for (const s of [-1, 1]) { const amb = s < 0 ? t.izq : t.der, soloAcera = !crit && !(URB[i] & (s > 0 ? 1 : 2)) && !!(URB[i] & (s > 0 ? 4 : 8)); if (crit ? amb !== 'barrio' : !(URB[i] & (s > 0 ? 5 : 10))) continue;
             const col = (p, o, tx, tz) => [p.x - tz * o * s, p.z + tx * o * s], Y = (p, o, x, z) => o <= an + 0.31 ? p.y + 0.2 : hVis(x, z);   /* v283: la acera va sobre el suelo, que ahí ya es llano */
-            const fila = soloAcera ? [an, an + 0.3, an + 3] : [an, an + 0.3, an + 3, an + 10, an + 20, an + 28];
+            const lim = crit ? 28 : ((s > 0 ? (v3.urb && v3.urb.FI) : (v3.urb && v3.urb.FD)) || [])[i] || 28, fila = soloAcera ? [an, an + 0.3, an + 3] : [an, an + 0.3, an + 3, an + 10, an + 20, an + 28].filter(o => o <= an + lim + 0.01).concat(lim > 3 && ![3, 10, 20, 28].includes(lim) ? [an + lim] : []);
             for (let k = 0; k < fila.length - 1; k++) { const o0 = fila[k], o1 = fila[k + 1], [x00, z00] = col(v, o0, tvx, tvz), [x01, z01] = col(w, o0, twx, twz), [x10, z10] = col(v, o1, tvx, tvz), [x11, z11] = col(w, o1, twx, twz);
               const ix = x01 - x00, iz = z01 - z00, ox = x11 - x10, oz = z11 - z10; if (ix * ox + iz * oz <= 0.05 * Math.hypot(ix, iz) * Math.hypot(ox, oz)) continue;   /* plegado: se da la vuelta */
               if (k > 0 && ajena((x00 + x11) / 2, (z00 + z11) / 2, v.d, (o0 + o1) / 2)) continue;
@@ -9224,7 +9354,6 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
 /* v279 (prueba con Carlos: en el critérium se cargaba todo porque el circuito cabe entero en el radio de 4,5 km): en circuitos de ciudad, sitios fijos hasta 1,2 km y árboles hasta 1,5 km */
 function radiosCiudad(){ const r = typeof ruta !== 'undefined' && ruta.tramos && ruta.tramos.ruta; return r && r.crit ? { sitios: 1200, arboles: 1500 } : null; }
 function actualizarHitos(cx, cz, presupuestoMs){ const C = v3.trozos; if (!C || !v3.escena) return; const RC = radiosCiudad(), H = listaHitos(), R = RC ? Math.min(C.radio, RC.sitios) : C.radio, t0 = performance.now(), capaDe = k => k === 'edificios' || k === 'barrio' ? 'edificios' : k === 'senales' ? 'senales' : k === 'acera' ? null : 'monumentos';
-  if (RC && v3.zonasArb) for (const z of v3.zonasArb) z.im.visible = Math.hypot(z.x - cx, z.z - cz) < RC.arboles + 500;
   for (let i = 0; i < H.lista.length; i++) { const h = H.lista[i], d = Math.hypot(h.x - cx, h.z - cz) - h.r, vivo = H.vivos.get(i);
     if (vivo === undefined && d < R) { { const cp = capaDe(h.k); if (cp && !capaOn(cp)) continue; } if (performance.now() - t0 > presupuestoMs) continue; let m = null; try { m = h.hacer(); } catch(e) { log('sitio fijo ' + h.k + ': ' + e.message); }
       H.vivos.set(i, m); if (m) v3.escena.add(m); }
@@ -9348,6 +9477,52 @@ function texGrava(){ if (texGrava.t) return texGrava.t; const c = document.creat
   g.fillStyle = 'rgb(190,186,176)'; g.fillRect(0, 0, 128, 128); for (let k = 0; k < 900; k++) { const v = 120 + R() * 120; g.fillStyle = 'rgb(' + Math.round(v) + ',' + Math.round(v * 0.98) + ',' + Math.round(v * 0.93) + ')'; g.fillRect(R() * 128, R() * 128, 1 + R() * 2.5, 1 + R() * 2.5); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace; return (texGrava.t = t); }
 function bajoZonas(...a){ const o = instanciarPorZonas(...a); for (const x of o) if (x) x[0].userData.bajo = true; return o; }   /* v339: rocas, matas y hierba (lo que sobra en una acera) */
+/* v355 (Carlos: «los árboles me parecen muy simples… mejorarlos, suavizarlos»; con su paquete de árboles): junto a la carretera, roble, haya y chopo de verdad
+   (copas de hojas, verano y otoño) del «Gravel Rally tree pack» de deni_spa (Sketchfab, CC-BY-4.0); se cargan aparte (recursos/arboles-rally.js) y, si no llegan, quedan los de siempre */
+async function cargarRally(est){ const F = est === 'primavera' ? 'primavera' : est === 'verano' ? 'verano' : 'otono', K = 'arboles_' + F; cargarRally.c = cargarRally.c || {}; if (cargarRally.c[K] !== undefined) return cargarRally.c[K];
+  /* v356 (Carlos: «no podemos dejar esto así, dos tipos de árboles»): todas las especies salen del mismo paquete, un fichero por estación (el invierno usa el de otoño con los árboles pelados) */
+  try { if (!(window.RECURSOS_SIM && RECURSOS_SIM[K])) await cargarScript('recursos/arboles-' + F + '.js');
+    const gl = await new Promise((ok, mal) => new GLTFLoaderSim().parse(b64aBuffer(RECURSOS_SIM[K].glb), '', ok, mal)); gl.scene.updateMatrixWorld(true); const R = {};
+    const aFloat = g => { for (const nm of Object.keys(g.attributes)) { const A = g.attributes[nm]; if (A.array instanceof Float32Array && !A.normalized) continue; const n = A.count, s = A.itemSize, out = new Float32Array(n * s);
+        for (let i = 0; i < n; i++) for (let c = 0; c < s; c++) out[i * s + c] = A.getComponent ? A.getComponent(i, c) : [A.getX(i), A.getY(i), A.getZ(i), A.getW(i)][c]; g.setAttribute(nm, new THREE.BufferAttribute(out, s)); } return g; };
+    for (const n of gl.scene.children) { const inv = new THREE.Matrix4().copy(n.matrixWorld).invert(), partes = []; let y1 = 0;
+      n.traverse(m => { if (!m.isMesh) return; const g = aFloat(m.geometry.clone()); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)); g.computeBoundingBox(); y1 = Math.max(y1, g.boundingBox.max.y);
+        const mat = m.material; if (mat.map) mat.map.colorSpace = THREE.SRGBColorSpace; if (mat.alphaTest > 0) { mat.side = THREE.DoubleSide; mat.alphaTest = 0.22; }   /* de lejos las hojas no se deshacen en motas sueltas */
+        partes.push({ geo: g, mat }); });
+      R[n.name] = { partes, alto: y1 || 10, nombre: n.name }; }
+    window.CREDITO_ARB = 'Árboles: «Gravel Rally tree pack», deni_spa (Sketchfab), CC-BY 4.0'; { const E = $('credito3d'); if (E && !E.textContent.includes('deni_spa')) E.textContent = [E.textContent, window.CREDITO_ARB].filter(Boolean).join(' · '); }
+    log('3D: árboles del paquete (' + F + '): ' + Object.keys(R).join(', ') + '.'); return cargarRally.c[K] = R; }
+  catch(e) { log('3D: sin árboles del paquete (' + e.message + ')'); return cargarRally.c[K] = null; } }
+/* v356: «postal» de cada árbol para verlo de lejos: su foto de frente en dos planos cruzados (4 triángulos en vez de miles), hecha al cargar con el mismo modelo */
+function postalArbol(M, tinte){ const C = postalArbol.c || (postalArbol.c = {}), key = M.nombre + '|' + (tinte || ''); if (C[key]) return C[key];
+  const bb = new THREE.Box3(); for (const P of M.partes) bb.union(P.geo.boundingBox); const w = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 1.02, h = Math.max(0.5, bb.max.y) * 1.02, cx = (bb.max.x + bb.min.x) / 2;
+  const H = 256, W = Math.max(64, Math.min(512, Math.round(H * w / h / 16) * 16));
+  const sc = new THREE.Scene(); for (const P of M.partes) sc.add(new THREE.Mesh(P.geo, tinte ? materialTintado(P.mat, tinte) : P.mat));
+  sc.add(new THREE.AmbientLight(0xffffff, 1.6)); const dl = new THREE.DirectionalLight(0xffffff, 1.1); dl.position.set(0.4, 1, 1); sc.add(dl);
+  const cam = new THREE.OrthographicCamera(cx - w / 2, cx + w / 2, h, 0, 0.1, 400); cam.position.set(0, 0, 200); cam.lookAt(0, 0, 0); cam.position.set(0, 0, 200);
+  const rt = new THREE.WebGLRenderTarget(W, H, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+  const r = v3.r, cc = new THREE.Color(); r.getClearColor(cc); const ca = r.getClearAlpha(), sm = r.shadowMap.enabled; r.setClearColor(0x000000, 0); r.setRenderTarget(rt); r.clear(); r.render(sc, cam); r.setRenderTarget(null); r.setClearColor(cc, ca);
+  const plano = rot => { const g = new THREE.PlaneGeometry(w, h); g.translate(cx, h / 2, 0); g.rotateY(rot); return g; }, geo = juntarGeos([plano(0), plano(Math.PI / 2)]);
+  const no = geo.getAttribute('normal'); for (let i = 0; i < no.count; i++) no.setXYZ(i, 0, 1, 0);
+  return C[key] = { geo, rt, W, H, mat: new THREE.MeshLambertMaterial({ map: rt.texture, alphaTest: 0.3, side: THREE.DoubleSide }) }; }
+function materialTintado(mat, tinte){ const C = materialTintado.c || (materialTintado.c = new Map()), k = mat.uuid + tinte; if (!C.has(k)) { const m = mat.clone(); m.vertexColors = false; m.color = new THREE.Color(tinte); C.set(k, m); } return C.get(k); }
+function juntarGeos(L){ let n = 0; for (const g of L) n += g.getAttribute('position').count; const geo = new THREE.BufferGeometry(), at = {}; for (const nm of ['position', 'normal', 'uv']) at[nm] = new Float32Array(n * (nm === 'uv' ? 2 : 3));
+  const idx = []; let o = 0; for (const g of L) { for (const nm of ['position', 'normal', 'uv']) at[nm].set(g.getAttribute(nm).array, o * (nm === 'uv' ? 2 : 3)); for (const i of g.index.array) idx.push(i + o); o += g.getAttribute('position').count; }
+  for (const nm of ['position', 'normal', 'uv']) geo.setAttribute(nm, new THREE.BufferAttribute(at[nm], nm === 'uv' ? 2 : 3)); geo.setIndex(idx); return geo; }
+/* v356: cada especie, en zonas de 250 m; cerca del ciclista (menos de 320 m) el modelo entero, más allá la postal; y nada donde aún no hay suelo dibujado */
+const LOD_ARB = { cerca: 320, zona: 250 };
+function zonasLod(esc, matrices, partes, postal, sombra){ const CH = LOD_ARB.zona, Z = new Map();
+  matrices.forEach(m => { const k = Math.floor(m.elements[12] / CH) + ',' + Math.floor(m.elements[14] / CH); if (!Z.has(k)) Z.set(k, []); Z.get(k).push(m); });
+  for (const [kz, L] of Z) { const [zx, zz] = kz.split(',').map(Number), x = (zx + 0.5) * CH, z = (zz + 0.5) * CH, mod = [];
+    for (const P of partes) { const im = new THREE.InstancedMesh(P.geo, P.mat, L.length); L.forEach((m, k) => im.setMatrixAt(k, m)); im.computeBoundingSphere(); im.castShadow = sombra; im.receiveShadow = true; im.visible = false; esc.add(im); mod.push(im); v3.zonasArb.push({ im, x, z, lod: true }); }
+    const ip = new THREE.InstancedMesh(postal.geo, postal.mat, L.length); L.forEach((m, k) => ip.setMatrixAt(k, m)); ip.computeBoundingSphere(); ip.castShadow = false; ip.receiveShadow = true; esc.add(ip); v3.zonasArb.push({ im: ip, x, z, lod: true });
+    (v3.lodArb || (v3.lodArb = [])).push({ x, z, mod, ip }); } }
+function actualizarLodArb(cx, cz, forzar){ if (!v3.zonasArb) return; if (!forzar && v3._lodP && Math.hypot(v3._lodP[0] - cx, v3._lodP[1] - cz) < 15) return; v3._lodP = [cx, cz];
+  const RC = radiosCiudad(), lejos = RC ? RC.arboles + 500 : v3.trozos && v3.trozos.radio ? v3.trozos.radio : 1e9, med = LOD_ARB.zona * 0.71;
+  /* v358 (Carlos: árboles flotando sobre Sigüenza): el suelo entra poco a poco (unos milisegundos por fotograma); una zona de árboles no se pinta hasta que su trozo de suelo está puesto */
+  const C = v3.trozos, conSuelo = (x, z) => { if (!C || !C.mapa || typeof BALD === 'undefined') return true; const b = C.mapa.get(Math.floor(x / BALD.T) + ',' + Math.floor(z / BALD.T)); return !!(b && b.m && b.m.visible); };
+  if (v3.lodArb) for (const Z of v3.lodArb) { const d = Math.hypot(Z.x - cx, Z.z - cz), cerca = d - med < LOD_ARB.cerca, vis = d + med < lejos && conSuelo(Z.x, Z.z);   /* v358: la zona entera dentro del suelo dibujado (si no, árboles flotando contra el cielo) */ for (const im of Z.mod) im.visible = vis && cerca; Z.ip.visible = vis && !cerca; }
+  for (const Z of v3.zonasArb) if (!Z.lod && !Z.im.userData.publico) Z.im.visible = Math.hypot(Z.x - cx, Z.z - cz) + 250 < lejos && conSuelo(Z.x, Z.z); }
 function instanciarPorZonas(esc, geo, mat, matrices, sombra, colores){
   const CH = 700, zonas = new Map(), out = new Array(matrices.length);
   matrices.forEach((m, i) => { const k = Math.floor(m.elements[12] / CH) + ',' + Math.floor(m.elements[14] / CH); if (!zonas.has(k)) zonas.set(k, []); zonas.get(k).push(i); });
@@ -9394,7 +9569,7 @@ async function construir3D(){
   if (v3.construido || v3.construyendo || !ruta.activa) return;
   const est = t => { $('estado3d').textContent = t; if (t && !/^(No se pudo|Sin conexión)/.test(t)) pantallaCarga(true, t); else if (t) pantallaCarga(false); else { pantallaCarga(true, 'Preparando la primera imagen…'); v3.cargaFotos = 0; setTimeout(() => { if (v3.cargaFotos != null) { v3.cargaFotos = null; pantallaCarga(false); } }, 20000); } };
   if (typeof THREE === 'undefined') { est('Sin conexión: no se ha podido cargar la librería 3D.'); return; }
-  v3.construyendo = true; v3.zonasArb = []; v3.enViaTren = null; est('Construyendo el paisaje…'); v3.suelo = null; v3.franja = null; if (v3.trozos && v3.trozos.mapa) for (const b of v3.trozos.mapa.values()) b.m.geometry.dispose(); v3.trozos = null;   /* v233: nada de la escena anterior */
+  v3.construyendo = true; v3.zonasArb = []; v3.lodArb = []; v3._lodP = null; v3.enViaTren = null; est('Construyendo el paisaje…'); v3.suelo = null; v3.franja = null; if (v3.trozos && v3.trozos.mapa) for (const b of v3.trozos.mapa.values()) b.m.geometry.dispose(); v3.trozos = null;   /* v233: nada de la escena anterior */
   // Paisaje fijo por ruta (19-nov): mientras se construye, el azar sale de una semilla de la ruta, el sentido y el escenario.
   // Así cada puerto (y cada .gpx propio) tiene siempre los mismos árboles, rocas y animales. El tráfico sigue variando.
   const azarDeVerdad = Math.random;
@@ -9583,7 +9758,7 @@ async function construir3D(){
     v3.riosL = (() => { const base = (window.RECURSOS_SIM && RECURSOS_SIM.rios) || [], ya = new Set(base.map(r => r[1]).filter(Boolean)), out = base.slice();
       /* v352 (Carlos: «desde Alboreca, a la derecha de la carretera (de norte a sur), el arroyo que sale del pozo del nacimiento… arboleda profunda de ribera hasta donde empiezan los cañones»):
          no está en OpenStreetMap ni en rios.js; trazado por el fondo del valle (relieve) al oeste de la GU-128, desde el nacimiento, por El Batán, hasta el Henares bajo el puente de Alcuneza; comprobado con sus mapas del IGN */
-      for (const A of RIBERAS_DENSAS) out.push(Object.assign(['c', A.nombre, A.f], { densa: true }));
+      for (const A of RIBERAS_DENSAS) out.push(Object.assign(['s', A.nombre, A.f], { densa: true }));   /* v358 (Carlos: «la lámina verde»): es un arroyo, agua de unos 3 m, no de 5 */
       if (!TEMA.real || !(window.RECURSOS_SIM && RECURSOS_SIM.riberas)) return out;
       const G = new Set(), C = 500; for (let i = 0; i < via.length; i += 10) { const gi = Math.floor(via[i].x / C), gj = Math.floor(via[i].z / C); for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) G.add((gi + a) * 100003 + (gj + b)); }
       for (const [nom, f] of RECURSOS_SIM.riberas) { if (!nom || ya.has(nom)) continue; let cerca = false; for (let k = 0; k < f.length && !cerca; k += 2) { const p = aXZ(f[k], f[k + 1]); cerca = G.has(Math.floor(p.x / C) * 100003 + Math.floor(p.z / C)); } if (cerca) out.push(['r', nom, f]); }
@@ -10238,13 +10413,23 @@ async function construir3D(){
       const am2 = aceptaArbol(x, z); if (!am2) continue;
       plantar(x, h, z, 0.6 + Math.random() * 0.8, am2);
     }
-    const montar = (lista, copaGeo, tonos, tg) => { if (!lista.length || !capaOn('arboles')) return;
+    const RALLY = TEMA.real ? await cargarRally(ESTACION) : null, INVA = ESTACION === 'invierno';
+    /* v356: qué modelo del paquete hace de cada especie (altura típica en metros; el tamaño de cada árbol se mantiene) */
+    const ESPEC = { roble: { m: INVA ? ['robleDesnudo'] : ['roble'], h: 8.5 }, haya: { m: INVA ? ['robleDesnudo'] : ['haya'], h: 11 }, chopo: { m: INVA ? ['acaciaDesnuda'] : ['chopo'], h: 13 },
+      pino: { m: ['pino', 'pinoNegro', 'pinoAlto'], h: [9, 10, 13] }, encina: { m: ['roble'], h: 6, tinte: 0x8fa874 }, sabina: { m: ['enebro'], h: 4.5 }, olivo: { m: ['frutal'], h: 4, tinte: 0xc4cca6 },
+      arbusto: { m: ['mata', 'matorral', 'retama'], h: [1.4, 1.2, 1.6] }, abedul: { m: INVA ? ['acaciaDesnuda'] : ['abedul', 'abedul', 'sauce'], h: [12, 12, 9] }, desnudo: INVA ? { m: ['robleDesnudo', 'acaciaDesnuda'], h: 9 } : { m: ['robleDesnudo', 'roble', 'roble'], h: [9, 8.5, 8.5] }, chopoDesnudo: INVA ? { m: ['acaciaDesnuda'], h: 13 } : { m: ['acaciaDesnuda', 'chopo', 'chopo'], h: 13 } };   /* fuera del invierno, uno de cada tres pelado */
+    const arbolesPack = (lista, esp) => { const E = ESPEC[esp]; if (!RALLY || !E) return false; const mods = E.m.map((n, i) => RALLY[n] ? { M: RALLY[n], h: Array.isArray(E.h) ? E.h[i] : E.h } : null).filter(Boolean); if (!mods.length) return false;
+      const G = mods.map(() => []); for (const m of lista) { const g = (((Math.round(m.elements[12] * 7) * 73856093) ^ (Math.round(m.elements[14] * 7) * 19349663)) >>> 0) % mods.length; G[g].push(m); }
+      mods.forEach((o, k) => { if (!G[k].length) return; const s = o.h / o.M.alto, S = new THREE.Matrix4().makeScale(s, s, s);
+        zonasLod(esc, G[k].map(m => m.clone().multiply(S)), o.M.partes.map(P => ({ geo: P.geo, mat: E.tinte ? materialTintado(P.mat, E.tinte) : P.mat })), postalArbol(o.M, E.tinte), Q.sombra); });
+      log('3D: ' + lista.length + ' ' + esp + ' con el modelo del paquete (' + mods.map(o => o.M.nombre).join(', ') + ').'); return true; };
+    const montar = (lista, copaGeo, tonos, tg) => { const esp = montar.esp; montar.esp = null; if (!lista.length || !capaOn('arboles')) return; if (esp && arbolesPack(lista, esp)) return null;
       const az = m => { if (!DECO) return [Math.random(), Math.random()]; const g = aLatLon(m.elements[12], m.elements[14]), h = mulberry(((Math.round(g.lat * 1e5) * 73856093) ^ (Math.round(g.lon * 1e5) * 19349663)) | 0); return [h(), h()]; };   /* v266: con decoración guardada, el tono sale del sitio */
       const cols = lista.map(m => { const [r1, r2] = az(m); return new THREE.Color().setHex(tonos[Math.floor(r1 * tonos.length)]).multiplyScalar(0.85 + r2 * 0.3); });
       const copa = instanciarPorZonas(esc, copaGeo, new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: !!copaGeo.getAttribute('color'), map: copaGeo.getAttribute('uv') ? texHojas() : null }), lista, Q.sombra, cols);
       const tronco = instanciarPorZonas(esc, tg || troncoG, new THREE.MeshLambertMaterial({ color: 0x6a4a30, map: texCorteza() }), lista, Q.sombra);   /* v293 (Carlos: «árboles más detallados»): hojas y corteza con textura; no añade polígonos */
       return { copa, tronco }; };
-    grabar('pino', pinos); const mPinos = montar(pinos, copaPino, TEMA.nieve ? [0xe4ecf0, 0xd5dfe4, 0xc8d4da, 0x2a4a22, 0xdfe8ec] : [0x2a4a22, 0x24401f, 0x31552a, 0x1f3a1c, 0x2f4f2a]);
+    grabar('pino', pinos); const mPinos = (montar.esp = 'pino', montar)(pinos, copaPino, TEMA.nieve ? [0xe4ecf0, 0xd5dfe4, 0xc8d4da, 0x2a4a22, 0xdfe8ec] : [0x2a4a22, 0x24401f, 0x31552a, 0x1f3a1c, 0x2f4f2a]);
     if (TEMA.montana) try { // ---- montaña más rica ----
       const nQ = $('calidad3d') ? $('calidad3d').value : 'media', F = nQ === 'alta' ? 1.4 : nQ === 'baja' ? 0.45 : 1, m4b = new THREE.Matrix4(), qq = new THREE.Quaternion(), e3 = new THREE.Euler();
       const dVia = (x, z) => { const c = cercana(x, z), i = c.i; let m = c.d;               // distancia al TRAMO de carretera (no al punto más cercano, que están cada 10 m)
@@ -10326,7 +10511,7 @@ async function construir3D(){
             const L = Math.hypot(b2.x - a.x, b2.z - a.z) || 1, tx = (b2.x - a.x) / L, tz = (b2.z - a.z) / L, cada = tipo === 'r' ? 14 : 24;
             for (let d = 0; d < L; d += cada) { if (Math.random() > 0.75) continue; const lado = Math.random() < 0.5 ? -1 : 1, off = W + 3 + Math.random() * (tipo === 'r' ? 10 : 6), x = a.x + tx * d - tz * off * lado, z = a.z + tz * d + tx * off * lado;
               if (!libre(x, z, 9)) continue; const h = hAqui(x, z); if (h > 1500) continue;
-              poner(Math.random() < 0.6 ? azar(['sauce_1', 'sauce_3', 'sauce_5']) : azar(['abedul_1', 'abedul_3']), x, h - 0.3, z, 0.8 + Math.random() * 0.45); n++; } } } }
+              poner(azar(['abedul_1', 'abedul_3']), x, h - 0.3, z, 0.8 + Math.random() * 0.45);   /* v353 (Carlos, revisión de árboles): fuera los sauces llorones (las copas «goteaban» y no pegan aquí); en la orilla, abedules */ n++; } } } }
       // v143 · gente en la ciudad y corredores por el arcén; noria y montaña rusa en la Casa de Campo; vallas con el logo KhB en el campo
       // v150 (Carlos: gente hundida en los caminos): sobre la carretera, un camino o el arcén se pisa a la altura del firme, que va algo por encima del terreno
       const hPisable = (x, z) => { const t = hAqui(x, z), c = cercana(x, z); return c.d < 4.3 ? Math.max(t, via[c.i].y + 0.2) : t; };
@@ -10335,7 +10520,7 @@ async function construir3D(){
         const ROPA = [0x2f4b7c, 0xc0392b, 0x27ae60, 0xd4ac0d, 0x8e44ad, 0x34495e, 0xe67e22, 0xecf0f1, 0x16a085, 0x7f8c8d], PIEL = [0xf1c9a5, 0xe0ac69, 0xc68642, 0x8d5524];
         const tang = i => { const a = via[Math.max(0, i - 2)], b = via[Math.min(via.length - 1, i + 2)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / L, (b.z - a.z) / L]; };
         const anchoV = i => { const su = (tramoEn(via[i].d) || {}).sup || 'carretera'; return su === 'carretera' || su === 'puente' ? 3.6 : 2.2; };
-        const vestir = async (k, x, y, z, giro) => { if (!capaOn('gente')) return false; const Pz = await pieza(k); if (!Pz) return false; const alto = RA[k].medida, grp = new THREE.Group();
+        const vestir = async (k, x, y, z, giro) => { if (!capaOn('gente')) return false; if (await cargarGenteQ()) { const fq = figuraQ(Math.random, /saluda|anima/.test(k)); if (fq) { fq.scale.setScalar(0.95 + Math.random() * 0.1); fq.position.set(x, y, z); fq.rotation.y = giro; esc.add(fq); return fq; } } const Pz = await pieza(k); if (!Pz) return false; const alto = RA[k].medida, grp = new THREE.Group();
           const pa = new THREE.Color(azar(ROPA)), ca = new THREE.Color(azar(ROPA)), pi = new THREE.Color(azar(PIEL)), zap = new THREE.Color(0x222222);
           for (const { g } of Pz) { const gg = g.clone(), po = gg.getAttribute('position'), col = new Float32Array(po.count * 3);
             for (let q = 0; q < po.count; q++) { const f = po.getY(q) / alto, c = f < 0.06 ? zap : f < 0.47 ? pa : f < 0.83 ? ca : pi; col[q * 3] = c.r; col[q * 3 + 1] = c.g; col[q * 3 + 2] = c.b; }
@@ -10385,7 +10570,8 @@ async function construir3D(){
         log('3D: ' + nG + ' personas en la ciudad, ' + nC + ' corredores, ' + (v3.campos || []).length + ' campos.'); }
       if (DECO) for (const t in DECO) if (t.startsWith('pieza:')) colocadas[t.slice(6)] = colocadas[t.slice(6)] || [];
       for (const k in colocadas) grabar('pieza:' + k, colocadas[k]); let total = 0; for (const k in colocadas) { if (!capaOn(/arbol|pino|abeto|platano|pl.tano|olmo|chopo|encina|roble|palmera|seto|arbusto|ciprés|cipres|haya|olivo/i.test(k) ? 'arboles' : 'senales')) continue;   /* v280d: las piezas sueltas (árboles de modelo, bancos, fuentes…) también obedecen a las capas */
-        const P = await pieza(k); if (!P) continue; const bajo = /roca|piedra|mata|arbust|hierba|helecho|cardo|flor|seta|planta|matorral|bush|rock|grass|fern|plant|stone|weed/i.test(k); for (const { g, m } of P) { const o = instanciarPorZonas(esc, g, m, colocadas[k], Q.sombra && !k.startsWith('trigo')); if (bajo) for (const x of o) if (x) x[0].userData.bajo = true; }   /* v339: rocas y matas se marcan para quitarlas de las aceras de ciudad */ total += colocadas[k].length; }
+        if (typeof arbolesPack === 'function' && /^(abedul|sauce)_/.test(k) && arbolesPack(colocadas[k], 'abedul')) { total += colocadas[k].length; continue; }   /* v356: los abedules de la orilla, del paquete */
+        const P = await pieza(/^sauce_/.test(k) ? (k.endsWith('3') ? 'abedul_3' : 'abedul_1') : k); if (!P) continue;   /* v353: los sauces llorones ya guardados salen como abedules */ const bajo = /roca|piedra|mata|arbust|hierba|helecho|cardo|flor|seta|planta|matorral|bush|rock|grass|fern|plant|stone|weed/i.test(k); for (const { g, m } of P) { const o = instanciarPorZonas(esc, g, m, colocadas[k], Q.sombra && !k.startsWith('trigo')); if (bajo) for (const x of o) if (x) x[0].userData.bajo = true; }   /* v339: rocas y matas se marcan para quitarlas de las aceras de ciudad */ total += colocadas[k].length; }
       log('3D: piezas por ambiente: ' + total + ' (' + Object.keys(colocadas).map(k => k + ' ' + colocadas[k].length).join(', ') + ').');
     } catch(e) { log('3D: piezas por ambiente: ' + e.message); } }
 
@@ -10413,11 +10599,11 @@ async function construir3D(){
           for (const at of ['position', 'normal', 'uv']) { const arrs = partes.map(g => g.getAttribute(at).array), C2 = new Float32Array(arrs.reduce((n, A) => n + A.length, 0)); let o = 0; for (const A of arrs) { C2.set(A, o); o += A.length; } gh.setAttribute(at, new THREE.BufferAttribute(C2, at === 'uv' ? 2 : 3)); }
           for (let i = 0; i < gh.getAttribute('normal').count; i++) gh.getAttribute('normal').setXYZ(i, 0, 1, 0);   /* luz como el suelo: sin planos oscuros según hacia dónde miren */
           bajoZonas(esc, gh, new THREE.MeshLambertMaterial({ map: texHierba(), alphaTest: 0.5 }), ms, false, cs); log('3D: ' + ms.length + ' matas de hierba en las cunetas.'); } } } catch(e) { log('3D: hierba: ' + e.message); }
-    grabar('frondoso', frondosos); if (DECO) aDesnudo(frondosos, 0.6); const otono = ESTACION === 'otoño', mFrond = montar(frondosos, copaFrondosa, otono ? [0xc9a43a, 0xd4b046, 0xb8963a, 0xdcbc52, 0xa8902e, 0xbfa040]   /* v266 (Carlos: «en otoño el roble amarillea») */ : ESTACION === 'primavera' ? [0x6f9a3e, 0x7aa548, 0x62903a, 0x86ad52] : [0x4f7a2e, 0x5d8a35, 0x6b8f3a, 0x557d30], troncoRoble);   // robles: en otoño, ocres; en primavera, verde claro
+    grabar('frondoso', frondosos); if (DECO) aDesnudo(frondosos, 0.6); const otono = ESTACION === 'otoño', mFrond = (montar.esp = 'roble', montar)(frondosos, copaFrondosa, otono ? [0xc9a43a, 0xd4b046, 0xb8963a, 0xdcbc52, 0xa8902e, 0xbfa040]   /* v266 (Carlos: «en otoño el roble amarillea») */ : ESTACION === 'primavera' ? [0x6f9a3e, 0x7aa548, 0x62903a, 0x86ad52] : [0x4f7a2e, 0x5d8a35, 0x6b8f3a, 0x557d30], troncoRoble);   // robles: en otoño, ocres; en primavera, verde claro
     { // v264: encina, olivo, chopo de ribera, arbustos de alta montaña y árboles sin hojas
       const copaEncina = juntar([bola(2.7, 0, 3.0, 0, 0.62), bola(1.9, 1.5, 3.3, 0.5, 0.65), bola(1.9, -1.4, 3.2, -0.6, 0.65), bola(1.6, 0.2, 3.6, -1.3, 0.6)]);
       const copaOlivo = juntar([bola(1.35, 0, 2.0, 0, 0.75), bola(1.0, 0.8, 2.3, 0.3, 0.8), bola(0.95, -0.7, 2.2, -0.4, 0.8)]);
-      const copaChopo = juntar([bola(1.35, 0, 7.2, 0, 3.4), bola(0.9, 0.3, 10.5, 0.2, 2.0)]);
+      const copaChopo = juntar([bola(1.85, 0, 6.2, 0, 2.2), bola(1.45, 0.45, 8.6, 0.25, 1.7), bola(1.2, -0.5, 7.4, -0.35, 1.7)]);   /* v353 (revisión de árboles: «parece un ciprés amarillo» con 18 m): copa más ancha y algo más baja, en tres bloques */
       const copaArbusto = juntar([bola(0.95, 0, 0.55, 0, 0.6), bola(0.75, 0.7, 0.45, 0.3, 0.6), bola(0.7, -0.6, 0.45, -0.4, 0.6)]);
       const rama = (l, r, y, ax, az, rx, rz) => { const g = new THREE.CylinderGeometry(r * 0.5, r, l, 5); g.translate(0, l / 2, 0); g.rotateZ(rz); g.rotateX(rx); g.translate(ax, y, az); return g; };
       /* v336 (Carlos, con foto: «algunos troncos sin hojas tienen ramas flotando sin tocar el tronco»): cada rama nace donde la pongo; si no toca el tronco (2,4 m) ni otra rama ya puesta, se le añade un tramo que la une al punto más cercano */
@@ -10428,24 +10614,25 @@ async function construir3D(){
           const c = cerca(B); if (c && c.d > r * 0.6) { palo(c.s, B, r * 1.05); sop.push([c.s, B]); } geos.push(rama(l, r, y, ax, az, rx, rz)); sop.push([B, T]); }
         return juntar(geos); };
       const ramas = ramasUnidas([[2.6, 0.13, 2.1, 0, 0, 0.0, 0.65], [2.4, 0.12, 2.3, 0, 0, 0.6, -0.5], [2.2, 0.11, 2.5, 0, 0, -0.7, -0.3], [2.0, 0.1, 2.0, 0, 0, -0.2, 0.9], [2.8, 0.14, 2.4, 0, 0, 0.1, -0.05], [1.6, 0.08, 3.6, 0.4, 0, 0.4, 0.7], [1.5, 0.08, 3.8, -0.3, 0.2, -0.5, -0.6]]);
-      const ramasChopo = juntar([rama(5.5, 0.12, 2.2, 0, 0, 0.1, 0.12), rama(5.0, 0.1, 2.6, 0, 0, -0.12, -0.1), rama(4.6, 0.1, 3.0, 0, 0, 0.18, -0.04), rama(6.5, 0.14, 2.0, 0, 0, 0, 0)]);
-      montar(ESP.encina, copaEncina, [0x3b5628, 0x435f2d, 0x354f25, 0x4a6431]);
+      const ramasChopo = ramasUnidas([[6.8, 0.15, 2.0, 0, 0, 0, 0.02], [4.6, 0.11, 2.6, 0, 0, 0.32, 0.3], [4.4, 0.1, 3.0, 0, 0, -0.35, -0.28], [4.0, 0.09, 3.6, 0, 0, 0.3, -0.36], [3.8, 0.09, 4.2, 0, 0, -0.28, 0.4], [3.0, 0.07, 5.2, 0, 0, 0.2, 0.25], [2.8, 0.06, 5.8, 0, 0, -0.22, -0.2], [2.0, 0.05, 6.6, 0.4, 0.4, 0.5, 0.45], [2.0, 0.05, 6.4, -0.4, -0.3, -0.45, -0.5], [1.6, 0.04, 7.4, 0.2, 0, 0.35, -0.4]]);   /* v353 (revisión de árboles: «una escoba de varas»): ramas que se abren hacia arriba y ramillas, unidas al tronco */
+      (montar.esp = 'encina', montar)(ESP.encina, copaEncina, [0x3b5628, 0x435f2d, 0x354f25, 0x4a6431]);
       { const copaSabina = juntar([bola(1.45, 0, 2.0, 0, 1.05), bola(1.05, 0.35, 3.2, 0.15, 1.15)]), troncoSab = new THREE.CylinderGeometry(0.16, 0.3, 1.3, 6); troncoSab.translate(0, 0.65, 0);   /* v318: sabina albar, copa densa y apuntada, verde oscuro azulado */
-        montar(ESP.sabina, copaSabina, [0x2f4a33, 0x34503a, 0x2a4430, 0x3a5640, 0x2d4836], troncoSab); }
-      montar(ESP.olivo, copaOlivo, [0x7d8f62, 0x8a9a6c, 0x748859, 0x93a174]);
-      montar(ESP.chopo, copaChopo, otono ? [0xd9b23a, 0xc9a23a, 0xe0c048, 0xb79a3a] : ESTACION === 'primavera' ? [0x86b04c, 0x7aa548] : [0x5f8f36, 0x6a9a3c, 0x588632], troncoChopo);
-      montar(ESP.arbusto, copaArbusto, ESTACION === 'primavera' ? [0xc9b23a, 0x5f6e3a, 0xd2bb3e, 0x6a7a40] : [0x5f6e3a, 0x6a7a40, 0x56633a, 0x4f5c34]);
+        (montar.esp = 'sabina', montar)(ESP.sabina, copaSabina, [0x2f4a33, 0x34503a, 0x2a4430, 0x3a5640, 0x2d4836], troncoSab); }
+      (montar.esp = 'olivo', montar)(ESP.olivo, copaOlivo, [0x7d8f62, 0x8a9a6c, 0x748859, 0x93a174]);
+      (montar.esp = 'chopo', montar)(ESP.chopo, copaChopo, otono ? [0xd9b23a, 0xc9a23a, 0xe0c048, 0xb79a3a] : ESTACION === 'primavera' ? [0x86b04c, 0x7aa548] : [0x5f8f36, 0x6a9a3c, 0x588632], troncoChopo);
+      { const troncoMata = new THREE.CylinderGeometry(0.06, 0.1, 0.5, 5); troncoMata.translate(0, 0.25, 0);   /* v353 (revisión de árboles): el arbusto llevaba el tronco de 2,4 m de un árbol y asomaba como un palo */
+        (montar.esp = 'arbusto', montar)(ESP.arbusto, copaArbusto, ESTACION === 'primavera' ? [0xc9b23a, 0x5f6e3a, 0xd2bb3e, 0x6a7a40] : [0x5f6e3a, 0x6a7a40, 0x56633a, 0x4f5c34], troncoMata); }
       const copaHaya = juntar([bola(2.9, 0, 5.4, 0, 1.0), bola(2.2, 1.6, 6.3, 0.6, 0.9), bola(2.1, -1.5, 6.1, -0.7, 0.9), bola(1.9, 0.3, 7.4, -1.2, 0.85)]);   /* v266 (Carlos: «de Riaza a La Pedrosa, abajo robledal y arriba hayedo») */
-      montar(ESP.haya, copaHaya, otono ? [0xc8781e, 0xd48a24, 0xb8621c, 0xe0a030, 0x9c4e1a, 0xd9a43a, 0xa85a1e]   /* las fotos de Carlos del hayedo de la Pedrosa (4-nov) */ : ESTACION === 'primavera' ? [0x8fc04a, 0x9acb55, 0x84b543] : [0x4f8a2e, 0x5a9636, 0x467f29], troncoAlto);
+      (montar.esp = 'haya', montar)(ESP.haya, copaHaya, otono ? [0xc8781e, 0xd48a24, 0xb8621c, 0xe0a030, 0x9c4e1a, 0xd9a43a, 0xa85a1e]   /* las fotos de Carlos del hayedo de la Pedrosa (4-nov) */ : ESTACION === 'primavera' ? [0x8fc04a, 0x9acb55, 0x84b543] : [0x4f8a2e, 0x5a9636, 0x467f29], troncoAlto);
       /* v320 (Carlos: «los troncos de los árboles sin hojas… son todos muy repetitivos»): cinco esqueletos distintos (copa ancha, alto y estrecho, torcido, de dos troncos, viejo y bajo), repartidos según el sitio */
       { const R5 = [ramas,
           ramasUnidas([[3.4, 0.13, 2.4, 0, 0, 0.05, 0.25], [3.0, 0.11, 2.9, 0, 0, -0.2, -0.3], [2.6, 0.09, 3.4, 0, 0, 0.35, 0.15], [2.2, 0.08, 3.9, 0, 0, -0.3, 0.4], [3.6, 0.15, 2.2, 0, 0, 0.0, 0.0], [1.6, 0.06, 4.6, 0.2, 0, 0.2, -0.5]]),
           ramasUnidas([[2.2, 0.16, 1.6, 0, 0, 0.3, 0.5], [2.4, 0.12, 2.5, 0.5, 0, -0.4, 0.9], [2.0, 0.1, 2.9, 0.4, 0, 0.7, 0.2], [1.8, 0.09, 2.2, 0.3, 0, -0.9, -0.4], [1.5, 0.07, 3.5, 0.9, 0.1, 0.1, 1.2], [2.6, 0.15, 1.4, 0, 0, 0.2, 0.25]]),
           ramasUnidas([[2.8, 0.13, 1.2, 0.25, 0, 0.1, -0.35], [2.8, 0.13, 1.2, -0.25, 0, -0.1, 0.35], [2.0, 0.09, 3.3, 1.0, 0, 0.4, -0.6], [2.0, 0.09, 3.3, -1.0, 0, -0.4, 0.6], [1.6, 0.07, 3.6, 0.9, 0.1, -0.6, 0.2], [1.6, 0.07, 3.6, -0.9, -0.1, 0.6, -0.2]]),
           ramasUnidas([[1.8, 0.2, 1.5, 0, 0, 0.0, 0.0], [2.4, 0.12, 1.8, 0, 0, 0.2, 1.1], [2.4, 0.12, 1.9, 0, 0, -0.3, -1.1], [2.0, 0.1, 2.1, 0, 0, 1.1, 0.2], [2.0, 0.1, 2.0, 0, 0, -1.0, -0.2], [1.4, 0.07, 2.9, 0.6, 0.3, 0.6, 0.8], [1.3, 0.06, 2.8, -0.6, -0.2, -0.5, -0.9]])];
-        const G5 = [[], [], [], [], []]; for (const m of ESP.desnudo) { const g = aLatLon(m.elements[12], m.elements[14]), k = (((Math.round(g.lat * 1e5) * 2654435761) ^ (Math.round(g.lon * 1e5) * 40503)) >>> 0) % 5; G5[k].push(m); }
-        G5.forEach((L, k) => montar(L, R5[k], [[0x6a5a4a, 0x5e5042, 0x75644f], [0x5c5146, 0x6e6252], [0x74604a, 0x66543f], [0x605548, 0x7a6a58], [0x584a3c, 0x6a5a48]][k])); }
-      montar(ESP.chopoDesnudo, ramasChopo, [0x8a8070, 0x7d7464, 0x948a78]); }
+        if (!(ESP.desnudo.length && capaOn('arboles') && arbolesPack(ESP.desnudo, 'desnudo'))) { const G5 = [[], [], [], [], []]; for (const m of ESP.desnudo) { const g = aLatLon(m.elements[12], m.elements[14]), k = (((Math.round(g.lat * 1e5) * 2654435761) ^ (Math.round(g.lon * 1e5) * 40503)) >>> 0) % 5; G5[k].push(m); }
+        G5.forEach((L, k) => montar(L, R5[k], [[0x6a5a4a, 0x5e5042, 0x75644f], [0x5c5146, 0x6e6252], [0x74604a, 0x66543f], [0x605548, 0x7a6a58], [0x584a3c, 0x6a5a48]][k])); } }
+      (montar.esp = 'chopoDesnudo', montar)(ESP.chopoDesnudo, ramasChopo, [0x8a8070, 0x7d7464, 0x948a78]); }
     // vegetación descargada (recursos/vegetacion.js): sustituye a los conos cerca del ciclista y añade rocas, helechos, arbustos y hierba
     v3.cerca = null;
     const veg = await cargarVegetacion();
@@ -10472,7 +10659,7 @@ async function construir3D(){
           else if (TEMA.decor === 'rocas') { if (r < 0.10) roca(); }
           else if (TEMA.decor === 'pradera') { if (r < 0.03) roca(); else if (r < 0.08) poner('Fern_1', x, z, 0.7 + Math.random() * 0.4, 90); else if (r < 0.95) hierba(); } } });
       if (DECO) { const R0 = t => /Rock/.test(t) ? 110 : /Fern/.test(t) ? 90 : 70, v = new THREE.Vector3(); for (let i = items.length - 1; i >= 0; i--) if (!items[i].cono) items.splice(i, 1);
-        for (const t in DECO) if (t.startsWith('veg:')) { const tipo = t.slice(4); if (!veg[tipo]) continue; for (const m of DECO[t].m) { v.setFromMatrixPosition(m); items.push({ tipo, m, x: v.x, z: v.z, R: R0(tipo) }); } } }
+        for (const t in DECO) if (t.startsWith('veg:')) { const tipo = t.slice(4); if (!veg[tipo]) continue; if (RALLY && /Pine|Tree|Birch|Willow/i.test(tipo)) continue;   /* v356: los árboles ya salen todos del paquete */ for (const m of DECO[t].m) { v.setFromMatrixPosition(m); items.push({ tipo, m, x: v.x, z: v.z, R: R0(tipo) }); } } }
       // mallas instanciadas por modelo y parte
       const inst = {}, cuantos = {};
       for (const it of items) cuantos[it.tipo] = (cuantos[it.tipo] || 0) + 1;
@@ -10603,7 +10790,7 @@ function bucle3D(t){
     if (v3.foco && v3.foco.visible) { v3.ciclista.updateMatrixWorld(); v3.foco.position.set(0, 1.0, 0.65).applyMatrix4(v3.ciclista.matrixWorld);
       v3.foco.target.position.set(0, -1.0, 30).applyMatrix4(v3.ciclista.matrixWorld); v3.foco.target.updateMatrixWorld(); }
     if (v3.cerca && (!v3.cerca.ultimo || v3.cerca.ultimo.distanceTo(aqui) > 25)) actualizarCerca(aqui);
-    moverFauna(dt, aqui); moverTrafico(dt, d); try { moverPolvo(dt); } catch(e) {} try { libreTick(); } catch(e) { log('libre: ' + e.message); } if (v3.trozos && v3.cam) try { actualizarTrozos(v3.cam.position.x, v3.cam.position.z, 6, false); } catch(e) { log('Trozos: ' + e.message); v3.trozos = null; } try { moverTren(dt, aqui, d); } catch(e) {} try { animarPublico(dt, v3.dVis != null ? v3.dVis : d); } catch(e) {}
+    moverFauna(dt, aqui); moverTrafico(dt, d); try { moverPolvo(dt); } catch(e) {} try { libreTick(); } catch(e) { log('libre: ' + e.message); } let nTr = 0; if (v3.trozos && v3.cam) try { nTr = actualizarTrozos(v3.cam.position.x, v3.cam.position.z, 6, false) || 0; } catch(e) { log('Trozos: ' + e.message); v3.trozos = null; } if (v3.cam) try { actualizarLodArb(v3.cam.position.x, v3.cam.position.z, nTr > 0); } catch(e) {} try { moverTren(dt, aqui, d); } catch(e) {} try { animarPublico(dt, v3.dVis != null ? v3.dVis : d); } catch(e) {}
     if (v3.noriaRueda) { v3.noriaRueda.rotation.z += dt * 0.07; for (const c of v3.noriaCabinas) c.rotation.z = -v3.noriaRueda.rotation.z; }   // v144: la noria gira con las cabinas derechas
     if (v3.moviles && v3.moviles.length) { v3.tMov = (v3.tMov || 0) + dt; for (const m of v3.moviles) { if (Math.abs(m.d - d) > 450) continue;   // v144: paseantes y corredores se mueven
         m.d += m.v * dt * m.sentido; if (Math.abs(m.d - m.d0) > (m.corre ? 160 : 40) || m.d < 5 || m.d > ruta.total - 5) { m.sentido *= -1; m.d = Math.max(5, Math.min(ruta.total - 5, m.d)); }
