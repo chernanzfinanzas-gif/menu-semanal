@@ -5573,14 +5573,63 @@ function dibujarVias(esc, TEMA, D){
     ip.castShadow = true; esc.add(ip, ia); }
   if (cable.length) { const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(cable, 3)); esc.add(new THREE.LineSegments(gc, new THREE.LineBasicMaterial({ color: 0x3a3d40 }))); }
   // el tren: Cercanías blanco con franja roja, 4 coches de 20 m
-  const T = new THREE.Group(), coches = [], blanco = new THREE.MeshLambertMaterial({ color: 0xf1f1ee }), rojo = new THREE.MeshLambertMaterial({ color: 0xc8102e }), negro = new THREE.MeshLambertMaterial({ color: 0x1c2228 }), gris = new THREE.MeshLambertMaterial({ color: 0x6d7378 });
-  const caja = (w, h, l, y, mat, z = 0) => { const m2 = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), mat); m2.position.set(0, y, z); m2.castShadow = true; return m2; };
-  for (let k = 0; k < 4; k++) { const cc = new THREE.Group();
-    cc.add(caja(2.9, 3.0, 19.6, 2.45, blanco), caja(2.94, 0.45, 19.62, 1.55, rojo), caja(2.94, 0.95, 18.4, 2.85, negro), caja(2.6, 0.35, 18.8, 4.12, gris), caja(2.2, 0.75, 2.6, 0.75, negro, 6.5), caja(2.2, 0.75, 2.6, 0.75, negro, -6.5));
-    if (k === 0 || k === 3) { const fr = caja(2.6, 1.3, 0.3, 3.0, negro, k === 0 ? 9.85 : -9.85); cc.add(fr, caja(2.94, 0.5, 0.25, 1.55, rojo, k === 0 ? 9.85 : -9.85)); }
-    cc.visible = false; T.add(cc); coches.push(cc); }
+  /* v359 (Carlos: «el tren, con zoom cercano quedaba demasiado poligonal, y en las ventanas podría insinuarse gente mirando la carrera»): caja de techo redondeado,
+     ventanas una a una con cristal y gente sentada detrás, puertas, bogies con ruedas, cabinas con morro inclinado y parabrisas, pantógrafo y climatización */
+  const T = new THREE.Group(), coches = [], M = trenMateriales();
+  for (let k = 0; k < 4; k++) { const cc = cocheTren(k, M); cc.visible = false; T.add(cc); coches.push(cc); }
   esc.add(T); v3.trenCoches = coches;
 }
+function trenMateriales(){ if (trenMateriales.m) return trenMateriales.m;
+  const gente = []; for (let v = 0; v < 8; v++) gente.push(textura(256, 128, (g, w, hh) => { const gr = g.createLinearGradient(0, 0, 0, hh); gr.addColorStop(0, '#4a5058'); gr.addColorStop(1, '#2a2e33'); g.fillStyle = gr; g.fillRect(0, 0, w, hh);
+    g.fillStyle = '#5a3a3a'; for (const x of [40, 128, 216]) g.fillRect(x - 34, hh * 0.62, 68, hh * 0.4);   /* respaldos */
+    const R = (a, b) => a + Math.random() * (b - a), ROPA = ['#2f4b7c', '#a8322a', '#2e7d4f', '#c9a227', '#6c3f8e', '#e8e6e0', '#1f8a7a', '#4a4a4a', '#d9772b'], PIEL = ['#f1c9a5', '#e0ac69', '#c68642', '#8d5524'], PELO = ['#1a120c', '#4a3020', '#8c8279', '#c9b28a', '#2b1d12'];
+    for (const x of [40, 128, 216]) { if (Math.random() < (v === 0 ? 0 : 0.45)) continue; const cx = x + R(-10, 10), cy = hh * R(0.42, 0.52);
+      g.fillStyle = ROPA[Math.floor(Math.random() * ROPA.length)]; g.beginPath(); g.ellipse(cx, cy + 46, 30, 26, 0, 0, Math.PI * 2); g.fill();   /* hombros */
+      g.fillStyle = PIEL[Math.floor(Math.random() * PIEL.length)]; g.beginPath(); g.ellipse(cx, cy, 13, 16, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = PELO[Math.floor(Math.random() * PELO.length)]; g.beginPath(); g.ellipse(cx, cy - 7, 14, 10, 0, Math.PI, Math.PI * 2); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(0, 0, w, hh * 0.18); }));
+  for (const t of gente) t.colorSpace = THREE.SRGBColorSpace;
+  return trenMateriales.m = { blanco: new THREE.MeshStandardMaterial({ color: 0xf1f1ee, roughness: 0.45, metalness: 0.1 }), rojo: new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.5 }),
+    negro: new THREE.MeshStandardMaterial({ color: 0x1c2228, roughness: 0.6 }), gris: new THREE.MeshStandardMaterial({ color: 0x8e959c, roughness: 0.5, metalness: 0.3 }), oscuro: new THREE.MeshStandardMaterial({ color: 0x2b3036, roughness: 0.7, metalness: 0.2 }),
+    puerta: new THREE.MeshStandardMaterial({ color: 0xd9dadb, roughness: 0.4, metalness: 0.2 }), rueda: new THREE.MeshStandardMaterial({ color: 0x3a3d40, roughness: 0.4, metalness: 0.7 }),
+    cristal: new THREE.MeshStandardMaterial({ color: 0x9fb8c8, roughness: 0.08, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }), parabrisas: new THREE.MeshStandardMaterial({ color: 0x1d2a33, roughness: 0.1, metalness: 0.4 }),
+    gente: gente.map(t => new THREE.MeshBasicMaterial({ map: t })), luz: new THREE.MeshBasicMaterial({ color: 0xfff6d8 }) }; }
+function cocheTren(k, M){ const cc = new THREE.Group(), L = 19.6, W = 2.9, y0 = 0.95, y1 = 3.95, r = 0.5, cab = k === 0 ? 1 : k === 3 ? -1 : 0, ls = [];
+  const add = (geo, mat, x, y, z, sombra = true) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = sombra; m.receiveShadow = true; cc.add(m); return m; };
+  // caja: sección con el techo redondeado, extruida a lo largo (las cabinas, más cortas: el morro va aparte)
+  const sec = new THREE.Shape(); sec.moveTo(-W / 2, y0); sec.lineTo(W / 2, y0); sec.lineTo(W / 2, y1 - r); sec.quadraticCurveTo(W / 2, y1, W / 2 - r, y1); sec.lineTo(-W / 2 + r, y1); sec.quadraticCurveTo(-W / 2, y1, -W / 2, y1 - r); sec.closePath();
+  const Lc = cab ? L - 2.6 : L, zc = cab * -1.3; const caja = new THREE.ExtrudeGeometry(sec, { depth: Lc, bevelEnabled: false, curveSegments: 8 }); caja.translate(0, 0, -Lc / 2 + zc); add(caja, M.blanco, 0, 0, 0);
+  // franja roja y faldón
+  for (const s of [-1, 1]) { for (const [z0, z1] of [[-L / 2 + 0.3, -5.9], [-4.5, 4.5], [5.9, L / 2 - 0.3]]) add(new THREE.BoxGeometry(0.02, 0.42, z1 - z0), M.rojo, s * (W / 2 + 0.01), 1.55, (z0 + z1) / 2); add(new THREE.BoxGeometry(0.04, 0.32, L - 1), M.oscuro, s * (W / 2 - 0.08), y0 - 0.1, 0); }
+  // ventanas una a una, con gente detrás y cristal
+  const puertas = [-5.2, 5.2], zs = []; for (let z = -8.4; z <= 8.41; z += 1.6) if (puertas.every(p => Math.abs(z - p) > 1.25) && (!cab || z * cab < 6.2)) zs.push(z);
+  zs.forEach((z, i) => { for (const s of [-1, 1]) { const ge = M.gente[(Math.abs(Math.round(z * 7 + s * 3 + k * 11)) % (M.gente.length - 1)) + 1];
+      const fondo = add(new THREE.PlaneGeometry(1.3, 0.95), ge, s * (W / 2 - 0.06), 2.95, z, false); fondo.rotation.y = s * Math.PI / 2;
+      const marco = add(new THREE.PlaneGeometry(1.42, 1.07), M.negro, s * (W / 2 + 0.006), 2.95, z, false); marco.rotation.y = s * Math.PI / 2; marco.renderOrder = 0;
+      const cr = add(new THREE.PlaneGeometry(1.3, 0.95), M.cristal, s * (W / 2 + 0.012), 2.95, z, false); cr.rotation.y = s * Math.PI / 2; cr.renderOrder = 3;
+      fondo.position.x = s * (W / 2 + 0.009); } });   /* el fondo pegado al marco: se ve la gente a través del cristal */
+  for (const z of puertas) for (const s of [-1, 1]) { const d = add(new THREE.BoxGeometry(0.03, 2.05, 1.35), M.puerta, s * (W / 2 + 0.024), y0 + 1.1, z); const v = add(new THREE.PlaneGeometry(0.5, 0.7), M.parabrisas, s * (W / 2 + 0.042), 2.75, z - 0.32, false); v.rotation.y = s * Math.PI / 2; const v2 = v.clone(); v2.position.z = z + 0.32; cc.add(v2);
+    add(new THREE.BoxGeometry(0.035, 2.1, 0.04), M.oscuro, s * (W / 2 + 0.04), y0 + 1.1, z); }
+  // techo: climatización y, en el coche 1, pantógrafo
+  add(new THREE.BoxGeometry(1.9, 0.32, 3.6), M.gris, 0, y1 + 0.1, cab ? -cab * 3 : 4.5); if (k === 1) { const pg = new THREE.Group(); const brazo = (a, b) => { const v = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, v.length(), 6), M.oscuro); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v.normalize()); pg.add(m); };
+    const V = (x, y, z) => new THREE.Vector3(x, y, z); brazo(V(0, y1 + 0.15, -1.2), V(0, y1 + 0.95, -0.2)); brazo(V(0, y1 + 0.95, -0.2), V(0, y1 + 1.55, -0.9)); const zap = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 0.12), M.oscuro); zap.position.set(0, y1 + 1.58, -0.9); pg.add(zap); pg.position.z = -3; cc.add(pg); }
+  // bogies con ruedas
+  for (const zb of [-6.6, 6.6]) { add(new THREE.BoxGeometry(2.3, 0.45, 2.7), M.oscuro, 0, 0.75, zb); for (const dz of [-0.95, 0.95]) for (const s of [-1, 1]) { const rd = add(new THREE.CylinderGeometry(0.46, 0.46, 0.14, 18), M.rueda, s * 0.78, 0.46, zb + dz); rd.rotation.z = Math.PI / 2; } }
+  // fuelles entre coches
+  if (k < 3) add(new THREE.BoxGeometry(2.3, 2.6, 0.5), M.oscuro, 0, 2.45, -L / 2 - 0.2);
+  // cabina: morro inclinado con parabrisas, faros y franja
+  if (cab) { const pr = new THREE.Shape(); pr.moveTo(0, y0); pr.lineTo(2.6, y0); pr.lineTo(2.6, 1.9); pr.quadraticCurveTo(2.45, 2.6, 1.7, 3.55); pr.quadraticCurveTo(1.2, y1, 0.5, y1); pr.lineTo(0, y1); pr.closePath();
+    const mo = new THREE.ExtrudeGeometry(pr, { depth: W - 0.2, bevelEnabled: true, bevelThickness: 0.1, bevelSize: 0.1, bevelSegments: 3, curveSegments: 10 }); mo.translate(0, 0, -(W - 0.2) / 2); mo.rotateY(-Math.PI / 2);
+    const mm = add(mo, M.blanco, 0, 0, 0); mm.rotation.y = cab > 0 ? 0 : Math.PI; mm.position.z = cab * (L / 2 - 2.6);
+    const pb = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 1.15), M.parabrisas); pb.position.set(0, 2.95, cab * (L / 2 - 0.35)); pb.rotation.set(-cab * 0.62, cab > 0 ? 0 : Math.PI, 0); pb.rotation.order = 'YXZ'; pb.rotation.y = cab > 0 ? 0 : Math.PI; pb.rotation.x = -0.62; cc.add(pb);
+    for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.CircleGeometry(0.13, 16), M.luz); f.position.set(s * 0.95, 1.75, cab * (L / 2 + 0.11)); f.rotation.y = cab > 0 ? 0 : Math.PI; cc.add(f); }
+    add(new THREE.BoxGeometry(2.95, 0.42, 0.6), M.rojo, 0, 1.55, cab * (L / 2 - 0.15)); }
+  // todo junto, una pieza por material: así el tren detallado cuesta pocas llamadas de dibujo
+  cc.updateMatrixWorld(true); const grupos = new Map(); cc.traverse(o => { if (!o.isMesh) return; let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld);
+    for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n); if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+    const k2 = o.material.uuid + (o.castShadow ? 's' : ''); if (!grupos.has(k2)) grupos.set(k2, { m: o.material, s: o.castShadow, r: o.renderOrder, L: [] }); grupos.get(k2).L.push(g); });
+  const out = new THREE.Group(); for (const G of grupos.values()) { const me = new THREE.Mesh(juntarGeos(G.L), G.m); me.geometry.computeBoundingBox(); me.castShadow = G.s; me.receiveShadow = true; me.renderOrder = G.r; out.add(me); }
+  return out; }
 function puntoVia3(V, s){ const P = V.P; if (s <= 0) return P[0]; if (s >= V.L) return P[P.length - 1]; let lo = 0, hi = P.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (P[m].s <= s) lo = m; else hi = m; }
   const a = P[lo], b = P[hi], f = (s - a.s) / ((b.s - a.s) || 1); return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f, tun: a.tun && b.tun }; }
 function moverBarreras(dt, dRuta){   /* v334: bajan cuando el tren está a 300 m del cruce y suben cuando ha pasado; las luces parpadean */
@@ -8406,6 +8455,45 @@ function geoCaja(cx, cz, w, d, h0, h1, ang, col, out){ const c = Math.cos(ang), 
 function geoCilindro(cx, cz, r, h0, h1, col, out, n){ n = n || 16; const Q = []; for (let i = 0; i < n; i++) Q.push([cx + r * Math.cos(-i * 2 * Math.PI / n), cz + r * Math.sin(-i * 2 * Math.PI / n)]); geoPrisma(Q, h0, h1, col, out);
   for (let i = 0; i < n; i++) { const a = Q[i], b = Q[(i + 1) % n]; out.P.push(cx, h1, cz, b[0], h1, b[1], a[0], h1, a[1]); for (let k = 0; k < 3; k++) { out.N.push(0, 1, 0); out.C.push(...col); } } }
 function geoFin(out){ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(out.N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(out.C, 3)); return g; }
+/* v361: texturas de las obras de Madrid. Cada triángulo se clasifica por su color —piedra, ladrillo, cubierta (pizarra, cinc), ventana o liso (metal, oro, agua)—
+   y recibe coordenadas en metros proyectadas según su orientación; una pieza por clase, con su textura multiplicada por el color de la obra */
+function texObra(cual){ texObra.t = texObra.t || {}; if (texObra.t[cual]) return texObra.t[cual]; let a = 99 + cual.length * 17; const R = () => (a = (a * 16807) % 2147483647) / 2147483647;
+  const t = textura(cual === 'ventana' ? 512 : 512, cual === 'ventana' ? 256 : 512, (g, w, hh) => {
+    if (cual === 'piedra') { g.fillStyle = '#f3f2ef'; g.fillRect(0, 0, w, hh); const fil = 4, alto = hh / fil, largo = w / 2;
+      for (let r = 0; r < fil; r++) for (let c = -1; c < 3; c++) { const x = c * largo + (r % 2) * largo / 2, v = 222 + Math.floor(R() * 30); g.fillStyle = `rgb(${v},${v - 2},${v - 6})`; g.fillRect(x + 2, r * alto + 2, largo - 4, alto - 4);
+        for (let k = 0; k < 140; k++) { const q = v - 14 + Math.floor(R() * 26); g.fillStyle = `rgba(${q},${q},${q - 4},0.5)`; g.fillRect(x + R() * largo, r * alto + R() * alto, 1 + R() * 3, 1 + R() * 2); }
+        const gr = g.createLinearGradient(0, r * alto, 0, (r + 1) * alto); gr.addColorStop(0, 'rgba(255,255,255,0.10)'); gr.addColorStop(1, 'rgba(0,0,0,0.07)'); g.fillStyle = gr; g.fillRect(x + 2, r * alto + 2, largo - 4, alto - 4); }
+      g.fillStyle = 'rgba(120,118,112,0.55)'; for (let r = 0; r <= fil; r++) g.fillRect(0, r * alto - 1, w, 2); for (let r = 0; r < fil; r++) for (let c = -1; c < 3; c++) g.fillRect(c * largo + (r % 2) * largo / 2 - 1, r * alto, 2, alto); }
+    else if (cual === 'ladrillo') { g.fillStyle = '#cfc6b8'; g.fillRect(0, 0, w, hh); const fil = 16, alto = hh / fil, largo = w / 4;
+      for (let r = 0; r < fil; r++) for (let c = -1; c < 5; c++) { const x = c * largo + (r % 2) * largo / 2, k = R(), base = k < 0.12 ? [140, 62, 44] : k < 0.25 ? [196, 104, 74] : [172, 84, 60], d = Math.floor(R() * 22) - 11;
+        g.fillStyle = `rgb(${base[0] + d},${base[1] + d},${base[2] + d})`; g.fillRect(x + 3, r * alto + 3, largo - 5, alto - 5); g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x + 3, (r + 1) * alto - 4, largo - 5, 2); } }
+    else if (cual === 'cubierta') { g.fillStyle = '#e6e6e6'; g.fillRect(0, 0, w, hh); const fil = 8, alto = hh / fil, n = 8, an = w / n;
+      for (let r = fil; r >= -1; r--) for (let c = -1; c <= n; c++) { const x = c * an + (r % 2) * an / 2, v = 200 + Math.floor(R() * 45); g.fillStyle = `rgb(${v},${v},${v + 4})`; g.beginPath(); g.moveTo(x, r * alto); g.lineTo(x + an, r * alto); g.lineTo(x + an, r * alto + alto * 0.7); g.quadraticCurveTo(x + an, r * alto + alto * 1.15, x + an / 2, r * alto + alto * 1.15); g.quadraticCurveTo(x, r * alto + alto * 1.15, x, r * alto + alto * 0.7); g.closePath(); g.fill(); g.strokeStyle = 'rgba(60,60,64,0.5)'; g.lineWidth = 2; g.stroke(); } }
+    else if (cual === 'ventana') { const cw = w / 4;
+      for (let v = 0; v < 4; v++) { const x0 = v * cw, gr = g.createLinearGradient(x0, hh, x0 + cw, 0); gr.addColorStop(0, '#27323b'); gr.addColorStop(0.55, '#3d505e'); gr.addColorStop(0.62, '#8ea3b0'); gr.addColorStop(0.7, '#465a68'); gr.addColorStop(1, '#5b7080'); g.fillStyle = gr; g.fillRect(x0, 0, cw, hh);
+        if (v === 1) { g.fillStyle = 'rgba(236,226,206,0.85)'; g.fillRect(x0 + 10, 10, cw / 2 - 12, hh * 0.55); g.fillRect(x0 + cw / 2 + 2, 10, cw / 2 - 12, hh * 0.55); }   /* visillos */
+        if (v === 2) { g.fillStyle = 'rgba(118,62,52,0.6)'; g.fillRect(x0 + 10, 10, cw * 0.22, hh - 20); g.fillRect(x0 + cw * 0.78 - 10, 10, cw * 0.22, hh - 20); }   /* cortinas recogidas */
+        if (v === 3) { g.fillStyle = '#b8ab92'; g.fillRect(x0 + 10, 10, cw - 20, hh * 0.38); g.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 14; y < hh * 0.38; y += 7) g.fillRect(x0 + 10, y, cw - 20, 1); }   /* persiana */
+        g.fillStyle = '#ece6d8'; g.fillRect(x0, 0, cw, 9); g.fillRect(x0, hh - 9, cw, 9); g.fillRect(x0, 0, 9, hh); g.fillRect(x0 + cw - 9, 0, 9, hh); g.fillRect(x0 + cw / 2 - 3, 0, 6, hh); g.fillRect(x0, hh * 0.3 - 3, cw, 6);
+        g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0 + 9, 9, cw - 18, 3); g.fillRect(x0 + 9, 9, 3, hh - 18); } } });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return texObra.t[cual] = t; }
+function matsObra(){ if (matsObra.m) return matsObra.m; const mk = (c) => new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map: c ? texObra(c) : null });
+  return matsObra.m = [mk('piedra'), mk('ladrillo'), mk('cubierta'), mk('ventana'), mk(null)]; }
+function texturizarObra(out){ const nT = out.P.length / 9, cls = new Uint8Array(nT), U = new Float32Array(nT * 6), C = out.C.slice(), ESC = [[2.4, 2.4], [1.0, 1.2], [2.0, 2.0]], LAD = [0.40, 0.11, 0.06];
+  for (let t = 0; t < nT; t++) { const i9 = t * 9, r = C[i9], g = C[i9 + 1], b = C[i9 + 2], ny = out.N[i9 + 1], lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    let k; if (out.K && out.K[t]) k = 3; else if (r > 1.8 * g && r > 0.12 && g < 0.3) k = 1; else if (g > 0.55 * r && r - b > 0.18) k = 4; else if (lum < 0.13 || (ny > 0.4 && lum < 0.3)) k = 2; else k = lum < 0.2 ? 4 : 0;
+    if (k === 4 && lum < 0.06 && Math.abs(r - b) < 0.03) k = 2;   /* hierro, pizarra muy oscura: cubierta */
+    cls[t] = k;
+    if (k === 3) { for (let j = 0; j < 6; j++) U[t * 6 + j] = out.U[t * 6 + j]; for (let j = 0; j < 9; j++) C[i9 + j] = 1; continue; }
+    if (k === 1) for (let j = 0; j < 3; j++) { const o = i9 + j * 3; C[o] = Math.min(1.4, C[o] / LAD[0]) * 0.92; C[o + 1] = Math.min(1.6, C[o + 1] / LAD[1]) * 0.92; C[o + 2] = Math.min(1.8, C[o + 2] / LAD[2]) * 0.92; }
+    const nx = out.N[i9], nz = out.N[i9 + 2], [su, sv] = ESC[Math.min(k, 2)] || [2, 2]; const L = Math.hypot(nx, nz) || 1, tx = -nz / L, tz = nx / L;
+    for (let j = 0; j < 3; j++) { const x = out.P[i9 + j * 3], y = out.P[i9 + j * 3 + 1], z = out.P[i9 + j * 3 + 2]; if (Math.abs(ny) > 0.7) { U[t * 6 + j * 2] = x / su; U[t * 6 + j * 2 + 1] = z / sv; } else { U[t * 6 + j * 2] = (x * tx + z * tz) / su; U[t * 6 + j * 2 + 1] = y / sv; } } }
+  const orden = [], g = new THREE.BufferGeometry(); for (let k = 0; k < 5; k++) for (let t = 0; t < nT; t++) if (cls[t] === k) orden.push(t);
+  const Pp = new Float32Array(nT * 9), Nn = new Float32Array(nT * 9), Cc = new Float32Array(nT * 9), Uu = new Float32Array(nT * 6); let ini = 0, kAnt = -1;
+  orden.forEach((t, j) => { Pp.set(out.P.slice(t * 9, t * 9 + 9), j * 9); Nn.set(out.N.slice(t * 9, t * 9 + 9), j * 9); Cc.set(C.slice(t * 9, t * 9 + 9), j * 9); Uu.set(U.subarray(t * 6, t * 6 + 6), j * 6);
+    if (cls[t] !== kAnt) { if (kAnt >= 0) g.addGroup(ini * 3, (j - ini) * 3, kAnt); ini = j; kAnt = cls[t]; } });
+  if (kAnt >= 0) g.addGroup(ini * 3, (orden.length - ini) * 3, kAnt);
+  g.setAttribute('position', new THREE.BufferAttribute(Pp, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('color', new THREE.BufferAttribute(Cc, 3)); g.setAttribute('uv', new THREE.BufferAttribute(Uu, 2)); g.userData.obra = true; return g; }
 const tono = (h, v) => { const c = new THREE.Color(h); c.offsetHSL(0, 0, v || 0); return [c.r, c.g, c.b]; };
 function geoCastillo(P, patio, drop){ const out = { P: [], N: [], C: [] }, piedra = tono(0xc8b38a), osc = tono(0xc8b38a, -0.08), H = 14, h0 = -drop;
   // muro: la planta entera hasta H, el patio como hueco (las caras del patio miran hacia dentro)
@@ -8614,12 +8702,13 @@ function geoRuinas(o){ const O = obraLocal((o.rumbo || 0) * Math.PI / 180), L = 
   return geoFin(O.out); }
 /* v274 (Carlos, 26-nov: «lo podemos decorar con monumentos y cosas significativas: Puerta de Alcalá, Estanque del Retiro, Retiro parque vallado, Palacio de Cristal…»):
    monumentos del critérium de Madrid hechos a medida; plantas y alturas de OpenStreetMap. Marco local: x este, z sur (el de aXZ), y arriba; hR(x, z) = suelo relativo a la base */
-function obraMadrid(){ const out = { P: [], N: [], C: [] };
-  const tri = (A, B, Cc, col, ref) => { let nx = (B[1] - A[1]) * (Cc[2] - A[2]) - (B[2] - A[2]) * (Cc[1] - A[1]), ny = (B[2] - A[2]) * (Cc[0] - A[0]) - (B[0] - A[0]) * (Cc[2] - A[2]), nz = (B[0] - A[0]) * (Cc[1] - A[1]) - (B[1] - A[1]) * (Cc[0] - A[0]);
+function obraMadrid(){ const out = { P: [], N: [], C: [], U: [], K: [] };
+  const tri = (A, B, Cc, col, ref, uA, uB, uC) => { let nx = (B[1] - A[1]) * (Cc[2] - A[2]) - (B[2] - A[2]) * (Cc[1] - A[1]), ny = (B[2] - A[2]) * (Cc[0] - A[0]) - (B[0] - A[0]) * (Cc[2] - A[2]), nz = (B[0] - A[0]) * (Cc[1] - A[1]) - (B[1] - A[1]) * (Cc[0] - A[0]);
     const L = Math.hypot(nx, ny, nz) || 1; nx /= L; ny /= L; nz /= L; let P1 = B, P2 = Cc;
-    if (ref) { const mx = (A[0] + B[0] + Cc[0]) / 3 - ref[0], my = (A[1] + B[1] + Cc[1]) / 3 - ref[1], mz = (A[2] + B[2] + Cc[2]) / 3 - ref[2]; if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz; P1 = Cc; P2 = B; } }
-    out.P.push(...A, ...P1, ...P2); for (let k = 0; k < 3; k++) { out.N.push(nx, ny, nz); out.C.push(...col); } };
-  const quad = (a, b, c, d, col, ref) => { tri(a, b, c, col, ref); tri(a, c, d, col, ref); };
+    let U1 = uB, U2 = uC; if (ref) { const mx = (A[0] + B[0] + Cc[0]) / 3 - ref[0], my = (A[1] + B[1] + Cc[1]) / 3 - ref[1], mz = (A[2] + B[2] + Cc[2]) / 3 - ref[2]; if (nx * mx + ny * my + nz * mz < 0) { nx = -nx; ny = -ny; nz = -nz; P1 = Cc; P2 = B; U1 = uC; U2 = uB; } }
+    out.P.push(...A, ...P1, ...P2); for (let k = 0; k < 3; k++) { out.N.push(nx, ny, nz); out.C.push(...col); } if (uA) { out.U.push(...uA, ...U1, ...U2); out.K.push(1); } else { out.U.push(0, 0, 0, 0, 0, 0); out.K.push(0); } };
+  /* v361: uv = [u0, u1] marca la ventana (su cristal se pinta con la textura de ventanas, en la columna u0..u1) */
+  const quad = (a, b, c, d, col, ref, uv) => { if (uv) { tri(a, b, c, col, ref, [uv[0], 0], [uv[1], 0], [uv[1], 1]); tri(a, c, d, col, ref, [uv[0], 0], [uv[1], 1], [uv[0], 1]); } else { tri(a, b, c, col, ref); tri(a, c, d, col, ref); } };
   /* caja girada: centro (cx, cz), ángulo a (rad, desde el eje x), medias u/v, de y0 a y1 */
   const caja = (cx, cz, a, hu, hv, y0, y1, col, sinTapas) => { const ca = Math.cos(a), sa = Math.sin(a), P = (i, j, k) => [cx + (i ? hu : -hu) * ca - (k ? hv : -hv) * sa, j ? y1 : y0, cz + (i ? hu : -hu) * sa + (k ? hv : -hv) * ca], r = [cx, (y0 + y1) / 2, cz];
     quad(P(0,0,0), P(1,0,0), P(1,1,0), P(0,1,0), col, r); quad(P(0,0,1), P(1,0,1), P(1,1,1), P(0,1,1), col, r); quad(P(0,0,0), P(0,0,1), P(0,1,1), P(0,1,0), col, r); quad(P(1,0,0), P(1,0,1), P(1,1,1), P(1,1,0), col, r);
@@ -8669,7 +8758,7 @@ function geoAlcala(P){ const E = ejeP(P), O = obraLocal(E.a), L = Math.max(E.L, 
   O.caja(-1.6, 1.6, H + 3.4, H + 6.4, -0.9, 0.9, pie2); O.caja(-0.9, 0.9, H + 6.4, H + 7.2, -0.6, 0.6, MAD.dorado());   /* escudo real y corona */
   for (const u of [-L + 2.5, -8.5, 8.5, L - 2.5]) { O.caja(u - 0.8, u + 0.8, H - 0.5, H + 0.6, -0.8, 0.8, pie2); O.caja(u - 0.5, u + 0.5, H + 0.6, H + 2.6, -0.5, 0.5, pie); O.caja(u - 0.25, u + 0.25, H + 2.6, H + 3.3, -0.25, 0.25, pie); }
   for (const u of [-4.2, 4.2]) { O.caja(u - 0.7, u + 0.7, H + 3.4, H + 5.2, -0.7, 0.7, pie2); }   /* figuras del ático */
-  return geoFin(O.out); }
+  return texturizarObra(O.out); }
 /* fuentes: vaso con pretil y agua; y el grupo central según la fuente */
 function geoFuente(P, cual, hR){ const M = obraMadrid(), [cx, cz] = centroP(P), E = ejeP(P); let hMax = -Infinity; for (const [x, z] of P) hMax = Math.max(hMax, hR(x, z)); const y0 = hMax + 0.05;
   M.pretil(P, y0 - 1.2, y0 + 0.55, 0.5, MAD.piedra()); M.lamina(P, y0 + 0.3, MAD.agua());
@@ -8832,15 +8921,28 @@ function geoLago(P, hR){ const M = obraMadrid(), hs = P.map(([x, z]) => hR(x, z)
   let ar = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; ar += a[0] * b[1] - b[0] * a[1]; } if (hMax - hMin > 4 && Math.abs(ar) / 2 < 3000) return null;
   M.pretil(P, hMin - 1.2, nv + 0.12, 0.35, tono(0x9a9282)); M.lamina(P, nv - 0.08, MAD.agua()); return geoFin(M.out); }
 function dentroP(x, z, P){ let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if (((a[1] > z) !== (b[1] > z)) && (x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0])) c = !c; } return c; }
+/* v361 (Carlos: «mejorar los edificios singulares de Madrid, darles texturas y un poco más de definición»): fachada con relieve —recercado de piedra en cada ventana,
+   alféizar y dintel salientes, imposta en cada piso, pilastras cada dos huecos y cornisa volada—; los cristales llevan la textura de ventanas (marco, parteluz y reflejo) */
 function fachadas(M, P, yb, H, pared, ventana, alto, opc){ opc = opc || {}; const [cx, cz] = centroP(P), piso = opc.piso || 3.6, paso = opc.paso || 3.3;
-  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; let nx = uz, nz = -ux;
+  const claro = opc.marco || pared.map(v => Math.min(1, v * 1.12 + 0.03)), relieve = pared.map(v => Math.min(1, v * 1.05 + 0.02)), ref = (y) => [cx, y, cz];
+  for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 0.05) continue; const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, an = Math.atan2(uz, ux); let nx = uz, nz = -ux;
     if (dentroP((a[0] + b[0]) / 2 + nx * 0.6, (a[1] + b[1]) / 2 + nz * 0.6, P)) { nx = -nx; nz = -nz; }
+    const en = (t, e) => [a[0] + ux * t + nx * e, a[1] + uz * t + nz * e];
     M.quad([a[0], yb - 1.5, a[1]], [b[0], yb - 1.5, b[1]], [b[0], H, b[1]], [a[0], H, a[1]], pared, [cx, (yb + H) / 2, cz]);
     if (opc.zocalo) M.quad([a[0] + nx * 0.08, yb - 1, a[1] + nz * 0.08], [b[0] + nx * 0.08, yb - 1, b[1] + nz * 0.08], [b[0] + nx * 0.08, yb + opc.zocalo, b[1] + nz * 0.08], [a[0] + nx * 0.08, yb + opc.zocalo, a[1] + nz * 0.08], opc.colZ || tono(0xa9a49a), [cx, yb, cz]);
-    const n = Math.floor(L / paso); if (n < 1) continue; const o = (L - n * paso) / 2;
-    for (let f = 0; f * piso + (opc.bajo || piso) < H - yb - 1.2; f++) { const y0 = yb + (f === 0 ? 1.0 : (opc.bajo || piso) + (f - 1) * piso + 0.9), y1 = y0 + (f === 0 ? (opc.bajo || piso) - 1.4 : piso - 1.5);
-      for (let k = 0; k < n; k++) { const t0 = o + k * paso + paso * 0.28, t1 = o + (k + 1) * paso - paso * 0.28, e = 0.05, A = [a[0] + ux * t0 + nx * e, y0, a[1] + uz * t0 + nz * e], B = [a[0] + ux * t1 + nx * e, y0, a[1] + uz * t1 + nz * e], C2 = [B[0], y1, B[2]], D = [A[0], y1, A[2]];
-        M.quad(A, B, C2, D, f === 0 && opc.colBajo ? opc.colBajo : ventana, [cx, (y0 + y1) / 2, cz]); if (opc.marco) M.quad([A[0] - ux * 0.25, y1 + 0.05, A[2] - uz * 0.25], [B[0] + ux * 0.25, y1 + 0.05, B[2] + uz * 0.25], [B[0] + ux * 0.25, y1 + 0.4, B[2] + uz * 0.25], [A[0] - ux * 0.25, y1 + 0.4, A[2] - uz * 0.25], opc.marco, [cx, y1, cz]); } } }
+    if (L > 4) { const [mx, mz] = en(L / 2, 0.22); M.caja(mx, mz, an, L / 2 + 0.22, 0.24, H - 0.55, H - 0.05, opc.cornisa || claro); const [m2x, m2z] = en(L / 2, 0.1); M.caja(m2x, m2z, an, L / 2 + 0.1, 0.12, H - 0.95, H - 0.55, relieve); }   /* cornisa volada */
+    const n = Math.floor(L / paso); if (n < 1) continue; const o = (L - n * paso) / 2, bajo = opc.bajo || piso;
+    let nf = 0; for (let f = 0; f * piso + bajo < H - yb - 1.2; f++) nf = f + 1;
+    for (let f = 1; f < nf; f++) { const yI = yb + bajo + (f - 1) * piso + 0.35; const [mx, mz] = en(L / 2, 0.08); M.caja(mx, mz, an, L / 2, 0.1, yI - 0.16, yI + 0.14, relieve, true); }   /* imposta */
+    if (opc.pilastras !== false && n >= 3 && nf >= 2) for (let k = 0; k <= n; k += 2) { const [px, pz] = en(o + k * paso, 0.1); M.caja(px, pz, an, 0.32, 0.12, yb + bajo + 0.2, H - 0.95, relieve, true); }   /* pilastras */
+    for (let f = 0; f < nf; f++) { const y0 = yb + (f === 0 ? 1.0 : bajo + (f - 1) * piso + 0.9), y1 = y0 + (f === 0 ? bajo - 1.4 : piso - 1.5);
+      for (let k = 0; k < n; k++) { const t0 = o + k * paso + paso * 0.28, t1 = o + (k + 1) * paso - paso * 0.28, e = 0.03, A = [a[0] + ux * t0 + nx * e, y0, a[1] + uz * t0 + nz * e], B = [a[0] + ux * t1 + nx * e, y0, a[1] + uz * t1 + nz * e], C2 = [B[0], y1, B[2]], D = [A[0], y1, A[2]];
+        const vv = ((i * 7 + k * 3 + f * 5) % 4) / 4; M.quad(A, B, C2, D, f === 0 && opc.colBajo ? opc.colBajo : ventana, ref((y0 + y1) / 2), [vv + 0.004, vv + 0.246]);
+        const s = 0.2, E = 0.1; for (const [ta, tb] of [[t0 - s, t0], [t1, t1 + s]]) { const p0 = en(ta, E), p1 = en(tb, E); M.quad([p0[0], y0 - 0.02, p0[1]], [p1[0], y0 - 0.02, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]], claro, ref((y0 + y1) / 2)); }   /* jambas */
+        const [mx, mz] = en((t0 + t1) / 2, 0.12); M.caja(mx, mz, an, (t1 - t0) / 2 + s + 0.08, 0.16, y0 - 0.2, y0 - 0.02, claro);   /* alféizar */
+        const [lx, lz] = en((t0 + t1) / 2, 0.1); M.caja(lx, lz, an, (t1 - t0) / 2 + s + 0.12, 0.14, y1, y1 + (opc.marco ? 0.42 : 0.3), claro);   /* dintel */
+        if (f === 1 && nf >= 3 && k % 2 === 0) { const [bx, bz] = en((t0 + t1) / 2, 0.45); M.caja(bx, bz, an, (t1 - t0) / 2 + 0.35, 0.45, y0 - 0.38, y0 - 0.2, claro); }   /* balcón del piso noble */
+      } } }
   M.pretil(P, H, H + 0.9, 0.7, opc.cornisa || tono(0xe8e2d4)); M.lamina(P, H + 0.05, opc.tejado || tono(0x6f6a62)); }
 function verticeHacia(P, x, z){ let mj = 0, md = Infinity; P.forEach(([px, pz], j) => { const d = Math.hypot(px - x, pz - z); if (d < md) { md = d; mj = j; } }); return P[mj]; }
 function haciaDentro(p, P, d){ const [cx, cz] = centroP(P), L = Math.hypot(cx - p[0], cz - p[1]) || 1; return [p[0] + (cx - p[0]) / L * d, p[1] + (cz - p[1]) / L * d]; }
@@ -8910,7 +9012,7 @@ function geoSingular(tipo, P, hR, foco){ const M = obraMadrid(); let hMin = Infi
       fachadas(M, P, yb, H, ladr, tono(0x34393c), 0, { piso: 5.5, paso: 3.8, bajo: 6.5, zocalo: 1.2, marco: pie, cornisa: pie, tejado: tono(0x6c7076) });
       const F = lado(25); if (F) for (const q of [F.a, F.b]) { const [tx, tz] = haciaDentro(q, P, 6); M.caja(tx, tz, F.an, 5.5, 5.5, H, H + 5, ladr); M.caja(tx, tz, F.an, 5.8, 5.8, H + 5, H + 5.5, pie); M.cil(tx, tz, 5.6, 1.2, H + 5.5, H + 10, pizarra, 4, true); M.cil(tx, tz, 0.4, 0.05, H + 10, H + 12, tono(0x2f3436), 6, true); }
       if (F) { M.caja(F.mx - F.nx * 0.2, F.mz - F.nz * 0.2, F.an, 6, 0.5, H - 1, H + 4, pie); M.caja(F.mx + F.nx * 0.35, F.mz + F.nz * 0.35, F.an, 1.3, 0.05, H + 0.4, H + 3.0, tono(0xf6f3ea)); } } }   /* el reloj sobre la puerta */
-  return geoFin(M.out); }
+  return texturizarObra(M.out); }
 /* v276 (Carlos: «faltan los jardines del Palacio Real, hay un descampado»; «hay que pavimentar la Plaza de España»): césped de los parques y pavimento de las plazas, en baldosas de 6 m que siguen el suelo; nunca encima de la calzada de la ruta */
 /* v277 (Carlos: «el pavimento es muy irregular», «el pavimentado de Cibeles no queda muy bien»): el suelo ya no se hace a cuadros de 6 m con el borde en escalera;
    se triangula la planta de verdad (con sus huecos), se parte en triángulos de menos de 7 m para seguir el terreno y el tono apenas varía */
@@ -9459,7 +9561,7 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
       L.push({ k: h.tipo, x: q.x, z: q.z, r, nombre: h.nombre, hacer: () => { const base = hVis(q.x, q.z), hR = (x, z) => hVis(q.x + x, q.z + z) - base;
         const g = h.tipo === 'suelo' ? geoSuelo(P, hR, h.sub, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d > (h.sub === 'asfalto' ? 36 : h.sub === 'glorieta' ? 4.4 : h.sub === 'cesped' && /Isleta/.test(h.nombre || '') ? 1e-9 : 6), h.huecos ? h.huecos.map(hh => loc(hh)) : null) : h.tipo === 'singular' ? geoSingular(h.sub, P, hR, loc([h.foco])[0]) : h.tipo === 'alcala' ? geoAlcala(P) : h.tipo === 'casetas' ? geoCasetas(P, hR, Math.round(Math.abs(h.lat * 1e6))) : h.tipo === 'lago' ? geoLago(P, hR) : h.tipo === 'estanque' ? geoEstanque(A, Mo, hR) : h.tipo === 'cristal' ? geoCristal(P, A, hR) : h.tipo === 'verja' ? geoVerja(Ls, hR, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d < 380, v3.cercana && v3.via ? (x, z) => { const r = aRuta(q.x + x, q.z + z); return r.d < r.W2 + 1.8; } : null) : geoFuente(P, h.tipo, hR);
         if (!g) return new THREE.Group(); const pav = h.tipo === 'suelo' && h.sub === 'pavimento'; if (pav) uvMundo(g, q.x, q.z, 1.2);
-        const mt = pav ? (C.matPav = C.matPav || new THREE.MeshLambertMaterial({ map: texGranito(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })) : h.tipo === 'suelo' ? (C.matSuelo = C.matSuelo || new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })) : C.hitos.mat;
+        const mt = pav ? (C.matPav = C.matPav || new THREE.MeshLambertMaterial({ map: texGranito(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })) : h.tipo === 'suelo' ? (C.matSuelo = C.matSuelo || new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })) : g.userData.obra ? matsObra() : C.hitos.mat;
         const me = new THREE.Mesh(g, mt); me.position.set(q.x, base, q.z); me.castShadow = h.tipo !== 'suelo' && calidad().sombra; me.receiveShadow = calidad().sombra; if (h.tipo !== 'suelo') log('3D: ' + h.nombre + ' en su sitio.'); return me; } }); continue; }
     if (h.tipo === 'iglesia' || h.tipo === 'ermita') { const tp = h.tipo === 'ermita' ? 1 : 0, Lg = h.largo || (tp ? 14 : 24), Wg = h.ancho || (tp ? 8 : 13), b = (h.rumbo == null ? 90 : h.rumbo) * Math.PI / 180;
       L.push({ k: 'hito', x: q.x, z: q.z, r: 30, hacer: () => { const hh = hVis(q.x, q.z), me = mallaIglesia({ L: Lg, W: Wg, tipo: tp, seed: Math.round(Math.abs(h.lat * 1e5 + h.lon * 7e4)), drop: 1.2, lat: h.lat });
