@@ -774,7 +774,12 @@ let pesoChar = null, pesoBiciKg = null;
 // peso de la persona: el que se escribe a mano o, para Carlos, la última pesada de la app (recursos/peso-app.js, lo deja recoger-rodillo.py)
 const pesoUsuario = () => { if (USUARIO === 'carlos' && localStorage.getItem(CLAVE('simulador-peso-amano')) !== '1') { const b = window.PESO_APP && PESO_APP.carlos; return b && b.kg > 30 ? +b.kg : null; }   // v345 (Carlos: «que use el de la báscula, el real»): la última pesada de la app; si no hay, el de Zwift que tiene la bici
   const v = parseFloat(String($('pesoUsu').value).replace(',', '.')); return v > 30 ? v : (U.pesoKg || null); };
-const PESO_TOTAL = () => pesoUsuario() ? pesoUsuario() + 9 : (pesoBiciKg || 80);
+/* v368 (Carlos: «tres tipos de bicicletas: aero, polivalente y escaladora»): peso y aire de cada tipo. La polivalente es la de siempre (9 kg con equipo, aire tal cual) */
+const TIPOS_BICI = { aero: { nombre: 'Aero', kg: 7.8, aire: 0.955, ic: '💨' }, polivalente: { nombre: 'Polivalente', kg: 7.2, aire: 1, ic: '⚖️' }, escaladora: { nombre: 'Escaladora', kg: 6.6, aire: 1.035, ic: '⛰️' } };
+function tipoBici(k){ const P = (typeof BICIS !== 'undefined' && BICIS[k]) || {}; return P.tipo || (P.modelo === 'clasica' ? 'escaladora' : 'polivalente'); }
+function tipoMio(){ try { return TIPOS_BICI[tipoBici(biciDe(USUARIO))]; } catch(e) { return TIPOS_BICI.polivalente; } }
+const kgEquipo = () => tipoMio().kg + 1.8;   /* bici + ropa, zapatillas, bidón */
+const PESO_TOTAL = () => pesoUsuario() ? pesoUsuario() + kgEquipo() : (pesoBiciKg || 80) + kgEquipo() - 9;
 // La bici solo conoce el peso de Carlos (el de Zwift). Para otra persona se escala la pendiente que se manda:
 // la fuerza de subida queda como la de su peso real, sin tocar nada guardado en la bici.
 const FACTOR_PESO = () => pesoUsuario() && pesoBiciKg ? (pesoUsuario() + 9) / pesoBiciKg : 1;
@@ -2464,7 +2469,8 @@ function moverRivales(dt){
     if (!(carrera.manual && carrera.manual.puesto) && carrera.tCarrilYo <= 0) {   /* mientras esperas el hueco, te sigues colocando solo (esquivando) */ carrera.tCarrilYo = 0.5; const A = viento.kmh && (carrera.nGrupoYo || 0) > 3 ? abanicoEn(ruta.dist) : null, j = A ? Math.round((carrera.fGrupoYo || 0) * (carrera.nGrupoYo - 1)) : 0;
       carrera.yoLatObj = A && A.c > 0.5 ? (j < A.K ? A.s * (-A.Lmax + 2 * A.Lmax * j / Math.max(1, A.K - 1)) : A.s * A.Lmax) : elegirCarril({ d: ruta.dist, lat: carrera.yoLat || 0, laneObj: carrera.yoLatObj, v: vYo }, bots.filter(b => Math.abs(b.d - ruta.dist) < 15)); }
     carrera.yoLat = (carrera.yoLat || 0) + ((carrera.yoLatObj || 0) - (carrera.yoLat || 0)) * Math.min(1, dt / 1.2); }
-  { const rObj = sesion.corriendo ? rebufoEn(ruta.dist, rivales.lista.filter(r => r.tipo !== 'fantasma' && !r.llego).map(r => r.tipo === 'bot' ? r : r.d), bots.length ? carrera.yoLat || 0 : 0, bots.length && (carrera.nGrupoYo || 0) > 1 ? Math.round((carrera.fGrupoYo || 0) * (carrera.nGrupoYo - 1)) : null) : 0; vivo.rebufoObj = rObj; vivo.rebufo = sesion.corriendo ? (vivo.rebufo || 0) + (rObj - (vivo.rebufo || 0)) * Math.min(1, (dt || 0.25) * 0.8) : 0; }   /* v301 (Carlos: «con el grupo empezaron otra vez» los tirones): dentro de un grupo el rebufo saltaba de 0 a 0,45 de un cuarto de segundo a otro y tu velocidad hasta 3 m/s; ahora entra y sale en un par de segundos */
+  { const rObj = sesion.corriendo ? rebufoEn(ruta.dist, rivales.lista.filter(r => r.tipo !== 'fantasma' && !r.llego).map(r => r.tipo === 'bot' ? r : r.d), bots.length ? carrera.yoLat || 0 : 0, bots.length && (carrera.nGrupoYo || 0) > 1 ? Math.round((carrera.fGrupoYo || 0) * (carrera.nGrupoYo - 1)) : null) : 0; vivo.rebufoObj = rObj; vivo.rebufo = sesion.corriendo ? (vivo.rebufo || 0) + (rObj - (vivo.rebufo || 0)) * Math.min(1, (dt || 0.25) * 0.8) : 0;
+    if (sesion.corriendo && !sesion.pausa) { sesion.tRodado = (sesion.tRodado || 0) + (dt || 0.25); if (vivo.rebufo > 0.05) sesion.tRueda = (sesion.tRueda || 0) + (dt || 0.25); } }   /* v368: cuánto vas a rueda */   /* v301 (Carlos: «con el grupo empezaron otra vez» los tirones): dentro de un grupo el rebufo saltaba de 0 a 0,45 de un cuarto de segundo a otro y tu velocidad hasta 3 m/s; ahora entra y sale en un par de segundos */
   // v214: aviso del abanico (una vez por tramo de viento)
   if (bots.length && sesion.corriendo && !sesion.espect && viento.kmh && !neutralizada()) { const A = abanicoEn(ruta.dist), pos = Math.round((carrera.fGrupoYo || 0) * Math.max(0, (carrera.nGrupoYo || 1) - 1)) + 1;
     if (A.c > 0.55 && (carrera.nGrupoYo || 0) > A.K) { if (!carrera.abAvisado) { carrera.abAvisado = true; narrar('alta', pos > A.K ? '🌬️ Abanico: vas en la cuneta (' + pos + 'º, caben ' + A.K + ' en diagonal). Casi sin rebufo: sube o te cortan' : '🌬️ Abanico: vas protegido en el primer abanico (' + pos + 'º de ' + A.K + '). No te dejes caer', 'abanico'); } }
@@ -2635,6 +2641,7 @@ function moverRivales3D(dt, dYo){
     if (vel > 0 && cerca) { u.giro += 85 / 60 * Math.PI * 2 * dt; posarPiernas(r.g); { const T = (r.b && r.b.gl && r.b.gl.toma) || (r.gl && r.gl.toma) || null; posarBrazo(r.g, T ? gestoComer(T) : 0, T && T.que); } for (const w of u.ruedas) w.rotation.x += vel * dt / 0.335; if (u.canyon) girarCanyon(u, vel * dt); } });   /* v351 (Carlos: «que giren los pedales con los pies y las ruedas»): en los rivales, plato, bielas y ruedas de la Canyon también giran · v247: los rivales también se llevan la mano a la boca */
 }
 // al terminar: si has completado la ruta y es tu mejor tiempo, pasa a ser tu fantasma (si no hay ninguna completa, se guarda la última)
+function etiquetaBici(r){ if (!r || !r.tipo) return ''; const T = TIPOS_BICI[r.tipo] || {}; return (T.ic || '') + ' ' + (T.nombre || r.tipo).toLowerCase() + (r.rueda != null ? (r.rueda >= 50 ? ' · 🌀 en grupo (' + r.rueda + ' % a rueda)' : r.rueda >= 10 ? ' · 🌀 ' + r.rueda + ' % a rueda' : ' · en solitario') : ''); }
 function guardarFantasma(){
   if (!ruta.activa) return;
   const reg = sesion.registro.filter(r => !r.pausa && r.dist != null); if (reg.length < 60) return;
@@ -2645,7 +2652,7 @@ function guardarFantasma(){
   const difS = sesion.difMin ?? DIF_EF(), mismaDif = ant && (ant.dif ?? 100) === difS;
   const mejor = completa && (!ant || !ant.completa || (mismaDif && t < ant.t)), vale = mejor || (!completa && (!ant || !ant.completa));
   if (!vale) { log('Fantasma: tu mejor vuelta sigue siendo la de ' + ant.fecha + ' (' + hms(ant.t) + ').'); return; }
-  try { localStorage.setItem(CLAVE(claveRuta()), JSON.stringify({ fecha, ts: new Date().toISOString(), t, completa, dif: difS, paso: PASO, d })); } catch(e) { log('Fantasma: no se ha podido guardar (' + e.message + ').'); return; }
+  try { localStorage.setItem(CLAVE(claveRuta()), JSON.stringify({ fecha, ts: new Date().toISOString(), t, completa, dif: difS, paso: PASO, d, bici: biciDe(USUARIO), tipo: tipoBici(biciDe(USUARIO)), rueda: sesion.tRodado ? Math.round(100 * (sesion.tRueda || 0) / sesion.tRodado) : 0 })); } catch(e) { log('Fantasma: no se ha podido guardar (' + e.message + ').'); return; }
   avisar(mejor ? '¡Nuevo mejor tiempo en esta ruta: ' + hms(t) + '! Será tu fantasma la próxima vez.' : 'Salida guardada como fantasma de esta ruta.');
 }
 function pintarListaRivales(){
@@ -3103,18 +3110,18 @@ function pasoTramos(dt){
     if (!t.activo) continue;
     { const de = DIF_EF(); t.activo.dmin = Math.min(t.activo.dmin, de); t.activo.dmax = Math.max(t.activo.dmax, de); }
     const A = t.activo, fr = Math.min(1, (ruta.dist - t.a) / Math.max(1, t.b - t.a)); while (A.k <= 50 && fr >= A.k / 50) { A.cada.push(+(sesion.tTotal - A.t0).toFixed(1)); A.k++; }
-    if (Date.now() - vivo.tW < 3000) { A.w += vivo.w * dt; A.n += dt; } if (Date.now() - vivo.tP < 5000 && vivo.p > 40) { A.p += vivo.p * dt; A.pn += dt; }
+    if (Date.now() - vivo.tW < 3000) { A.w += vivo.w * dt; A.n += dt; } if (Date.now() - vivo.tP < 5000 && vivo.p > 40) { A.p += vivo.p * dt; A.pn += dt; } A.tt = (A.tt || 0) + dt; if ((vivo.rebufo || 0) > 0.05) A.rb = (A.rb || 0) + dt;
     if (ruta.dist >= t.b) { t.hecho = true; const tt = sesion.tTotal - A.t0, w = A.n ? A.w / A.n : null, p = A.pn ? A.p / A.pn : null;
-      const r = { fecha: new Date().toISOString(), t: Math.round(tt), w: w ? Math.round(w) : null, p: p ? Math.round(p) : null, efic: w && p ? +(w / p).toFixed(2) : null, dif: A.dmin };
+      const r = { fecha: new Date().toISOString(), t: Math.round(tt), w: w ? Math.round(w) : null, p: p ? Math.round(p) : null, efic: w && p ? +(w / p).toFixed(2) : null, dif: A.dmin, bici: biciDe(USUARIO), tipo: tipoBici(biciDe(USUARIO)), rueda: A.tt ? Math.round(100 * (A.rb || 0) / A.tt) : 0 };   /* v368: con qué bici y cuánto a rueda */
       const fija = A.dmin === A.dmax; if (!fija) r.noCuenta = true;   /* v233: si cambias la dificultad en el tramo, no cuenta */
       const KT = claveDe(t), G = leerDe(KT), hist = G[t.id] || [], comp = hist.filter(x => !x.noCuenta && (x.dif ?? 100) === r.dif), mejorAnt = fija && comp.length ? Math.min(...comp.map(x => x.t)) : null, ultima = hist[hist.length - 1] || null;
-      if (!sesion.demo) { hist.push(r); while (hist.length > 40) hist.shift(); G[t.id] = hist; } if (!sesion.demo && fija && (mejorAnt == null || tt < mejorAnt)) { while (A.cada.length < 51) A.cada.push(+tt.toFixed(1)); G[t.id + '#mejor@' + r.dif] = { t: +tt.toFixed(1), w: r.w, p: r.p, fecha: r.fecha, cada: A.cada }; } if (!sesion.demo) try { localStorage.setItem(CLAVE(KT), JSON.stringify(G)); } catch(e) {}
+      if (!sesion.demo) { hist.push(r); while (hist.length > 40) hist.shift(); G[t.id] = hist; } if (!sesion.demo && fija && (mejorAnt == null || tt < mejorAnt)) { while (A.cada.length < 51) A.cada.push(+tt.toFixed(1)); G[t.id + '#mejor@' + r.dif] = { t: +tt.toFixed(1), w: r.w, p: r.p, fecha: r.fecha, cada: A.cada, tipo: r.tipo, rueda: r.rueda }; } if (!sesion.demo) try { localStorage.setItem(CLAVE(KT), JSON.stringify(G)); } catch(e) {}
       if (!t.oculto) sesion.tramosHoy.push(Object.assign({ id: t.id, nombre: t.nombre, sub: t.sub, clave: t.clave, segTipo: t.segTipo, mejorAnt: fija ? mejorAnt : undefined, ultima }, r));
       const totAnt = (() => { let m = null; for (const u of Object.keys(USUARIOS)) if (u !== USUARIO) { let O = {}; try { O = JSON.parse(localStorage.getItem(KT + (u === 'carlos' ? '' : '-' + u)) || '{}'); } catch(e) {} for (const x of (O[t.id] || [])) if (!x.noCuenta && (x.dif ?? 100) === r.dif && (!m || x.t < m.t)) m = { t: x.t, quien: USUARIOS[u].nombre }; } return m; })();
       const dif = !fija ? ' · no cuenta para récord: cambiaste la dificultad' : (mejorAnt == null ? '' : tt < mejorAnt ? ' 🏆 nuevo récord (−' + hms(mejorAnt - tt) + ')' : ' · récord ' + hms(mejorAnt) + ' (+' + hms(tt - mejorAnt) + ')')
         + (fija && totAnt && tt < totAnt.t && (mejorAnt == null || tt <= mejorAnt) ? ' · 🏅 ¡récord total! (le quitas el de ' + totAnt.quien + ')' : '');
       const enC = textoCarreraTramo(t.id, tt); guardarBotsTramos(); const siem = enC && fija ? textoSiempre(KT, t.id, r.dif) : '';
-      if (!t.oculto) avisar(t.nombre + ': ' + hms(tt) + (w ? ' · ' + Math.round(w) + ' W' : '') + dif + (enC ? ' · en carrera ' + enC : '') + (siem ? ' · de siempre ' + siem : '')); t.mejor = !fija ? mejorAnt : mejorAnt == null ? tt : Math.min(mejorAnt, tt); } }
+      if (!t.oculto) avisar(t.nombre + ': ' + hms(tt) + (w ? ' · ' + Math.round(w) + ' W' : '') + ' · ' + etiquetaBici(r) + dif + (enC ? ' · en carrera ' + enC : '') + (siem ? ' · de siempre ' + siem : '')); t.mejor = !fija ? mejorAnt : mejorAnt == null ? tt : Math.min(mejorAnt, tt); } }
 }
 // récord TOTAL de un tramo: el mejor de todos los usuarios (cada uno guarda lo suyo con su sufijo de CLAVE)
 function recordTotal(claveBase, id){
@@ -3199,9 +3206,9 @@ function verTramosRuta(id, sentido){
   let G = {}; try { G = JSON.parse(localStorage.getItem(CLAVE(clave)) || '{}'); } catch(e) {}
   $('trTitulo').textContent = '📈 Tramos'; $('trSub').textContent = R.nombre + ' · ' + U.nombre; $('bTrAtras').hidden = true;
   const tabs = Object.keys(R.gpx).length > 1 ? '<div class="sentTab">' + Object.keys(R.gpx).map(k => '<button class="sec ' + (k === s ? 'activo' : '') + '" data-s="' + k + '">' + (NOMBRE_SENTIDO[k] || k) + '</button>').join('') + '</div>' : '';
-  $('trCuerpo').innerHTML = tabs + '<table><tr><th>Tramo</th><th>Pasadas</th><th>Tu récord</th><th>Récord total</th><th>Última</th><th>Tendencia</th></tr>' + lista.map(t => { const H = (t.clave ? leerDe(t.clave) : G)[t.id] || [], m = H.length ? Math.min(...H.map(x => x.t)) : null, u = H[H.length - 1];
+  $('trCuerpo').innerHTML = tabs + '<table><tr><th>Tramo</th><th>Pasadas</th><th>Tu récord</th><th>Récord total</th><th>Última</th><th>Tendencia</th></tr>' + lista.map(t => { const H = (t.clave ? leerDe(t.clave) : G)[t.id] || [], m = H.length ? Math.min(...H.map(x => x.t)) : null, u = H[H.length - 1], mr = H.find(x => x.t === m), tg = mr && mr.tipo ? ' <small title="' + etiquetaBici(mr) + '">' + (TIPOS_BICI[mr.tipo] || {}).ic + (mr.rueda >= 10 ? '🌀' : '') + '</small>' : '';
       const tend = H.length > 1 ? (u.t <= H[0].t ? '<span class="mejora">−' : '<span class="empeora">+') + hms(Math.abs(u.t - H[0].t)) + ' desde ' + fechaCorta(H[0].fecha) + '</span>' : '–';
-      return '<tr class="pulsable" data-t="' + t.id + '"><td>📈 ' + t.nombre + (t.sub ? ' <span class="sub">' + t.sub + '</span>' : '') + '</td><td>' + H.length + '</td><td>' + (m != null ? hms(m) : '–') + '</td><td>' + (() => { const T = recordTotal(t.clave || clave, t.id); return T ? (T.u === USUARIO ? '🏅 tuyo' : T.quien + ' · ' + hms(T.t)) : '–'; })() + '</td><td>' + (u ? hms(u.t) + ' · ' + fechaCorta(u.fecha) : '–') + '</td><td>' + tend + '</td></tr>'; }).join('') + '</table>'
+      return '<tr class="pulsable" data-t="' + t.id + '"><td>📈 ' + t.nombre + (t.sub ? ' <span class="sub">' + t.sub + '</span>' : '') + '</td><td>' + H.length + '</td><td>' + (m != null ? hms(m) + tg : '–') + '</td><td>' + (() => { const T = recordTotal(t.clave || clave, t.id); return T ? (T.u === USUARIO ? '🏅 tuyo' : T.quien + ' · ' + hms(T.t)) : '–'; })() + '</td><td>' + (u ? hms(u.t) + ' · ' + fechaCorta(u.fecha) : '–') + '</td><td>' + tend + '</td></tr>'; }).join('') + '</table>'
     + (lista.length ? '' : '<p class="sub">Esta ruta no tiene subidas que cronometrar.</p>');
   $('trCuerpo').querySelectorAll('.sentTab button').forEach(b => b.onclick = () => verTramosRuta(id, b.dataset.s));
   $('trCuerpo').querySelectorAll('tr[data-t]').forEach(tr => tr.onclick = () => { const t = lista.find(x => x.id === tr.dataset.t); verHistoriaTramo(t.clave || clave, t.id, t.nombre, t.sub, R.nombre + ' (' + (NOMBRE_SENTIDO[s] || s) + ')', () => verTramosRuta(id, s)); });
@@ -3905,7 +3912,7 @@ function velocidadRuta(){
 // y el aire de cada ciclista según su altura y su peso. q = { m: kg con bici, cda }; sin q, el tuyo.
 const cdaDe = (hM, kg) => 0.88 * (0.0267 * Math.pow(hM, 0.725) * Math.pow(kg, 0.425) + 0.1674);
 let qYoCache = null, qYoT = 0;
-function qYo(){ if (qYoCache && Date.now() - qYoT < 2000) return qYoCache; const kg = pesoUsuario() || (PESO_TOTAL() - 9), h = (+$('altura').value || 178) / 100; qYoT = Date.now(); return qYoCache = { m: PESO_TOTAL(), cda: cdaDe(h, kg) }; }
+function qYo(){ if (qYoCache && Date.now() - qYoT < 2000) return qYoCache; const kg = pesoUsuario() || (PESO_TOTAL() - kgEquipo()), h = (+$('altura').value || 178) / 100; qYoT = Date.now(); return qYoCache = { m: PESO_TOTAL(), cda: cdaDe(h, kg) * tipoMio().aire }; }   /* v368: el aire de tu bici */
 // vatios que hacen falta para ir a v (m/s): la cuenta inversa, para que un bot se quede a rueda sin pasar al de delante
 function potenciaPara(v, pend, reb, q, vw = vientoCtx){ q = q || qYo(); const m = q.m, g = 9.81, th = Math.atan(pend / 100);
   return Math.max(0, (m*g*Math.sin(th) + 0.004*m*g*Math.cos(th) + 0.5 * 1.205 * q.cda * (1 - (reb || 0)) * (v + vw) * Math.abs(v + vw)) * v / 0.975); }
@@ -4387,10 +4394,13 @@ if (!(window.RECURSOS_SIM && RECURSOS_SIM.ciclista)) { $('ciclista3d').value = '
 /* v359 (Carlos: «¿hay una tienda de bicis o garaje para elegir?»): el garaje: todas las bicis en tarjetas con su foto (se hace al abrir, con la misma bici que se monta); tocar una la elige */
 async function abrirGaraje(){ let G = document.getElementById('garaje'); if (G) { G.style.display = 'flex'; return; }
   G = document.createElement('div'); G.id = 'garaje'; G.innerHTML = '<style>#garaje{position:fixed;inset:0;z-index:8000;background:rgba(10,13,18,.985);display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#e9edf1}#garaje h2{margin:18px 24px 6px;font:800 34px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-transform:uppercase}#garaje .sub{margin:0 24px 12px;color:#9aa6b2}#garaje .rej{flex:1;min-height:0;overflow:auto;padding:6px 24px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));grid-auto-rows:max-content;align-content:start;gap:14px}#garaje .bc{background:#161b22;border:2px solid #30363d;border-radius:12px;cursor:pointer;overflow:hidden}#garaje .bc.sel{border-color:#3fb950}#garaje .bc:hover,#garaje .bc:focus{border-color:#58a6ff;outline:0}#garaje canvas,#garaje .ph{width:100%;aspect-ratio:3/2;display:block;background:linear-gradient(#22303d,#1a222b)}#garaje .nm{padding:8px 10px;font-size:14px}#garaje .x{position:absolute;top:14px;right:20px;font-size:26px;background:none;border:0;color:#e9edf1;cursor:pointer}</style>'
-    + '<button class="x" title="Cerrar (Esc)">✕</button><h2>🚲 Garaje</h2><div class="sub">Toca una bici para montarla. La elección se guarda para ' + (U && U.nombre || 'ti') + '.</div><div class="rej"></div>';
+    + '<style>#garaje .tabs{display:flex;gap:8px;margin:0 24px 10px}#garaje .tabs button{font:700 16px Inter,system-ui,sans-serif;padding:7px 16px;border-radius:9px;border:1px solid #30363d;background:#161b22;color:#c9d1d9;cursor:pointer}#garaje .tabs button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}#garaje .gusto{display:flex;gap:10px;padding:8px 10px 10px;flex-wrap:wrap;align-items:center;font-size:13px;color:#9aa6b2}#garaje .gusto input{width:38px;height:26px;border:0;padding:0;background:none;cursor:pointer}</style>'
+    + '<button class="x" title="Cerrar (Esc)">✕</button><h2>🚲 Garaje</h2><div class="tabs"><button data-t="b" class="on">Bicis</button><button data-t="r">Ropa</button></div><div class="sub">Toca una bici o una equipación para elegirla. La elección se guarda para ' + (U && U.nombre || 'ti') + '.</div><div class="rej"></div><div class="rej rr" style="display:none"></div>';
   document.body.appendChild(G); const cerrar = () => { G.style.display = 'none'; }; G.querySelector('.x').onclick = cerrar; G.addEventListener('keydown', e => { if (e.key === 'Escape') cerrar(); });
-  const rej = G.querySelector('.rej'), actual = biciDe(USUARIO), ks = Object.keys(BICIS);
-  for (const k of ks) { const d = document.createElement('div'); d.className = 'bc' + (k === actual ? ' sel' : ''); d.tabIndex = 0; d.dataset.k = k; d.innerHTML = '<div class="ph"></div><div class="nm">' + (k === 'mia' ? 'La de siempre' : BICIS[k].nombre) + '</div>'; rej.appendChild(d);
+  const rej = G.querySelector('.rej'), rr = G.querySelector('.rr'), actual = biciDe(USUARIO), ks = Object.keys(BICIS); let fotosRopa = false;
+  G.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { G.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b)); const r = b.dataset.t === 'r'; rej.style.display = r ? 'none' : ''; rr.style.display = r ? '' : 'none'; if (r && !fotosRopa) { fotosRopa = true; fotosDeRopa(rr); } });
+  montarTarjetasRopa(rr);
+  for (const k of ks) { const d = document.createElement('div'); d.className = 'bc' + (k === actual ? ' sel' : ''); d.tabIndex = 0; d.dataset.k = k; { const T = TIPOS_BICI[tipoBici(k)]; d.innerHTML = '<div class="ph"></div><div class="nm">' + (k === 'mia' ? 'La de siempre' : BICIS[k].nombre) + '<br><small style="color:#9aa6b2">' + T.ic + ' ' + T.nombre + ' · ' + String(T.kg).replace('.', ',') + ' kg · ' + (T.aire < 1 ? '−' : T.aire > 1 ? '+' : '±') + String(Math.round(Math.abs(1 - T.aire) * 1000) / 10).replace('.', ',') + ' % aire</small></div>'; } rej.appendChild(d);
     const elegir = () => { const S = $('bici3d'); S.value = k; S.onchange && S.onchange(); rej.querySelectorAll('.bc').forEach(x => x.classList.toggle('sel', x.dataset.k === k)); setTimeout(cerrar, 250); };
     d.onclick = elegir; d.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elegir(); } }; }
   rej.firstChild && rej.firstChild.focus();
@@ -4403,8 +4413,21 @@ async function abrirGaraje(){ let G = document.getElementById('garaje'); if (G) 
       R.render(esc, cam); esc.remove(g); const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(R.domElement, 0, 0); const ph = rej.querySelector('[data-k="' + k + '"] .ph'); if (ph) ph.replaceWith(cv);
       g.traverse(o => { if (o.geometry && !o.isSkinnedMesh) o.geometry.dispose && 0; }); } catch(e) { log('garaje: ' + k + ': ' + e.message); } await new Promise(r => setTimeout(r, 0)); }
   R.dispose(); }
+async function remontarCiclista(){ if (!v3.construido || !v3.ciclista) return; const nuevo = (await cargarCiclista()) || await conCanyon(hacerCiclista()), viejo = v3.ciclista; nuevo.position.copy(viejo.position); nuevo.quaternion.copy(viejo.quaternion); v3.escena.remove(viejo); v3.escena.add(nuevo); v3.ciclista = nuevo; }
+function elegirRopa(k){ try { localStorage.setItem('simulador-ropa-' + USUARIO, k); } catch(e) {} remontarCiclista(); const rr = document.querySelector('#garaje .rr'); if (rr) rr.querySelectorAll('.bc').forEach(x => x.classList.toggle('sel', x.dataset.k === k)); }
+function montarTarjetasRopa(rr){ const actual = ropaDe(USUARIO), hex = n => '#' + n.toString(16).padStart(6, '0');
+  for (const k of Object.keys(ROPA)) { const d = document.createElement('div'); d.className = 'bc' + (k === actual ? ' sel' : ''); d.tabIndex = 0; d.dataset.k = k; d.innerHTML = '<div class="ph"></div><div class="nm">' + ROPA[k].nombre + '</div>'; rr.appendChild(d);
+    if (k === 'gusto') { const c = ropaGusto(USUARIO), w = document.createElement('div'); w.className = 'gusto'; w.innerHTML = ['maillot', 'franja', 'culotte'].map(q => '<label>' + q + ' <input type="color" data-q="' + q + '" value="' + hex(c[q]) + '"></label>').join('');
+      w.onclick = e => e.stopPropagation(); w.querySelectorAll('input').forEach(inp => inp.oninput = () => { const n = ropaGusto(USUARIO); n[inp.dataset.q] = parseInt(inp.value.slice(1), 16); try { localStorage.setItem('simulador-ropa-color-' + USUARIO, JSON.stringify(n)); } catch(e) {} clearTimeout(w._t); w._t = setTimeout(() => { elegirRopa('gusto'); fotoRopa(rr, 'gusto'); }, 350); }); d.appendChild(w); }
+    const elegir = () => elegirRopa(k); d.onclick = elegir; d.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); elegir(); } }; } }
+let RENDER_ROPA = null;
+async function fotoRopa(rr, k){ const W = 360, H = 240; if (!RENDER_ROPA) { const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); R.setSize(W, H, false); R.outputColorSpace = THREE.SRGBColorSpace; const esc = new THREE.Scene(); esc.add(new THREE.HemisphereLight(0xffffff, 0x556070, 1.5)); const sol = new THREE.DirectionalLight(0xffffff, 1.6); sol.position.set(4, 6, 3); esc.add(sol); RENDER_ROPA = { R, esc }; }
+  const { R, esc } = RENDER_ROPA; try { const K = Object.assign({}, COLORES_CICLISTA, U.colores || {}, coloresRopa(USUARIO, k)), g = await conCanyon(hacerCiclista(K), K); esc.add(g); g.updateMatrixWorld(true);
+    const bb = new THREE.Box3().setFromObject(g), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3()), dist = Math.max(sz.z, sz.y * 1.5) * 1.15; const cam = new THREE.PerspectiveCamera(30, W / H, 0.05, 50); cam.position.set(c.x + dist * 0.85, c.y + 0.3, c.z + dist * 0.5); cam.lookAt(c.x, c.y + 0.2, c.z);
+    R.render(esc, cam); esc.remove(g); const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.getContext('2d').drawImage(R.domElement, 0, 0); const ph = rr.querySelector('[data-k="' + k + '"] .ph, [data-k="' + k + '"] canvas'); if (ph) ph.replaceWith(cv); } catch(e) { log('garaje ropa: ' + k + ': ' + e.message); } }
+async function fotosDeRopa(rr){ for (const k of Object.keys(ROPA)) { const G = document.getElementById('garaje'); if (!G || G.style.display === 'none') break; await fotoRopa(rr, k); await new Promise(r => setTimeout(r, 0)); } }
 setTimeout(() => { const b = $('bGaraje'); if (b) b.onclick = () => { b.blur(); abrirGaraje(); }; }, 0);
-setTimeout(() => { const S = $('bici3d'), llenar = () => { S.innerHTML = Object.entries(BICIS).map(([k, b]) => '<option value="' + k + '">Bici: ' + (k === 'mia' ? b.nombre + (U && U.colores && U.colores.biciCanyon != null ? ' (tu color)' : '') : b.nombre) + '</option>').join(''); S.value = biciDe(USUARIO); }; llenar(); window.llenarBici3d = llenar;
+setTimeout(() => { const S = $('bici3d'), llenar = () => { S.innerHTML = Object.entries(BICIS).map(([k, b]) => '<option value="' + k + '">' + TIPOS_BICI[tipoBici(k)].ic + ' ' + (k === 'mia' ? b.nombre + (U && U.colores && U.colores.biciCanyon != null ? ' (tu color)' : '') : b.nombre) + '</option>').join(''); S.value = biciDe(USUARIO); }; llenar(); window.llenarBici3d = llenar;
   S.onchange = async () => { try { localStorage.setItem('simulador-bici-' + USUARIO, S.value); } catch(e) {} S.blur(); if (!v3.construido || !v3.ciclista) return;
     const nuevo = (await cargarCiclista()) || await conCanyon(hacerCiclista()), viejo = v3.ciclista; nuevo.position.copy(viejo.position); nuevo.quaternion.copy(viejo.quaternion); v3.escena.remove(viejo); v3.escena.add(nuevo); v3.ciclista = nuevo; }; }, 0);   /* v359: después de que exista BICIS */
 $('ciclista3d').onchange = async () => {
@@ -4680,38 +4703,69 @@ const COLORES_CICLISTA = { maillot: 0x1f6feb, franja: 0xf0883e, culotte: 0x15181
    las llantas, las cubiertas y el sillín con la cinta; la forma es la misma. Cada usuario guarda la suya */
 const BICIS = {
   mia:      { nombre: 'la de siempre' },
+  /* v369 (Carlos: «deja en el catálogo las bicis que llevan Susana y Carlos ahora»): las de cada uno, con nombre, para que el otro también pueda cogerla */
+  carlos:   { nombre: 'La de Carlos', cuadro: 0x2f6b47 },
+  susana:   { nombre: 'La de Susana', original: true },
   original: { nombre: 'Canyon original (rosa)', original: true },
-  roja:     { nombre: 'Roja', cuadro: 0xc41f1f, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0x1c1e21 },
-  verde:    { nombre: 'Verde Menú', cuadro: 0x2f6b47, comp: 0x1e2124, llanta: 0x1e2124, cubierta: 0x18191b, sillin: 0x18191b },
+  roja:     { nombre: 'Roja', llantaDeco: { estilo: 'franja', color: 0xf0f0ec }, cuadro: 0xc41f1f, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0x1c1e21 },
+  verde:    { nombre: 'Verde Menú', llantaDeco: { estilo: 'rotulos', colores: [0xf0f0ec] }, cuadro: 0x2f6b47, comp: 0x1e2124, llanta: 0x1e2124, cubierta: 0x18191b, sillin: 0x18191b },
   negra:    { nombre: 'Aero negra', cuadro: 0x1c1e21, comp: 0x1c1e21, llanta: 0x141517, cubierta: 0x18191b, sillin: 0x141517, perfil: 0.065, rotulo: 0x8a8f96 },
-  blanca:   { nombre: 'Escaladora blanca', cuadro: 0xf0f0ec, comp: 0xf0f0ec, llanta: 0x1c1e21, cubierta: 0x8a6a45, sillin: 0x1c1e21 },
-  celeste:  { nombre: 'Clásica celeste', cuadro: 0x7fcfc0, comp: 0xb9bec4, llanta: 0xb9bec4, cubierta: 0x8a6a45, sillin: 0x6b4a2b },
+  blanca:   { nombre: 'Blanca', llantaDeco: { estilo: 'franja', color: 0xf0f0ec }, cuadro: 0xf0f0ec, comp: 0xf0f0ec, llanta: 0x1c1e21, cubierta: 0x8a6a45, sillin: 0x1c1e21 },
+  celeste:  { nombre: 'Celeste y plata', cuadro: 0x7fcfc0, comp: 0xb9bec4, llanta: 0xb9bec4, cubierta: 0x8a6a45, sillin: 0x6b4a2b },
   azul:     { nombre: 'Azul eléctrico', cuadro: 0x1f5fd6, comp: 0xf0f0ec, llanta: 0xf0f0ec, cubierta: 0x18191b, sillin: 0xf0f0ec },
-  amarilla: { nombre: 'Amarilla de líder', cuadro: 0xf2c500, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0x1c1e21 },
-  naranja:  { nombre: 'Naranja y negra', cuadro: 0xe8641e, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0xe8641e },
+  amarilla: { nombre: 'Amarilla de líder', llantaDeco: { estilo: 'bloques', colores: [0xf2c500] }, cuadro: 0xf2c500, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0x1c1e21 },
+  naranja:  { nombre: 'Naranja y negra', llantaDeco: { estilo: 'degradado', colores: [0x1c1e21, 0xe8641e] }, cuadro: 0xe8641e, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0xe8641e },
   lila:     { nombre: 'Lila y oro', cuadro: 0xb48ad8, comp: 0xd4af37, llanta: 0xf4f0fa, cubierta: 0x18191b, sillin: 0xf4f0fa },
   gravel:   { nombre: 'Gravel arena', cuadro: 0xb8a57a, comp: 0x2b2b2b, llanta: 0x2b2b2b, cubierta: 0x8a6a45, sillin: 0x3a2a1a },
   /* inspiradas en las bicis que enseñó Carlos (sin marcas): zonas = [u0, u1, v0, v1, color] con u de atrás (0) a delante (1) y v de abajo (0) a arriba (1) del cuadro; degradado = [color atrás, color delante] */
-  tricolor:  { nombre: 'Tricolor (estilo Trek)', cuadro: 0x1b2a6b, zonas: [[0, 0.34, 0, 1, 0xf2c500], [0.3, 0.52, 0.62, 1, 0xd0202a], [0.8, 1, 0, 0.45, 0x3fa9f5]], comp: 0x1b2a6b, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x18191b, perfil: 0.055, rotulo: 0xf0f0ec, bidones: 0x2a5fd6 },
-  blancaRoja: { nombre: 'Blanca y roja (estilo Trek Segafredo)', cuadro: 0xf2f2ef, zonas: [[0.42, 0.95, 0, 0.72, 0xd81c1a], [0.36, 0.48, 0.78, 1, 0xd81c1a]], comp: 0xf2f2ef, llanta: 0x2a2c2f, cubierta: 0xd9c79c, sillin: 0x2a2c2f, perfil: 0.075, rotulo: 0x8a8f96 },
-  aeroBlanca:   { nombre: 'Aero de tubos gruesos, blanca y roja', cuadro: 0xf2f2ef, zonas: [[0.42, 0.95, 0, 0.72, 0xd81c1a]], comp: 0xf2f2ef, llanta: 0x2a2c2f, cubierta: 0xd9c79c, sillin: 0x2a2c2f, perfil: 0.08, rotulo: 0x8a8f96, forma: { grosor: 0.009 } },
-  aeroNegra:    { nombre: 'Aero de tubos gruesos, negra', cuadro: 0x1c1e21, zonas: [[0.45, 0.8, 0.15, 0.5, 0x8a8f96]], comp: 0x1c1e21, llanta: 0x141517, cubierta: 0x18191b, sillin: 0x141517, perfil: 0.08, rotulo: 0xf0f0ec, forma: { grosor: 0.009 } },
-  compactaGranate: { nombre: 'Compacta (tubo inclinado), granate', cuadro: 0x8c1534, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0x1c1e21, perfil: 0.05, rotulo: 0x8c1534, bidones: 0x18191b, dosBidones: true, forma: { caida: 0.09 } },
+  tricolor:  { nombre: 'Tricolor (estilo Trek)', llantaDeco: { estilo: 'rotulos', colores: [0xf2c500, 0xd0202a, 0x3fa9f5] }, cuadro: 0x1b2a6b, zonas: [[0, 0.34, 0, 1, 0xf2c500], [0.3, 0.52, 0.62, 1, 0xd0202a], [0.8, 1, 0, 0.45, 0x3fa9f5]], comp: 0x1b2a6b, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x18191b, perfil: 0.055, rotulo: 0xf0f0ec, bidones: 0x2a5fd6 },
+  blancaRoja: { nombre: 'Blanca y roja (estilo Trek Segafredo)', llantaDeco: { estilo: 'franja', color: 0xd81c1a }, cuadro: 0xf2f2ef, zonas: [[0.42, 0.95, 0, 0.72, 0xd81c1a], [0.36, 0.48, 0.78, 1, 0xd81c1a]], comp: 0xf2f2ef, llanta: 0x2a2c2f, cubierta: 0xd9c79c, sillin: 0x2a2c2f, perfil: 0.075, rotulo: 0x8a8f96 },
+  aeroBlanca:   { nombre: 'Aero de tubos gruesos, blanca y roja', llantaDeco: { estilo: 'mitad', color: 0xd81c1a }, cuadro: 0xf2f2ef, zonas: [[0.42, 0.95, 0, 0.72, 0xd81c1a]], comp: 0xf2f2ef, llanta: 0x2a2c2f, cubierta: 0xd9c79c, sillin: 0x2a2c2f, perfil: 0.08, rotulo: 0x8a8f96, forma: { grosor: 0.009 } },
+  aeroNegra:    { nombre: 'Aero de tubos gruesos, negra', llantaDeco: { estilo: 'degradado', colores: [0x141517, 0x8a8f96] }, cuadro: 0x1c1e21, zonas: [[0.45, 0.8, 0.15, 0.5, 0x8a8f96]], comp: 0x1c1e21, llanta: 0x141517, cubierta: 0x18191b, sillin: 0x141517, perfil: 0.08, rotulo: 0xf0f0ec, forma: { grosor: 0.009 } },
+  compactaGranate: { nombre: 'Compacta (tubo inclinado), granate', llantaDeco: { estilo: 'franja', color: 0xc0284a }, cuadro: 0x8c1534, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0x1c1e21, perfil: 0.05, rotulo: 0x8c1534, bidones: 0x18191b, dosBidones: true, forma: { caida: 0.09 } },
   compactaCeleste: { nombre: 'Compacta fina, celeste', cuadro: 0x7fd6c4, comp: 0x7fd6c4, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0xf0f0ec, perfil: 0.035, rotulo: 0x7fd6c4, forma: { caida: 0.09, grosor: -0.004 } },
-  compactaMorada: { nombre: 'Compacta de tubos gruesos, morada y rosa', cuadro: 0x3a1f5c, zonas: [[0.75, 1, 0, 0.6, 0xff4fb0]], comp: 0x3a1f5c, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x18191b, perfil: 0.065, rotulo: 0xff4fb0, bidones: 0xff4fb0, forma: { caida: 0.08, grosor: 0.007 } },
-  turquesa:  { nombre: 'Turquesa oscuro (estilo Bianchi)', cuadro: 0x1d5f6e, zonas: [[0.55, 0.85, 0.3, 0.75, 0x5fe0d0]], comp: 0x1d5f6e, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x18191b, perfil: 0.06, rotulo: 0x5fe0d0 },
-  lilaTete:  { nombre: 'Lila claro (estilo Tête de la Course)', cuadro: 0xc8a6e6, comp: 0xc8a6e6, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x18191b, perfil: 0.055, rotulo: 0xf0f0ec, bidones: 0x18191b },
-  carbono:   { nombre: 'Carbono y blanco (estilo S-Works)', cuadro: 0x202225, zonas: [[0.45, 0.8, 0.15, 0.5, 0xe8e8e8]], comp: 0x202225, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0xf0f0ec, perfil: 0.068, rotulo: 0xf0f0ec },
-  granate:   { nombre: 'Granate (estilo Lapierre)', cuadro: 0x8c1534, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0x1c1e21, perfil: 0.05, rotulo: 0x8c1534, bidones: 0x18191b, dosBidones: true },
-  blancaPlata: { nombre: 'Blanca y plata (estilo Pinarello)', cuadro: 0xf2f2ef, zonas: [[0.35, 0.65, 0.3, 0.6, 0x7fc8e8]], comp: 0xf2f2ef, llanta: 0xb4b9be, cubierta: 0x18191b, sillin: 0xf2f2ef, perfil: 0.07, rotulo: 0x18191b },
-  celesteBi: { nombre: 'Celeste con negro (estilo Bianchi clásica)', cuadro: 0x7fd6c4, zonas: [[0, 0.3, 0, 0.45, 0x18191b]], comp: 0x7fd6c4, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0xf0f0ec },
-  degradadoAzul: { nombre: 'Degradado azul (estilo Movistar)', degradado: [0x16235a, 0x45b4f5], comp: 0x45b4f5, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x16235a, perfil: 0.058, rotulo: 0xf0f0ec, bidones: 0x45b4f5, dosBidones: true },
-  negraRosa: { nombre: 'Negra y rosa (estilo Cannondale)', cuadro: 0x1c1e21, zonas: [[0.85, 1, 0, 0.5, 0xff4fb0], [0.15, 0.3, 0.3, 0.6, 0xff4fb0]], comp: 0x1c1e21, llanta: 0x18191b, cubierta: 0x8a6a45, sillin: 0x1c1e21, perfil: 0.045, rotulo: 0xff4fb0, bidones: 0xff4fb0, dosBidones: true },
+  compactaMorada: { nombre: 'Compacta de tubos gruesos, morada y rosa', llantaDeco: { estilo: 'degradado', colores: [0x18191b, 0xff4fb0] }, cuadro: 0x3a1f5c, zonas: [[0.75, 1, 0, 0.6, 0xff4fb0]], comp: 0x3a1f5c, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x18191b, perfil: 0.065, rotulo: 0xff4fb0, bidones: 0xff4fb0, forma: { caida: 0.08, grosor: 0.007 } },
+  turquesa:  { nombre: 'Turquesa oscuro (estilo Bianchi)', llantaDeco: { estilo: 'franja', color: 0x5fe0d0 }, cuadro: 0x1d5f6e, zonas: [[0.55, 0.85, 0.3, 0.75, 0x5fe0d0]], comp: 0x1d5f6e, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x18191b, perfil: 0.06, rotulo: 0x5fe0d0 },
+  lilaTete:  { nombre: 'Lila claro (estilo Tête de la Course)', llantaDeco: { estilo: 'bloques', colores: [0xc8a6e6] }, cuadro: 0xc8a6e6, comp: 0xc8a6e6, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x18191b, perfil: 0.055, rotulo: 0xf0f0ec, bidones: 0x18191b },
+  carbono:   { nombre: 'Carbono y blanco (estilo S-Works)', llantaDeco: { estilo: 'rotulos', colores: [0xf0f0ec] }, cuadro: 0x202225, zonas: [[0.45, 0.8, 0.15, 0.5, 0xe8e8e8]], comp: 0x202225, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0xf0f0ec, perfil: 0.068, rotulo: 0xf0f0ec },
+  granate:   { nombre: 'Granate (estilo Lapierre)', llantaDeco: { estilo: 'rotulos', colores: [0xf0f0ec] }, cuadro: 0x8c1534, comp: 0x1c1e21, llanta: 0x1c1e21, cubierta: 0x18191b, sillin: 0x1c1e21, perfil: 0.05, rotulo: 0x8c1534, bidones: 0x18191b, dosBidones: true },
+  blancaPlata: { nombre: 'Blanca y plata (estilo Pinarello)', llantaDeco: { estilo: 'franja', color: 0x7fc8e8 }, cuadro: 0xf2f2ef, zonas: [[0.35, 0.65, 0.3, 0.6, 0x7fc8e8]], comp: 0xf2f2ef, llanta: 0xb4b9be, cubierta: 0x18191b, sillin: 0xf2f2ef, perfil: 0.07, rotulo: 0x18191b },
+  celesteBi: { nombre: 'Celeste con negro (estilo Bianchi clásica)', llantaDeco: { estilo: 'franja', color: 0x7fd6c4 }, cuadro: 0x7fd6c4, zonas: [[0, 0.3, 0, 0.45, 0x18191b]], comp: 0x7fd6c4, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0xf0f0ec },
+  degradadoAzul: { nombre: 'Degradado azul (estilo Movistar)', llantaDeco: { estilo: 'degradado', colores: [0x16235a, 0x45b4f5] }, degradado: [0x16235a, 0x45b4f5], comp: 0x45b4f5, llanta: 0x18191b, cubierta: 0x18191b, sillin: 0x16235a, perfil: 0.058, rotulo: 0xf0f0ec, bidones: 0x45b4f5, dosBidones: true },
+  negraRosa: { nombre: 'Negra y rosa (estilo Cannondale)', llantaDeco: { estilo: 'bloques', colores: [0xff4fb0] }, cuadro: 0x1c1e21, zonas: [[0.85, 1, 0, 0.5, 0xff4fb0], [0.15, 0.3, 0.3, 0.6, 0xff4fb0]], comp: 0x1c1e21, llanta: 0x18191b, cubierta: 0x8a6a45, sillin: 0x1c1e21, perfil: 0.045, rotulo: 0xff4fb0, bidones: 0xff4fb0, dosBidones: true },
   clasica:      { nombre: 'Clásica de carretera (verde)', modelo: 'clasica' },
-  clasicaNaranja: { nombre: 'Clásica de carretera (naranja)', modelo: 'clasica', cuadro: 0xe8641e },   /* v359 (Carlos mandó «road_bike»): otro modelo, de tanity */
-  clasicaRoja:  { nombre: 'Clásica de carretera (granate)', modelo: 'clasica', cuadro: 0x7a1820 },
-  clasicaCrema: { nombre: 'Clásica de carretera (crema)', modelo: 'clasica', cuadro: 0xe2d6b8 },
-  clasicaAzul:  { nombre: 'Clásica de carretera (azul)', modelo: 'clasica', cuadro: 0x1e3f7a }
+  clasicaNaranja: { nombre: 'Clásica de carretera (naranja)', modelo: 'clasica', flanco: 0x1c1c1c, llantaCl: 0xb9bec4, cuadro: 0xe8641e },   /* v359 (Carlos mandó «road_bike»): otro modelo, de tanity */
+  clasicaRoja:  { nombre: 'Clásica de carretera (granate)', modelo: 'clasica', llantaCl: 0xb9bec4, cuadro: 0x7a1820 },
+  clasicaCrema: { nombre: 'Clásica de carretera (crema)', modelo: 'clasica', flanco: 0xd9c79c, llantaCl: 0x8a8f96, cuadro: 0xe2d6b8 },
+  clasicaAzul:  { nombre: 'Clásica de carretera (azul)', modelo: 'clasica', flanco: 0x6e737a, llantaCl: 0x1e3f7a, cuadro: 0x1e3f7a },
+  /* v363: de la ficha de Gemini que trajo Carlos (S-Works Tarmac SL8 Red Bull-BORA 2025: aero, stack 544, reach 384, tirantes bajos, diagonal muy grueso, llanta 51 mm,
+     azul noche con «pegatinas» tono sobre tono). Las medidas casan con nuestra aero; se engordan los tubos, cae un poco el superior y se motea el cuadro */
+  tarmacRB: { nombre: 'Tarmac SL8 Red Bull (inspirada)', tipo: 'polivalente', llantaDeco: { estilo: 'rotulos', colores: [0xffffff, 0x6ec6ea, 0xffffff] }, cuadro: 0x0f204b, manchas: [0x1e3c78, 0x2f5aa8, 0x16306a, 0x0a1838], comp: 0x0f204b, llanta: 0x1a1a1a, cubierta: 0x1c1c1c, sillin: 0x111111, perfil: 0.051, rotulo: 0xffffff, forma: { grosor: 0.006, caida: 0.03, recto: true },
+    /* v364 (Carlos: «alguna rayita de color, algún punto rojo y línea blanca»): calcomanías pegadas a la superficie del cuadro, en coordenadas del cuadro (u de atrás a delante, v de abajo arriba) */
+    calcos: [{ de: [0.497, 0.24], a: [0.77, 0.655], ancho: 0.016, lado: 0.012, color: 0xffffff }, { de: [0.52, 0.24], a: [0.79, 0.65], ancho: 0.005, lado: -0.016, color: 0x6ec6ea },
+             { de: [0.385, 0.765], a: [0.405, 0.83], ancho: 0.008, color: 0x6ec6ea }, { de: [0.405, 0.762], a: [0.425, 0.832], ancho: 0.008, color: 0x6ec6ea }, { de: [0.425, 0.76], a: [0.445, 0.834], ancho: 0.008, color: 0xffffff },
+             { punto: [0.848, 0.735], r: 0.02, color: 0xd8202a }, { punto: [0.848, 0.735], r: 0.008, color: 0xf2c500 }] },
+  /* v364: Canyon Aeroad CFR Alpecin (ficha de Gemini; pintura sacada de la foto: tornasolada turquesa → morado) */
+  aeroadAlpecin: { nombre: 'Aeroad CFR tornasol (inspirada)', tipo: 'aero', llantaDeco: { estilo: 'degradado', colores: [0x1fb3a4, 0x6a3fc8], rotulo: 0xffffff }, horquilla: 0x4a4fc8, degradado: [0x1fb3a4, 0x2a6fd0, 0x6a3fc8], dirDeg: [0.35, 1], comp: 0x1c1e21, llanta: 0x18191b, cubierta: 0x1c1c1c, sillin: 0x111111, perfil: 0.05, rotulo: 0xffffff, forma: { grosor: 0.004 } },
+  /* v364: Van Rysel RCR-F (ficha de Gemini; foto: negra atrás, azul y verde delante, bidones azules) */
+  vanRysel: { nombre: 'Van Rysel RCR-F (inspirada)', tipo: 'aero', llantaDeco: { estilo: 'rotulos', colores: [0xffffff, 0x5fe08a, 0xffffff] }, horquilla: 0x4fd08a, degradado: [0x121212, 0x121212, 0x1530a0, 0x2f9a78, 0x5fe08a], dirDeg: [1, 0.2], comp: 0x121212, llanta: 0x1a1a1a, cubierta: 0x1c1c1c, sillin: 0x111111, perfil: 0.0625, rotulo: 0xffffff, bidones: 0x1f4fd6, dosBidones: true, forma: { grosor: 0.007, caida: 0.04 },
+    calcos: [{ de: [0.5, 0.235], a: [0.75, 0.62], ancho: 0.02, lado: 0.006, color: 0xffffff, trozos: 9 }] },
+  /* v364: Trek Madone SLR Lidl-Trek (ficha de Gemini y foto): el tubo superior se une bajo al del sillín, que sigue arriba como mástil; azul atrás, blanca delante, rayas rojas */
+  /* v366 (Carlos: «la que tiene tubos y llantas menos aero, ¿podemos copiar alguna de estas decoraciones?»): la clásica con las pinturas de las aero; las calcomanías se trasladan tubo a tubo */
+  clasicaColnago: { nombre: 'Clásica blanca campeón del mundo', modelo: 'clasica', flanco: 0x1c1c1c, llantaCl: 0xf0f0ec, de: 'colnago', cuadro: 0xf4f4f2 },
+  clasicaTarmac:  { nombre: 'Clásica azul noche con punto rojo', modelo: 'clasica', flanco: 0x1c1c1c, llantaCl: 0x0f204b, de: 'tarmacRB', cuadro: 0x0f204b },
+  clasicaMadone:  { nombre: 'Clásica azul y blanca (Lidl-Trek)', modelo: 'clasica', llantaCl: 0x1c1e21, de: 'madone', cuadro: 0xf2f2ef },
+  clasicaVanRysel: { nombre: 'Clásica negra, azul y verde', modelo: 'clasica', flanco: 0x7a7f86, llantaCl: 0x1530a0, de: 'vanRysel', cuadro: 0x121212 },
+  /* v365: Colnago Y1Rs de Pogačar, campeón del mundo (ficha de Gemini y dos fotos): blanca entera con horquilla blanca, arcoíris en el tubo superior y la horquilla, letrero negro en el diagonal,
+     unión baja del tubo superior y llantas con letras blancas grandes */
+  colnago: { nombre: 'Colnago Y1Rs campeón del mundo (inspirada)', tipo: 'polivalente', cuadro: 0xf4f4f2, horquilla: 0xf4f4f2, comp: 0x16181b, llanta: 0x18191b, cubierta: 0x1c1c1c, sillin: 0x111111, perfil: 0.049, rotulo: 0x111111, llantaLetras: 0xf0f0f0,
+    forma: { grosor: 0.006, desfase: 0.07 },
+    calcos: [{ de: [0.405, 0.755], a: [0.409, 0.86], ancho: 0.0075, color: 0x1f5fd6 }, { de: [0.414, 0.755], a: [0.417, 0.86], ancho: 0.0075, color: 0xd8202a }, { de: [0.422, 0.755], a: [0.426, 0.86], ancho: 0.0075, color: 0x111111 }, { de: [0.431, 0.755], a: [0.434, 0.86], ancho: 0.0075, color: 0xf2c500 }, { de: [0.439, 0.755], a: [0.443, 0.86], ancho: 0.0075, color: 0x1fa040 }, { en: 'horquilla', de: [0.856, 0.565], a: [0.936, 0.585], ancho: 0.014, color: 0x1f5fd6 }, { en: 'horquilla', de: [0.861, 0.548], a: [0.941, 0.568], ancho: 0.014, color: 0xd8202a }, { en: 'horquilla', de: [0.865, 0.531], a: [0.945, 0.551], ancho: 0.014, color: 0x111111 }, { en: 'horquilla', de: [0.869, 0.514], a: [0.949, 0.534], ancho: 0.014, color: 0xf2c500 }, { en: 'horquilla', de: [0.873, 0.497], a: [0.953, 0.517], ancho: 0.014, color: 0x1fa040 },
+             { de: [0.555, 0.32], a: [0.725, 0.585], ancho: 0.034, color: 0x111111, trozos: 7 }] },
+  madone: { nombre: 'Madone SLR Lidl-Trek (inspirada)', tipo: 'aero', llantaDeco: { estilo: 'franja', color: 0xe30613 }, horquilla: 0xf2f2ef, cuadro: 0xf2f2ef, zonas: [[0, 0.43, 0, 1, 0x0b3fa8], [0.43, 0.5, 0, 0.45, 0x0b3fa8]], comp: 0x1c1e21, llanta: 0x18191b, cubierta: 0xb08a5e, sillin: 0x111111, perfil: 0.051, rotulo: 0xe30613, bidones: 0x1a2f7a, dosBidones: true,
+    forma: { grosor: 0.006, mastil: 0.075 },
+    calcos: [{ de: [0.44, 0.79], a: [0.56, 0.805], ancho: 0.014, color: 0xe30613 }, { de: [0.56, 0.3], a: [0.7, 0.52], ancho: 0.045, color: 0x15307a, trozos: 4 }, { de: [0.5, 0.24], a: [0.62, 0.42], ancho: 0.012, lado: -0.02, color: 0xe30613 },
+             { de: [0.08, 0.12], a: [0.34, 0.08], ancho: 0.012, color: 0xe30613 }, { de: [0.08, 0.1], a: [0.34, 0.06], ancho: 0.008, lado: -0.012, color: 0xf2c500 }, { punto: [0.86, 0.66], r: 0.012, color: 0xf2c500 }] }
 };
 /* v359: la bici clásica no trae huesos; se le montan ejes: cada rueda gira en su buje y bielas, plato y pedales en el pedalier, al ritmo de los pies */
 async function conClasica(g, P){
@@ -4726,7 +4780,11 @@ async function conClasica(g, P){
     const redonda = Math.abs(s.x - s.y) < 0.15 && s.z < 0.15; if (/^(spitsi|wheel)/i.test(nm) || (mx > 1.3 && redonda) || (mx < 0.4 && Math.abs(s.x - s.y) < 0.04 && Math.min(dist2(c, ejeD), dist2(c, ejeT)) < 0.06)) { (c.x > 0 ? pD : pT).attach(o); continue; }   /* el cuadro también es grande, pero no redondo */
     const dd = [s.x, s.y, s.z].sort((p, q) => p - q); if (dd[2] / Math.max(dd[1], 1e-3) > 6) continue;   /* cables: finos y largos, no giran */
     if (dist2(c, bb) < 0.43 && mx < 0.65 && c.y < 0.95) pB.attach(o); }
-  if (P.cuadro != null) for (const o of mallas) { const mt = o.material; if (mt && /^(orange\.metal|orangemetal|Blue)$/.test(mt.name)) { const n = mt.clone(); n.color = new THREE.Color(P.cuadro); n.metalness = 0.25; n.roughness = 0.4; o.material = n; } }   /* la pintura del cuadro (verde casi negro en el original) */
+  if (P.cuadro != null) for (const o of mallas) { const mt = o.material; if (mt && /^(orange\.metal|orangemetal|Blue)$/.test(mt.name)) { const n = mt.clone(); n.color = new THREE.Color(P.cuadro); n.metalness = 0.25; n.roughness = 0.4; n.userData.cuadroClasica = true; o.material = n; } }
+  /* v367 (Carlos: «cambiar el color de la llanta y el flanco del neumático: algunas negras, otras como son, otras grises»): llanta y flanco de la clásica */
+  for (const o of mallas) { const mt = o.material, nm = o.name || ''; if (!mt || !/^wheel/i.test(nm)) continue; const col = mt.name === 'wheel.orange' ? P.flanco : mt.name === 'metal.black' ? P.llantaCl : null;
+    if (col != null) { const n = mt.clone(); n.color = new THREE.Color(col); if (mt.name === 'metal.black') { n.metalness = 0.55; n.roughness = 0.35; } o.material = n; } }   /* la pintura del cuadro (verde casi negro en el original) */
+  if (P.de && BICIS[P.de]) try { decorarClasica(env, mallas.filter(o => o.material && o.material.name && /^(orange\.metal|orangemetal|Blue)$/.test(o.material.name.replace(/^(.*)$/, '$1')) || (o.material && o.material.userData && o.material.userData.cuadroClasica)), Object.assign({}, BICIS[P.de], { cuadro: P.cuadro })); } catch(e) { log('3D: decorado de la clásica: ' + e.message); }
   env.rotation.y = -Math.PI / 2; env.scale.setScalar(1.04 / ejeD.distanceTo(ejeT)); env.updateMatrixWorld(true);
   const W = o => o.getWorldPosition(new THREE.Vector3()); let pR = W(pT); const cj = new THREE.Box3().setFromObject(env);
   env.position.set(-pR.x, -cj.min.y, -0.48 - pR.z); env.updateMatrixWorld(true); { const bt = new THREE.Box3(); for (const q of [pD, pT]) bt.expandByObject(q); env.position.y -= bt.min.y; env.updateMatrixWorld(true); }   /* apoyada en las cubiertas */
@@ -4743,16 +4801,31 @@ async function conClasica(g, P){
   $('credito3d').textContent = [R.credito, window.CREDITO_ARB].filter(Boolean).join(' · '); log('3D: bici clásica puesta bajo el ciclista.'); return g; }
 /* v359 (Carlos: «darle una forma distinta… y si no se puede pues solo el color»): piezas que cambian la silueta: llantas de perfil alto (aro ancho con su franja de rótulo, gira con la rueda) y bidones */
 function extrasBici(g, u, P){ if (!P || !u.canyon) return; const negro = new THREE.MeshStandardMaterial({ color: 0x141517, roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide });
-  if (P.perfil) for (const r of u.canyon.ruedas) { const s = r.b.getWorldScale(new THREE.Vector3()).x || 1, R0 = 0.312, R1 = R0 - P.perfil, q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), r.eje);
+  const D = P.llantaDeco, perfil = D ? Math.max(P.perfil || 0, 0.05) : (P.perfil || 0);
+  if (perfil) for (const r of u.canyon.ruedas) { const s = r.b.getWorldScale(new THREE.Vector3()).x || 1, R0 = 0.312, R1 = R0 - perfil, q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), r.eje);
+    /* v367 (Carlos: «la llanta la puedes decorar también… colores variados, a juego con el cuadro»): pegatinas en las dos caras de la llanta (la banda que se ve, de R0 − 4,8 cm a R0) */
+    const B0 = R0 - 0.048, B1 = R0 - 0.009, ZL = 0.0135, eje = r.eje.clone().normalize();
+    const cara = (geo, mat) => { for (const sg of [1, -1]) { const m = new THREE.Mesh(geo, mat); m.quaternion.copy(q); m.position.copy(eje).multiplyScalar(sg * ZL / s); r.b.add(m); } };
+    const anillo = (ra, rb, col, a0 = 0, da = Math.PI * 2, seg = 48) => cara(new THREE.RingGeometry((B0 + (B1 - B0) * ra) / s, (B0 + (B1 - B0) * rb) / s, seg, 1, a0, da), new THREE.MeshStandardMaterial({ color: col, roughness: 0.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
     const aro = new THREE.Mesh(new THREE.RingGeometry(R1 / s, R0 / s, 64), negro); aro.quaternion.copy(q); r.b.add(aro);
-    if (P.rotulo != null) for (const a0 of [0, Math.PI * 0.62, Math.PI * 1.24]) { const ro = new THREE.Mesh(new THREE.RingGeometry((R1 + P.perfil * 0.3) / s, (R1 + P.perfil * 0.62) / s, 24, 1, a0, Math.PI * 0.38), new THREE.MeshBasicMaterial({ color: P.rotulo, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); ro.quaternion.copy(q); r.b.add(ro); } }   /* tres rótulos por aro, como las letras de las llantas */
+    if (D) { const cs = D.colores || [D.color];
+      if (D.estilo === 'degradado') { const G = new THREE.RingGeometry(B0 / s, B1 / s, 64, 4), P2 = G.attributes.position, C = new Float32Array(P2.count * 3), c0 = new THREE.Color(D.colores[0]), c1 = new THREE.Color(D.colores[1]);
+        for (let i = 0; i < P2.count; i++) { const rr = Math.hypot(P2.getX(i), P2.getY(i)) * s, t = Math.max(0, Math.min(1, (rr - B0) / (B1 - B0))), c = c0.clone().lerp(c1, D.alReves ? 1 - t : t); C[i * 3] = c.r; C[i * 3 + 1] = c.g; C[i * 3 + 2] = c.b; }
+        G.setAttribute('color', new THREE.BufferAttribute(C, 3)); cara(G, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }));
+        if (D.rotulo != null) [0, Math.PI].forEach(a0 => anillo(0.3, 0.7, D.rotulo, a0, Math.PI * 0.5, 24)); }
+      else if (D.estilo === 'rotulos') [0, Math.PI * 0.62, Math.PI * 1.24].forEach((a0, k) => anillo(0.25, 0.75, cs[k % cs.length], a0, Math.PI * 0.38, 24));
+      else if (D.estilo === 'bloques') for (let k = 0; k < 4; k++) for (let j = 0; j < 3; j++) anillo(0.15, 0.85, cs[k % cs.length], k * Math.PI / 2 + 0.35 + j * 0.15, 0.11, 6);
+      else if (D.estilo === 'franja') { anillo(0.55, 0.72, cs[0]); anillo(0.15, 0.24, cs[0]); }
+      else if (D.estilo === 'mitad') anillo(0.0, 1.0, cs[0], 0, Math.PI, 32);
+      continue; }
+    if (P.rotulo != null) for (const a0 of [0, Math.PI * 0.62, Math.PI * 1.24]) { const ro = new THREE.Mesh(new THREE.RingGeometry((R1 + perfil * 0.3) / s, (R1 + perfil * 0.62) / s, 24, 1, a0, Math.PI * 0.38), new THREE.MeshBasicMaterial({ color: P.rotulo, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 })); ro.quaternion.copy(q); r.b.add(ro); } }   /* tres rótulos por aro, como las letras de las llantas */
   if (P.bidones && u.bb) { const bb = u.bb, V = (y, z) => new THREE.Vector3(0, y, z), dir = (a, b) => b.clone().sub(a);
     const tubos = [[bb, V(0.74, 0.40)], [bb, V(0.80, -0.16)]], mat = new THREE.MeshStandardMaterial({ color: P.bidones, roughness: 0.5 }), tapa = new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.6 });
     tubos.slice(0, P.dosBidones ? 2 : 1).forEach(([a, b], k) => { const d = dir(a, b), L = d.length(); d.normalize(); const n = new THREE.Vector3(0, d.z, -d.y).multiplyScalar(k === 0 ? 1 : -1), c = a.clone().addScaledVector(d, L * 0.42).addScaledVector(n, 0.05);
       const bo = new THREE.Group(), cu = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.17, 16), mat), ta = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.035, 12), tapa); ta.position.y = 0.1; bo.add(cu, ta); bo.position.copy(c); bo.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); bo.traverse(o => { if (o.isMesh) o.castShadow = true; }); bo.userData.extraBici = true; g.add(bo); }); } }
 function biciDe(usuario){ let k = null; try { k = localStorage.getItem('simulador-bici-' + usuario); } catch(e) {} return k && BICIS[k] ? k : 'mia'; }
 function pintarBici(m, P, K){   /* P: pintura de BICIS; K: colores del usuario (para «la de siempre») */
-  const cuadro = P.cuadro != null ? P.cuadro : P.original ? null : K.biciCanyon; if (cuadro == null && P.comp == null && !P.degradado) return;
+  const cuadro = P.cuadro != null ? P.cuadro : P.original ? null : K.biciCanyon; if (cuadro == null && P.comp == null && !P.degradado) return; const pendientes = [];
   m.traverse(o => { const c = o.isMesh && o.geometry.attributes.color; if (!c) return; const g = o.geometry, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, pos = g.attributes.position;
     const huesos = o.isSkinnedMesh ? o.skeleton.bones : [], esRueda = huesos.map(b => /^(Back|Front)_Wheel/.test(b.name));
     const rueda = i => { if (!si) return -1; let best = -1, w = 0; for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k); if (wk > w) { w = wk; best = si.getComponent(i, k); } } return esRueda[best] ? best : -1; };
@@ -4760,8 +4833,9 @@ function pintarBici(m, P, K){   /* P: pintura de BICIS; K: colores del usuario (
     const cen = {}, n = {}; for (let i = 0; i < c.count; i++) { const r = rueda(i); if (r < 0) continue; cen[r] = cen[r] || new THREE.Vector3(); cen[r].add(new THREE.Vector3().fromBufferAttribute(pos, i)); n[r] = (n[r] || 0) + 1; }
     for (const r in cen) cen[r].divideScalar(n[r]); const rmax = {}; for (let i = 0; i < c.count; i++) { const r = rueda(i); if (r < 0) continue; rmax[r] = Math.max(rmax[r] || 0, new THREE.Vector3().fromBufferAttribute(pos, i).distanceTo(cen[r])); }
     const pon = (i, hex, v) => { const t = hex && hex.isColor ? hex : new THREE.Color(hex); c.setXYZ(i, Math.min(1, t.r * v), Math.min(1, t.g * v), Math.min(1, t.b * v)); };
+    const esCuadroV = new Uint8Array(c.count); for (let i = 0; i < c.count; i++) { const r0 = c.getX(i), g0 = c.getY(i), b0 = c.getZ(i), L0 = (r0 + g0 + b0) / 3; esCuadroV[i] = r0 - g0 > 0.12 && r0 > b0 ? 1 : Math.abs(L0 - 0.5) < 0.09 ? (rueda(i) >= 0 ? 4 : 3) : 0; }   /* v365: 1 cuadro, 3 horquilla/manillar/tija, 4 llanta */
     /* v359: coordenadas del cuadro (u de atrás a delante, v de abajo arriba) para zonas y degradados */
-    let UV = null; if (P.zonas || P.degradado) { const fr = []; for (let i = 0; i < c.count; i++) if (c.getX(i) - c.getY(i) > 0.12 && c.getX(i) > c.getZ(i)) fr.push(i);
+    let UV = null; if (P.zonas || P.degradado || P.manchas || P.horquilla != null) { const fr = []; for (let i = 0; i < c.count; i++) if (c.getX(i) - c.getY(i) > 0.12 && c.getX(i) > c.getZ(i)) fr.push(i);
       if (fr.length) { const bb = new THREE.Box3(), v3t = new THREE.Vector3(), cf = new THREE.Vector3(); for (const i of fr) { v3t.fromBufferAttribute(pos, i); bb.expandByPoint(v3t); cf.add(v3t); } cf.divideScalar(fr.length);
         const sz = bb.getSize(new THREE.Vector3()), ejes = ['x', 'y', 'z'].sort((a, b) => sz[b] - sz[a]), eL = ejes[0], eH = ejes[1];
         const atras = Object.keys(cen).find(r => /^Back_Wheel/.test(huesos[r] && huesos[r].name)), delante = Object.keys(cen).find(r => /^Front_Wheel/.test(huesos[r] && huesos[r].name));
@@ -4776,15 +4850,84 @@ function pintarBici(m, P, K){   /* P: pintura de BICIS; K: colores del usuario (
         for (const i of fr) { t.fromBufferAttribute(pos, i); let u = (t[eL] - bb.min[eL]) / (sz[eL] || 1), v = (t[eH] - bb.min[eH]) / (sz[eH] || 1); if (sL < 0) u = 1 - u; if (sH < 0) v = 1 - v;
           if (F.grosor && nor) { const n = new THREE.Vector3().fromBufferAttribute(nor, i); t.addScaledVector(n, F.grosor * upm * (0.6 + 0.4 * Math.abs(n[eL]) < 2 ? 1 : 1)); }
           if (F.caida && v > 0.62) { const k = Math.max(0, Math.min(1, (0.86 - u) / 0.5)) * Math.min(1, (v - 0.62) / 0.2); t[eH] -= sH * F.caida * upm * k; }
+          if (F.mastil && v > 0.68) { const k = Math.max(0, Math.min(1, (u - 0.325) / 0.075)) * Math.max(0, Math.min(1, (0.86 - u) / 0.46)) * Math.min(1, (v - 0.68) / 0.08); t[eH] -= sH * F.mastil * upm * k; }   /* v364: unión baja del tubo superior (Madone) */
+          if (F.desfase && v > 0.2 && v < 0.79) { const EJE = [[0.18, 0.395], [0.25, 0.375], [0.35, 0.35], [0.45, 0.337], [0.55, 0.315], [0.65, 0.31], [0.72, 0.302], [0.8, 0.297]];   /* v365 (Carlos: «el sillín y la barra que baja a la biela nacen en sitios distintos»): el tubo del sillín se adelanta y se une al superior por delante de la tija, que queda atrás como mástil */
+            let j = 0; while (j < EJE.length - 2 && v > EJE[j + 1][0]) j++; const ce = EJE[j][1] + (EJE[j + 1][1] - EJE[j][1]) * (v - EJE[j][0]) / (EJE[j + 1][0] - EJE[j][0]), du = u - ce;
+            if (du > -0.012 && du < 0.045) { const ss = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, w = v < 0.64 ? ss((v - 0.2) / 0.44) : 1 - ss((v - 0.64) / 0.15), fil = ss((du + 0.012) / 0.012); t[eL] += sL * F.desfase * w * fil * sz[eL]; } }
+          if (F.recto && v > 0.19 && v < 0.77) { const EJE = [[0.18, 0.395], [0.25, 0.375], [0.35, 0.35], [0.45, 0.337], [0.55, 0.315], [0.65, 0.31], [0.72, 0.302], [0.78, 0.297]];   /* v364 (Carlos: «la barra del sillín a la biela, recta como la Specialized»): eje del tubo, medido */
+            let j = 0; while (j < EJE.length - 2 && v > EJE[j + 1][0]) j++; const ce = EJE[j][1] + (EJE[j + 1][1] - EJE[j][1]) * (v - EJE[j][0]) / (EJE[j + 1][0] - EJE[j][0]), recta = 0.395 - 0.172 * (v - 0.18);
+            if (Math.abs(u - ce) < 0.034) t[eL] += sL * (recta - ce) * 1.6 * sz[eL]; }
           pos.setXYZ(i, t.x, t.y, t.z); }
         pos.needsUpdate = true; g.computeVertexNormals(); g.computeBoundingSphere(); } }
     const colorCuadro = i => { if (!UV) return cuadro; const [u, v] = UV(i); if (P.zonas) for (const [u0, u1, v0, v1, hx] of P.zonas) if (u >= u0 && u <= u1 && v >= v0 && v <= v1) return hx;
-      if (P.degradado) return new THREE.Color(P.degradado[0]).lerp(new THREE.Color(P.degradado[1]), Math.max(0, Math.min(1, u))); return cuadro; };
+      if (P.degradado) { const [au, av] = P.dirDeg || [1, 0], lo = Math.min(0, au) + Math.min(0, av), hi = Math.max(0, au) + Math.max(0, av), t = Math.max(0, Math.min(1, (au * u + av * v - lo) / ((hi - lo) || 1))), D = P.degradado, x = t * (D.length - 1), k = Math.min(D.length - 2, Math.floor(x));
+        return new THREE.Color(D[k]).lerp(new THREE.Color(D[k + 1]), x - k); }
+      if (P.manchas) { const cu = Math.floor(u * 22 + v * 7), cv = Math.floor(v * 9 - u * 3), hs = Math.abs(Math.sin(cu * 127.1 + cv * 311.7) * 43758.5453) % 1; return hs < 0.42 ? cuadro : P.manchas[Math.floor((hs - 0.42) / 0.58 * P.manchas.length)]; }   /* v363: «pegatinas» tono sobre tono */
+      return cuadro; };
     for (let i = 0; i < c.count; i++) { const r0 = c.getX(i), g0 = c.getY(i), b0 = c.getZ(i), L = (r0 + g0 + b0) / 3, rd = rueda(i);
       if (r0 - g0 > 0.12 && r0 > b0) { const cc = colorCuadro(i); if (cc != null) pon(i, cc, Math.min(1.25, L / 0.45)); continue; }   /* el rojo de la Canyon: el cuadro */
-      if (Math.abs(L - 0.5) < 0.09) { const hx = rd >= 0 ? P.llanta : P.comp; if (hx != null) pon(i, hx, 1); continue; }   /* gris medio: llantas, horquilla, tija y manillar */
+      if (Math.abs(L - 0.5) < 0.09) { let hx = rd >= 0 ? P.llanta : P.comp; if (rd < 0 && P.horquilla != null && UV) { const [u, v] = UV(i); if (u > 0.83 && v < 0.68) hx = P.horquilla; } if (hx != null) pon(i, hx, 1); continue; }   /* v365: la horquilla puede ir de otro color */   /* gris medio: llantas, horquilla, tija y manillar */
       if (L < 0.2) { if (rd >= 0) { const d = new THREE.Vector3().fromBufferAttribute(pos, i).distanceTo(cen[rd]); if (d > rmax[rd] * 0.9 && P.cubierta != null) pon(i, P.cubierta, 1); } else if (P.sillin != null) pon(i, P.sillin, 1); } }   /* casi negro: cubiertas (fuera), radios; sillín y cinta */
-    c.needsUpdate = true; }); }
+    c.needsUpdate = true;
+    if ((P.calcos || P.llantaLetras) && o.isSkinnedMesh && !g.userData.calcado) { g.userData.calcado = true; const atras = Object.keys(cen).find(r => /^Back_Wheel/.test(huesos[r] && huesos[r].name)), delante = Object.keys(cen).find(r => /^Front_Wheel/.test(huesos[r] && huesos[r].name)); pendientes.push(() => calcosBici(o, P, esCuadroV, atras != null ? cen[atras] : null, delante != null ? cen[delante] : null, Object.keys(cen).map(r => ({ c: cen[r], r: rmax[r] })))); } });
+  for (const f of pendientes) try { f(); } catch(e) { log('3D: calcomanías: ' + e.message); } }
+/* v364: calcomanías del cuadro. Cada línea o punto se proyecta sobre la superficie con rayos de lado y se pega 1,5 mm por fuera; van atadas al mismo esqueleto que el cuadro */
+function calcosBici(o, P, tipo, rAtras, rDelante, ruedas){ const esC = tipo.map(x => x === 1 ? 1 : 0); const g = o.geometry, pos = g.attributes.position, si = g.attributes.skinIndex, sw = g.attributes.skinWeight, bb = new THREE.Box3(), t = new THREE.Vector3(), cf = new THREE.Vector3(); let n = 0;
+  for (let i = 0; i < pos.count; i++) if (esC[i]) { t.fromBufferAttribute(pos, i); bb.expandByPoint(t); cf.add(t); n++; } if (!n) return; cf.divideScalar(n);
+  const sz = bb.getSize(new THREE.Vector3()), ej = ['x', 'y', 'z'].sort((a, b) => sz[b] - sz[a]), eL = ej[0], eH = ej[1], eW = ej[2];
+  const sL = rAtras && rDelante ? Math.sign(rDelante[eL] - rAtras[eL]) || 1 : 1, sH = Math.sign(cf[eH] - (rAtras ? rAtras[eH] : cf[eH] - 1)) || 1;
+  const enMalla = (u, v) => { const p = new THREE.Vector3(); p[eL] = sL > 0 ? bb.min[eL] + u * sz[eL] : bb.max[eL] - u * sz[eL]; p[eH] = sH > 0 ? bb.min[eH] + v * sz[eH] : bb.max[eH] - v * sz[eH]; return p; };
+  const malla = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster(), L = sz[eL];
+  const tiroM = (p0, lado, cl) => { const p = p0.clone(), d = new THREE.Vector3(); p[eW] = cf[eW] + lado * sz[eW] * 3; d[eW] = -lado; rc.set(p, d); const H = rc.intersectObject(malla, false).find(h => tipo[h.face.a] === cl); if (!H) return null;
+    const nn = H.face.normal.clone(); if (nn[eW] * lado < 0) nn.negate(); return { p: H.point.clone().addScaledVector(nn, 0.0015 * L), a: H.face.a }; };
+  let clase = 1; const tiro = (u, v, lado) => { if (clase !== 1) return tiroM(enMalla(u, v), lado, clase); const p = enMalla(u, v), d = new THREE.Vector3(); p[eW] = cf[eW] + lado * sz[eW] * 3; d[eW] = -lado; rc.set(p, d); const H = rc.intersectObject(malla, false).find(h => esC[h.face.a]); if (!H) return null;
+    const nn = H.face.normal.clone(); if (nn[eW] * lado < 0) nn.negate(); return { p: H.point.clone().addScaledVector(nn, 0.0015 * L), a: H.face.a }; };
+  const P3 = [], SI = [], SW = [], C = [], tri = (A, B, Cc, col) => { for (const q of [A, B, Cc]) { P3.push(q.p.x, q.p.y, q.p.z); SI.push(si.getX(q.a), si.getY(q.a), si.getZ(q.a), si.getW(q.a)); SW.push(sw.getX(q.a), sw.getY(q.a), sw.getZ(q.a), sw.getW(q.a)); C.push(col.r, col.g, col.b); } };
+  /* v365: letras de la llanta (bloques claros en el aro, como las ruedas Enve); giran con la rueda porque toman su hueso */
+  if (P.llantaLetras && ruedas) for (const R of ruedas) { const col = new THREE.Color(P.llantaLetras), dir = a => { const q = new THREE.Vector3(); q[eL] = Math.cos(a); q[eH] = Math.sin(a); return q; };
+    for (const lado of [1, -1]) { let r0 = null, r1 = null; for (let s = 0.35; s <= 1.0; s += 0.01) { if (tiroM(R.c.clone().addScaledVector(dir(0.3), R.r * s), lado, 4)) { if (r0 == null) r0 = s; r1 = s; } } if (r0 == null) continue;
+      const ra = R.r * (r0 + (r1 - r0) * 0.2), rb = R.r * (r0 + (r1 - r0) * 0.8);
+      for (let b = 0; b < 4; b++) { const a0 = b * Math.PI / 2 + 0.35, a1 = a0 + 0.42, N = 10; let prev = null;
+        for (let j = 0; j <= N; j++) { const a = a0 + (a1 - a0) * j / N, A = tiroM(R.c.clone().addScaledVector(dir(a), ra), lado, 4), B = tiroM(R.c.clone().addScaledVector(dir(a), rb), lado, 4); if (prev && A && B && prev[0] && prev[1] && j % 3 !== 0) { tri(prev[0], prev[1], B, col); tri(prev[0], B, A, col); } prev = [A, B]; } } } }
+  for (const k of (P.calcos || [])) { const col = new THREE.Color(k.color); clase = k.en === 'horquilla' ? 3 : 1;
+    for (const lado of [1, -1]) {
+      if (k.punto) { const [u0, v0] = k.punto, c0 = tiro(u0, v0, lado); if (!c0) continue; const N = 18, R = []; for (let j = 0; j <= N; j++) { const a = j / N * Math.PI * 2; R.push(tiro(u0 + Math.cos(a) * k.r, v0 + Math.sin(a) * k.r * L / sz[eH], lado)); }
+        const c1 = { p: c0.p.clone(), a: c0.a }; if (k.r < 0.012) { const nn = new THREE.Vector3(); nn[eW] = lado; c1.p.addScaledVector(nn, 0.0008 * L); }
+        for (let j = 0; j < N; j++) if (R[j] && R[j + 1]) { if (k.r < 0.012) { R[j].p.addScaledVector(new THREE.Vector3().subVectors(c1.p, c0.p), 1); } tri(c1, R[j], R[j + 1], col); } continue; }
+      const [ua, va] = k.de, [ub, vb] = k.a, du = ub - ua, dv = (vb - va) * sz[eH] / L, lg = Math.hypot(du, dv), nu = -dv / lg, nv = du / lg, off = k.lado || 0, w = k.ancho / 2, M = 26;
+      const borde = (s, q) => tiro(ua + du * s + nu * (off + q), va + (vb - va) * s + nv * (off + q) * L / sz[eH], lado);
+      let prev = null; for (let j = 0; j <= M; j++) { const s = j / M, hueco = k.trozos && (Math.floor(s * k.trozos * 2) % 2 === 1), A = borde(s, -w), B = borde(s, w); if (prev && A && B && prev[0] && prev[1] && !hueco) { tri(prev[0], prev[1], B, col); tri(prev[0], B, A, col); } prev = [A, B]; } } }
+  if (!P3.length) return; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(SI, 4)); G.setAttribute('skinWeight', new THREE.Float32BufferAttribute(SW, 4)); G.computeVertexNormals();
+  const dm = new THREE.SkinnedMesh(G, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); dm.name = 'calcos'; dm.position.copy(o.position); dm.quaternion.copy(o.quaternion); dm.scale.copy(o.scale); dm.frustumCulled = false; dm.castShadow = false;
+  o.parent.add(dm); dm.bind(o.skeleton, o.bindMatrix); }
+/* v366: pintura de un punto (u, v) del cuadro según las zonas, el degradado o el moteado de una bici */
+function colorPintura(P, u, v, base){ if (P.zonas) for (const [u0, u1, v0, v1, hx] of P.zonas) if (u >= u0 && u <= u1 && v >= v0 && v <= v1) return hx;
+  if (P.degradado) { const [au, av] = P.dirDeg || [1, 0], lo = Math.min(0, au) + Math.min(0, av), hi = Math.max(0, au) + Math.max(0, av), t = Math.max(0, Math.min(1, (au * u + av * v - lo) / ((hi - lo) || 1))), D = P.degradado, x = t * (D.length - 1), k = Math.min(D.length - 2, Math.floor(x)); return new THREE.Color(D[k]).lerp(new THREE.Color(D[k + 1]), x - k); }
+  if (P.manchas) { const cu = Math.floor(u * 22 + v * 7), cv = Math.floor(v * 9 - u * 3), hs = Math.abs(Math.sin(cu * 127.1 + cv * 311.7) * 43758.5453) % 1; return hs < 0.42 ? base : P.manchas[Math.floor((hs - 0.42) / 0.58 * P.manchas.length)]; }
+  return base; }
+/* v366: la clásica decorada como una aero. Su cuadro se pinta por puntos (zonas, degradado) y las calcomanías se trasladan de un cuadro a otro tubo a tubo; el cuadro de la clásica es más fino */
+const TUBOS_AERO = { diag: [[0.50, 0.24], [0.77, 0.65]], sup: [[0.30, 0.78], [0.80, 0.84]], sillin: [[0.40, 0.18], [0.29, 0.78]], dir: [[0.84, 0.65], [0.85, 0.90]], vaina: [[0.04, 0.14], [0.38, 0.06]] };
+const TUBOS_CLASICA = { diag: [[0.443, 0.16], [0.707, 0.64]], sup: [[0.29, 0.705], [0.72, 0.825]], sillin: [[0.34, 0.15], [0.28, 0.68]], dir: [[0.745, 0.63], [0.75, 0.83]], vaina: [[0.04, 0.13], [0.30, 0.065]] };
+function aClasica(p){ let mejor = null; for (const k in TUBOS_AERO) { const [A, B] = TUBOS_AERO[k], dx = B[0] - A[0], dy = B[1] - A[1], L2 = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((p[0] - A[0]) * dx + (p[1] - A[1]) * dy) / L2)), qx = A[0] + dx * t, qy = A[1] + dy * t, d = Math.hypot(p[0] - qx, p[1] - qy);
+    if (!mejor || d < mejor.d) { const L = Math.sqrt(L2), s = ((p[0] - A[0]) * -dy + (p[1] - A[1]) * dx) / L; mejor = { k, t, s, d }; } }
+  const [A, B] = TUBOS_CLASICA[mejor.k], dx = B[0] - A[0], dy = B[1] - A[1], L = Math.hypot(dx, dy), s = mejor.s * 0.5; return [A[0] + dx * mejor.t - dy / L * s, A[1] + dy * mejor.t + dx / L * s]; }
+function decorarClasica(env, cuadros, P){ if (!cuadros.length) return; env.updateMatrixWorld(true); const box = new THREE.Box3(); for (const o of cuadros) box.expandByObject(o); const sz = box.getSize(new THREE.Vector3()), base = new THREE.Color(P.cuadro != null ? P.cuadro : 0xffffff), wp = new THREE.Vector3();
+  if (P.zonas || P.degradado || P.manchas) for (const o of cuadros) { const g = o.geometry.clone(), pos = g.attributes.position, col = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) { wp.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld); const c = new THREE.Color(colorPintura(P, (wp.x - box.min.x) / sz.x, (wp.y - box.min.y) / sz.y, base)); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3)); o.geometry = g; const m = o.material.clone(); m.vertexColors = true; m.color = new THREE.Color(0xffffff); o.material = m; }
+  if (!P.calcos) return; const rc = new THREE.Raycaster(), cz = (box.min.z + box.max.z) / 2, L = sz.x;
+  const tiro = (u, v, lado) => { const p = new THREE.Vector3(box.min.x + u * sz.x, box.min.y + v * sz.y, cz + lado * sz.z * 3); rc.set(p, new THREE.Vector3(0, 0, -lado)); const H = rc.intersectObjects(cuadros, false)[0]; if (!H) return null;
+    const nn = H.face.normal.clone().transformDirection(H.object.matrixWorld); if (nn.z * lado < 0) nn.negate(); return H.point.clone().addScaledVector(nn, 0.0015 * L); };
+  const P3 = [], C = [], tri = (A, B, Cc, col) => { for (const q of [A, B, Cc]) { P3.push(q.x, q.y, q.z); C.push(col.r, col.g, col.b); } };
+  for (const k0 of P.calcos) { if (k0.en === 'horquilla') continue; const col = new THREE.Color(k0.color), k = k0.punto ? { punto: aClasica(k0.punto), r: k0.r * 0.6 } : { de: aClasica(k0.de), a: aClasica(k0.a), ancho: k0.ancho * 0.6, lado: (k0.lado || 0) * 0.5, trozos: k0.trozos };
+    for (const lado of [1, -1]) {
+      if (k.punto) { const [u0, v0] = k.punto, c0 = tiro(u0, v0, lado); if (!c0) continue; const N = 18, R = []; for (let j = 0; j <= N; j++) { const a = j / N * Math.PI * 2; R.push(tiro(u0 + Math.cos(a) * k.r, v0 + Math.sin(a) * k.r * L / sz.y, lado)); }
+        const c1 = c0.clone(); if (k0.r < 0.012) c1.z += lado * 0.0008 * L; for (let j = 0; j < N; j++) if (R[j] && R[j + 1]) { if (k0.r < 0.012) { R[j].z += lado * 0.0008 * L; } tri(c1, R[j], R[j + 1], col); } continue; }
+      const [ua, va] = k.de, [ub, vb] = k.a, du = ub - ua, dv = (vb - va) * sz.y / L, lg = Math.hypot(du, dv) || 1, nu = -dv / lg, nv = du / lg, off = k.lado || 0, w = k.ancho / 2, M = 26;
+      const borde0 = (s, q) => tiro(ua + du * s + nu * (off + q), va + (vb - va) * s + nv * (off + q) * L / sz.y, lado), borde = (s, q) => borde0(s, q) || borde0(s, q * 0.6) || borde0(s, q * 0.3);   /* si la raya es más ancha que el tubo, se estrecha */
+      let prev = null; for (let j = 0; j <= M; j++) { const s = j / M, hueco = k.trozos && (Math.floor(s * k.trozos * 2) % 2 === 1), A = borde(s, -w), B = borde(s, w); if (prev && A && B && prev[0] && prev[1] && !hueco) { tri(prev[0], prev[1], B, col); tri(prev[0], B, A, col); } prev = [A, B]; } } }
+  if (!P3.length) return; const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); G.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); G.computeVertexNormals();
+  const dm = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); dm.name = 'calcos'; const inv = new THREE.Matrix4().copy(env.matrixWorld).invert(); G.applyMatrix4(inv); env.add(dm); }
 // Bici descargada (recursos/bici.js): sustituye a la dibujada bajo el ciclista propio. Ruedas y bielas giran con sus huesos.
 async function conCanyon(g, Kc){
   { const KK = Kc || coloresUsuario(), PB = BICIS[KK.bici || biciDe(USUARIO)]; if (PB && PB.modelo === 'clasica') try { return await conClasica(g, PB); } catch(e) { log('3D: bici clásica: ' + e.message + '; va la Canyon'); } }
@@ -4832,7 +4975,25 @@ function girarCanyon(u, avance){
   for (const r of C.ruedas) r.b.quaternion.copy(r.rest).multiply(q.setFromAxisAngle(r.eje, C.giroRueda));
   if (C.plato) C.plato.b.quaternion.copy(C.plato.rest).multiply(q.setFromAxisAngle(C.plato.eje, u.giro - (u.fase0 || 0)));
 }
-const coloresUsuario = () => Object.assign({}, COLORES_CICLISTA, U.colores || {});
+/* v362 (Carlos: «elegir distinto maillot y culotte»): equipaciones en el garaje; cada usuario guarda la suya, y «A tu gusto» guarda sus tres colores */
+const ROPA = {
+  mia:     { nombre: 'La tuya de siempre' },
+  lima:    { nombre: 'Azul y verde lima', maillot: 0x0a2f6b, franja: 0x9be22d, culotte: 0x0a1a3a },
+  rosa:    { nombre: 'Maglia rosa', maillot: 0xf3a0c0, franja: 0x1c1c1c, culotte: 0x15181c },
+  amarillo:{ nombre: 'Amarillo de líder', maillot: 0xf7d417, franja: 0x1c1c1c, culotte: 0x15181c, detalle: 0xf7d417 },
+  verde:   { nombre: 'Verde de esprínter', maillot: 0x2fae4a, franja: 0xffffff, culotte: 0x15181c },
+  blanco:  { nombre: 'Blanco y rojo', maillot: 0xf4f4f4, franja: 0xd21f2b, culotte: 0x15181c, detalle: 0xd21f2b },
+  naranja: { nombre: 'Naranja vasco', maillot: 0xf27a1a, franja: 0x1c1c1c, culotte: 0x15181c },
+  celeste: { nombre: 'Celeste', maillot: 0x6ec6ea, franja: 0x0d3b66, culotte: 0x0d2240 },
+  burdeos: { nombre: 'Burdeos y oro', maillot: 0x7a1830, franja: 0xe8c15a, culotte: 0x2a0d16, detalle: 0xe8c15a },
+  espana:  { nombre: 'Roja y gualda', maillot: 0xc60b1e, franja: 0xffc400, culotte: 0x15181c, detalle: 0xffc400 },
+  negro:   { nombre: 'Negro total', maillot: 0x1b1d21, franja: 0x5a5f66, culotte: 0x111317, casco: 0x1b1d21 },
+  invierno:{ nombre: 'Invierno (gris y turquesa)', maillot: 0x4a5560, franja: 0x2ec4b6, culotte: 0x15181c },
+  gusto:   { nombre: 'A tu gusto' } };
+function ropaDe(u){ let k = 'mia'; try { k = localStorage.getItem('simulador-ropa-' + u) || 'mia'; } catch(e) {} return ROPA[k] ? k : 'mia'; }
+function ropaGusto(u){ let c = null; try { c = JSON.parse(localStorage.getItem('simulador-ropa-color-' + u) || 'null'); } catch(e) {} return c || { maillot: 0x1f6feb, franja: 0xf0883e, culotte: 0x15181c }; }
+function coloresRopa(u, k){ k = k || ropaDe(u); if (k === 'gusto') return ropaGusto(u); const r = Object.assign({}, ROPA[k] || {}); delete r.nombre; return r; }
+const coloresUsuario = () => Object.assign({}, COLORES_CICLISTA, U.colores || {}, coloresRopa(USUARIO));
 const PIEL_TEX = (() => { if (!window.THREE) return null; const c = document.createElement('canvas'); c.width = 4; c.height = 128; const x = c.getContext('2d');
   for (let j = 0; j < 128; j++) { const v = j / 127, b = 0.84 + 0.16 * Math.pow(Math.sin(Math.PI * v), 0.6); x.fillStyle = `rgb(${Math.round(255 * b)},${Math.round(250 * b)},${Math.round(246 * b)})`; x.fillRect(0, j, 4, 1); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
