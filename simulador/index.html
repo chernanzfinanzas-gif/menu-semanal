@@ -2911,6 +2911,11 @@ $('bFicha').onclick = abrirFicha;
 
 // ===================== resumen al terminar y progreso =====================
 const leerHistorial = () => { try { return JSON.parse(localStorage.getItem(CLAVE('simulador-historial')) || '[]'); } catch(e) { return []; } };
+/* v370: tiempo (s) en las 7 zonas de potencia de Coggan, con el FTP de ese día */
+function zonasDe(W, ftp){ if (!ftp) return null; const L = [0.55, 0.75, 0.90, 1.05, 1.20, 1.50], z = [0, 0, 0, 0, 0, 0, 0]; for (const w of W) { const r = (w || 0) / ftp; let k = 0; while (k < 6 && r > L[k]) k++; z[k]++; } return z; }
+/* v370: deriva = cuánto cae «vatios por pulsación» de la 1.ª a la 2.ª mitad del bloque de trabajo (sin los 10 primeros minutos ni los 5 últimos). Solo en salidas de 40 min o más con pulso */
+function derivaDe(reg){ if (reg.length < 2400) return null; const B = reg.slice(600, reg.length - 300).filter(r => r.p > 40 && r.w != null); if (B.length < 1200) return null;
+  const m = B.length >> 1, ef = L => { let w = 0, p = 0; for (const r of L) { w += r.w; p += r.p; } return p ? w / p : null; }, a = ef(B.slice(0, m)), b = ef(B.slice(m)); return a && b ? +(100 * (a - b) / a).toFixed(1) : null; }
 function calcularResumen(){
   const reg = sesion.registro.filter(r => !r.pausa); if (reg.length < 60) return null;
   const W = reg.map(r => r.w == null ? 0 : r.w), P = reg.map(r => r.p).filter(p => p > 40), C = reg.map(r => r.c).filter(c => c > 0);
@@ -2926,7 +2931,10 @@ function calcularResumen(){
     completa: ruta.activa ? ruta.dist >= ruta.total - 2 : !!sesion.completada, seg, dist, desn: ruta.activa ? ruta.subido : null,
     wMed: Math.round(wMed), np: Math.round(np), IF: +IF.toFixed(2), tss: Math.round(tss), wkg: +(wMed / kg).toFixed(2), kj: Math.round(wMed * seg / 1000),
     fcMed: fcMed ? Math.round(fcMed) : null, fcMax: P.length ? Math.max(...P) : null, cad: C.length ? Math.round(media(C)) : null,
-    efic: fcMed ? +(wMed / fcMed).toFixed(2) : null, vel: dist ? +(dist / seg * 3.6).toFixed(1) : null, ftp, dif: ruta.activa ? DIF() : null, b: mejoresDe(W), origen: 'app' };
+    efic: fcMed ? +(wMed / fcMed).toFixed(2) : null, vel: dist ? +(dist / seg * 3.6).toFixed(1) : null, ftp, dif: ruta.activa ? DIF() : null, b: mejoresDe(W), origen: 'app',
+    /* v370 (Carlos: «datos para ver la evolución del rendimiento… hazlo para guardar el entrenamiento de hoy ya»): peso del día, regularidad, vatios por pulsación con la normalizada, deriva, zonas, bici y rueda */
+    kg: kg ? +kg.toFixed(1) : null, vi: wMed ? +(np / wMed).toFixed(2) : null, ef: fcMed ? +(np / fcMed).toFixed(2) : null, deriva: derivaDe(reg), zonas: zonasDe(W, ftp),
+    bici: biciDe(USUARIO), tipoBici: tipoBici(biciDe(USUARIO)), rueda: sesion.tRodado ? Math.round(100 * (sesion.tRueda || 0) / sesion.tRodado) : null };
 }
 function mostrarResumen(){
   guardarBotsTramos();   // v194: lo que hayan terminado los bots hasta ahora
