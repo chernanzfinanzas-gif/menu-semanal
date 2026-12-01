@@ -24,6 +24,12 @@ window.C5 = (function () {
   C.tramo = (ti, f0, f1) => { const e = A && A[ti]; if (!e) return null; const d0 = f0 * e.L, d1 = f1 * e.L, out = [], sg = d1 >= d0 ? 1 : -1;
     const idx = []; for (let k = 0; k < e.D.length; k++) { const d = e.D[k]; if ((sg > 0 && d > d0 + 0.5 && d < d1 - 0.5) || (sg < 0 && d < d0 - 0.5 && d > d1 + 0.5)) idx.push(k); } if (sg < 0) idx.reverse();
     for (const k of idx) { const p = e.P[k], [la, lo] = C.ll(p[0], p[1]); out.push([+la.toFixed(7), +lo.toFixed(7), +p[2].toFixed(2)]); } return out; };
+  /* encaja un punto en la carretera C5 más cercana (≤ 15 m): para que las rutas del catálogo vayan por el mundo C5 */
+  C.ajustar = (la, lo, lim) => { if (!M) return null; const X = (lo - M.origen[1]) * M.kx, Y = (la - M.origen[0]) * M.ky, k = Math.floor(X / PZ) + '_' + Math.floor(Y / PZ);
+    const L = hashPieza(k).get(Math.floor(X / HC) * 100003 + Math.floor(Y / HC)); if (!L) return null; let best = null, bd = lim || 15;
+    for (const s of L) { const dx = s[3] - s[0], dy = s[4] - s[1], l2 = dx * dx + dy * dy || 1; let t = ((X - s[0]) * dx + (Y - s[1]) * dy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const px = s[0] + dx * t, py = s[1] + dy * t, d = Math.hypot(X - px, Y - py); if (d < bd) { bd = d; best = [px, py, s[2] + (s[5] - s[2]) * t]; } }
+    if (!best) return null; const [a, b] = C.ll(best[0], best[1]); return { lat: a, lon: b, ele: best[2], d: bd }; };
   C.alturaEn = (la, lo) => { if (!M) return null; const X = (lo - M.origen[1]) * M.kx, Y = (la - M.origen[0]) * M.ky, c = carreteraCerca(X, Y); return c && c.d < 2.5 ? c.z : null; };
   // ---- rejillas ----
   function paquete(nom) { if (!PAQ.has(nom)) { PAQ.set(nom, fetch(RAIZ + 'paq/' + nom).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)); if (PAQ.size > 16) PAQ.delete(PAQ.keys().next().value); } return PAQ.get(nom); }
@@ -157,4 +163,5 @@ window.C5 = (function () {
       k.el.style.display = ver ? 'block' : 'none'; }
     turno++; }
   setInterval(() => { try { if (C.listo && typeof v3 !== 'undefined' && v3.c5 && v3.cam && G.parent) carteles(); else if (CAPA) CAPA.style.display = 'none'; } catch (e) { C.errorCarteles = String(e).slice(0, 200); } }, 100);
+  setTimeout(() => { if (typeof THREE !== 'undefined') C.cargar().catch(e => { C.error = 'cargar: ' + e.message; }); }, 1500);
   return C; })();
