@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R2 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R3 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -4511,11 +4511,12 @@ document.addEventListener('wheel', e => { if (!(v3 && v3.activo) || !v3.r || e.t
 
 /* v280 (Carlos: «corro con las carreteras solo, sin decoración, a ver qué hace; añadimos algo, a ver qué hace»; «me lo tendrías que preguntar antes de elegir ver la carrera, no con todo cargado; y una vez allí, cargo primero una cosa, luego otra»):
    capas del paisaje que se eligen ANTES de montar el 3D (la primera vez de cada visita) y se cambian luego con la tecla K */
-window.CAPAS_SIM = [['arboles', '🌳 Árboles'], ['edificios', '🏠 Edificios y pueblos'], ['monumentos', '🏛️ Monumentos y sitios fijos'], ['senales', '🪧 Señales, bancos y farolas'], ['gente', '🧍 Gente y animales']];
-window.capaOn = function(k){ try { const c = JSON.parse(localStorage.getItem('sim-capas') || '{}'); return c[k] !== false; } catch(e) { return true; } };
+window.CAPAS_SIM = [['arboles', '🌳 Árboles'], ['edificios', '🏠 Edificios y pueblos'], ['monumentos', '🏛️ Monumentos y sitios fijos'], ['senales', '🪧 Señales, bancos y farolas'], ['gente', '🧍 Gente y animales'], ['matorral', '🪨 Matorral, rocas y hierba']];
+/* PRUEBA RED (1-dic, Carlos: «íbamos a ir cargando las cosas nuevas»): el mundo empieza limpio; cada capa se enciende a mano y se guarda aparte de la v399 */
+window.capaOn = function(k){ try { const c = JSON.parse(localStorage.getItem('sim-capas-red') || '{}'); return c[k] === true; } catch(e) { return false; } };
 window.panelCapas = function(alEmpezar){ let P = document.getElementById('panelCapas'); if (P) { if (P._cerrar) P._cerrar(); else P.remove(); if (!alEmpezar) return Promise.resolve(); }   /* v280d (Carlos: «quito todo, K, vuelvo a poner K y está todo seleccionado otra vez»): cerrar con K también guarda y aplica */ P = document.createElement('div'); P.id = 'panelCapas';
   P.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9000;background:rgba(10,14,20,.96);color:#e8edf2;padding:20px 24px;border-radius:14px;font:16px system-ui;min-width:340px;box-shadow:0 10px 40px rgba(0,0,0,.6)';
-  const guardar = (k, v) => { let c = {}; try { c = JSON.parse(localStorage.getItem('sim-capas') || '{}'); } catch(e) {} c[k] = v; localStorage.setItem('sim-capas', JSON.stringify(c)); };
+  const guardar = (k, v) => { let c = {}; try { c = JSON.parse(localStorage.getItem('sim-capas-red') || '{}'); } catch(e) {} c[k] = v; localStorage.setItem('sim-capas-red', JSON.stringify(c)); };
   P.innerHTML = '<div style="font-size:19px;font-weight:700;margin-bottom:6px">Capas del paisaje</div><div style="font-size:13px;color:#9aa6b2;margin-bottom:10px">La carretera y el terreno siempre están.</div>' + CAPAS_SIM.map(([k, t]) => '<label style="display:block;margin:9px 0;cursor:pointer"><input type="checkbox" data-k="' + k + '"' + (capaOn(k) ? ' checked' : '') + ' style="transform:scale(1.35);margin-right:12px">' + t + '</label>').join('') +
     '<div style="display:flex;gap:10px;margin-top:14px"><button data-a="nada" style="flex:1;padding:8px;border-radius:8px;border:1px solid #30363d;background:#161b22;color:#e8edf2">Quitar todo</button><button data-a="todo" style="flex:1;padding:8px;border-radius:8px;border:1px solid #30363d;background:#161b22;color:#e8edf2">Poner todo</button></div>' +
     '<button data-a="ok" style="width:100%;margin-top:10px;padding:10px;border-radius:8px;border:0;background:#2ea043;color:#fff;font-weight:700;font-size:16px">' + (alEmpezar ? 'Empezar' : 'Aplicar (se vuelve a montar el paisaje)') + '</button>' + (alEmpezar ? '' : '<div style="margin-top:8px;font-size:12px;color:#9aa6b2">Tecla K para abrir y cerrar.</div>');
@@ -5765,7 +5766,7 @@ function dibujarRios(esc, TEMA, D){
   const ribera = new THREE.Mesh(gr, matR);
   ribera.receiveShadow = true; esc.add(ribera);
   v3.aguaTex = tex; log('3D: ' + nRios + ' ríos y arroyos dibujados.');
-  try { barandillasPuentes(esc, cruces); } catch(e) { log('3D: barandillas de puentes: ' + e.message); }
+  if (capaOn('senales')) try { barandillasPuentes(esc, cruces); } catch(e) { log('3D: barandillas de puentes: ' + e.message); }
 }
 /* v359 (Carlos: «unas barandillas amarillas en el puente»): donde un río pasa bajo la carretera, barandilla metálica amarilla a los dos lados (postes cada 2 m, pasamanos y travesaño), 5 m más allá de cada orilla */
 function barandillasPuentes(esc, cruces){ const via = v3.via; if (!via || !cruces.length) return; const usados = [], postes = [], barras = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eY = new THREE.Vector3(0, 1, 0); let n = 0;
@@ -5831,7 +5832,7 @@ function aplicarHora(){
 // v226 (Carlos: «algún tren circulando en paralelo al pelotón»): vías reales de OpenStreetMap (recursos/vias.js) y un Cercanías que pasa de vez en cuando
 function dibujarVias(esc, TEMA, D){
   v3.vias = []; v3.tren = null; v3.trenD = null; v3.trenEspera = 5;   /* v338: sale enseguida */
-  const R = window.RECURSOS_SIM && RECURSOS_SIM.vias; if (!R || !D.aXZ || !TEMA.real) return;
+  const R = window.RECURSOS_SIM && RECURSOS_SIM.vias; if (!R || !D.aXZ || !TEMA.real || !capaOn('monumentos')) return;
   const { nx, nz, p0, PASO, alt, cercana } = D, aXZ = D.aXZ, x1 = p0.x + (nx - 1) * PASO, z1 = p0.z + (nz - 1) * PASO;
   const hTg = (x, z) => { const fi = Math.max(0, Math.min(nx - 1.001, (x - p0.x) / PASO)), fj = Math.max(0, Math.min(nz - 1.001, (z - p0.z) / PASO)), i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = j * nx + i;
     return (alt[k] * (1 - a) + alt[k + 1] * a) * (1 - b) + (alt[k + nx] * (1 - a) + alt[k + nx + 1] * a) * b; };
@@ -10663,7 +10664,7 @@ async function construir3D(){
     const lienzo = $('vista3d');
     if (!v3.r) { v3.r = new THREE.WebGLRenderer({ canvas: lienzo, antialias: true }); v3.r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1)); v3.r.shadowMap.enabled = true; v3.r.shadowMap.type = THREE.PCFSoftShadowMap; }
     const esc = new THREE.Scene(); v3.escena = esc;
-    let NOMBRE = $('escenario3d').value in ESCENARIOS ? $('escenario3d').value : 'sierra'; if (NOMBRE === 'real' && !ruta.tramos) NOMBRE = 'pradera'; const TEMA = Object.assign({}, ESCENARIOS[NOMBRE]);
+    let NOMBRE = $('escenario3d').value in ESCENARIOS ? $('escenario3d').value : 'sierra'; if (NOMBRE === 'real' && !ruta.tramos) NOMBRE = 'pradera'; const TEMA = Object.assign({}, ESCENARIOS[NOMBRE]); if (!capaOn('matorral')) TEMA.decor = 'ninguna';   /* PRUEBA RED: sin matorral, rocas ni hierba salvo que se encienda la capa */
     if (TEMA.real && ruta.tramos && ruta.tramos.ruta.estilo === 'montaña') Object.assign(TEMA, { montana: true, decor: 'sierra', suelo: 0x4d5b33 });
     const Q = calidad(); v3.r.setPixelRatio(Math.min(Q.px, window.devicePixelRatio || 1));
     const LEJOS = Q.lejos === 5200 && NOMBRE === 'desierto' ? 6500 : Q.lejos;
@@ -11125,7 +11126,7 @@ async function construir3D(){
        con su lat/lon, altura sobre el suelo que se ve, giro/escala (3×3) y color, antes de dibujarlo */
     /* v266: decoración FIJA guardada por cuadrados (recursos/decorado): si el cuadrado está grabado, se pone lo guardado y no se genera */
     let DECO = null;
-    if (TEMA.real && !window.HORNEO && typeof aLatLon === 'function') try {
+    if (TEMA.real && !window.HORNEO && typeof aLatLon === 'function' && capaOn('matorral')) try {
       if (!(window.RECURSOS_SIM && RECURSOS_SIM.decoIndice)) await cargarScript('recursos/decorado/indice.js');
       const IX = window.RECURSOS_SIM && RECURSOS_SIM.decoIndice;
       if (IX) { const cel = new Set(), paq = new Set(), hay = new Set(IX.paquetes);
@@ -11453,7 +11454,7 @@ async function construir3D(){
       const alrededor = (rMin, rMax) => { const v = via[Math.floor(Math.random() * via.length)], a = Math.random() * Math.PI * 2, r = rMin + Math.pow(Math.random(), 1.4) * (rMax - rMin); return { x: v.x + Math.cos(a) * r, z: v.z + Math.sin(a) * r }; };
       // bolos de granito: más arriba y en las laderas empinadas, medio enterrados
       const rocas = [], cRocas = [];
-      for (let t = 0; t < 9000 && rocas.length < 1400 * F; t++) { const p = alrededor(9, 420); if (dVia(p.x, p.z) < anchoAqui(p.x, p.z) + 5) continue;
+      for (let t = 0; t < 9000 && rocas.length < 1400 * F * (capaOn('matorral') ? 1 : 0); t++) { const p = alrededor(9, 420); if (dVia(p.x, p.z) < anchoAqui(p.x, p.z) + 5) continue;
         const i = Math.round((p.x - p0.x) / PASO), j = Math.round((p.z - p0.z) / PASO); if (i < 0 || j < 0 || i >= nx || j >= nz) continue;
         const hh = hAqui(p.x, p.z), ny = nor.getY(j * nx + i), prob = 0.08 + Math.max(0, (hh - 1450) / 400) * 0.6 + Math.max(0, (0.9 - ny)) * 2; if (Math.random() > prob) continue;
         const e = 0.5 + Math.pow(Math.random(), 2.5) * 3.2;
@@ -11463,7 +11464,7 @@ async function construir3D(){
         grabar('roca', rocas, cRocas); bajoZonas(esc, gR, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: true }), rocas, Q.sombra, cRocas); }
       // piornos y matorral: bolas bajas amarillo-verdosas por encima de 1.550 m
       const matas = [], cMatas = [];
-      for (let t = 0; t < 12000 && matas.length < 2500 * F; t++) { const p = alrededor(6, 300); if (dVia(p.x, p.z) < anchoAqui(p.x, p.z) + 2.5) continue; const hh = hAqui(p.x, p.z);
+      for (let t = 0; t < 12000 && matas.length < 2500 * F * (capaOn('matorral') ? 1 : 0); t++) { const p = alrededor(6, 300); if (dVia(p.x, p.z) < anchoAqui(p.x, p.z) + 2.5) continue; const hh = hAqui(p.x, p.z);
         if (Math.random() > Math.max(0.03, (hh - 1500) / 250)) continue; const e = 0.45 + Math.random() * 0.7;
         m4b.compose(new THREE.Vector3(p.x, hh + e * 0.15, p.z), qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28), new THREE.Vector3(e * 1.4, e * 0.75, e * 1.2)); matas.push(m4b.clone());
         cMatas.push(new THREE.Color().setHex([0x6f7a32, 0x7d8436, 0x5f6e2c, 0x8a8a3a][Math.floor(Math.random() * 4)])); }
@@ -11473,7 +11474,7 @@ async function construir3D(){
           brizna.push(-w * cx + ix * 0.3, 0, -w * cz + iz * 0.3, w * cx + ix * 0.3, 0, w * cz + iz * 0.3, ix, hgt, iz); }
         const gH = new THREE.BufferGeometry(); gH.setAttribute('position', new THREE.Float32BufferAttribute(brizna, 3)); gH.computeVertexNormals();
         const hierba = [], cH = [];
-        for (let t = 0; t < 30000 && hierba.length < 14000 * F; t++) { const p = alrededor(3.6, 30); if (dVia(p.x, p.z) < anchoAqui(p.x, p.z) + 0.6) continue; const hh = hAqui(p.x, p.z), e = 0.8 + Math.random() * 1.1;
+        for (let t = 0; t < 30000 && hierba.length < 14000 * F * (capaOn('matorral') ? 1 : 0); t++) { const p = alrededor(3.6, 30); if (dVia(p.x, p.z) < anchoAqui(p.x, p.z) + 0.6) continue; const hh = hAqui(p.x, p.z), e = 0.8 + Math.random() * 1.1;
           m4b.compose(new THREE.Vector3(p.x, hh, p.z), qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.random() * 6.28), new THREE.Vector3(e, e * (0.8 + Math.random() * 0.6), e)); hierba.push(m4b.clone());
           cH.push(new THREE.Color().setHex(hh > 1650 ? [0x9a9450, 0x8c8a48, 0xa59c58][Math.floor(Math.random() * 3)] : [0x55702c, 0x627a30, 0x4d6828, 0x6f7f36][Math.floor(Math.random() * 4)])); }
         const mH = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide }); v3.viento = { value: 0 };
@@ -11595,7 +11596,7 @@ async function construir3D(){
         return (alt[k] * (1 - a) + alt[k + 1] * a) * (1 - b) + (alt[k + nx] * (1 - a) + alt[k + nx + 1] * a) * b; };
       const hT = (x, z) => v3.suelo ? v3.suelo(x, z) : hTg(x, z);   /* v233 (Carlos: «mira esa casa»): la misma altura de suelo que todo lo demás (talud y franja incluidos) */
       barandillas(esc, via);
-      try { await decorarReal(esc, { via, cercana, ambienteEn, hT, aXZ, p0, nx, nz, PASO }); } catch(e) { log('3D: decorado según el mapa incompleto (' + e.message + ')'); v3.resumen = 'Decorado incompleto: ' + e.message; }
+      if (capaOn('edificios') || capaOn('monumentos') || capaOn('gente')) try { await decorarReal(esc, { via, cercana, ambienteEn, hT, aXZ, p0, nx, nz, PASO }); } catch(e) { log('3D: decorado según el mapa incompleto (' + e.message + ')'); v3.resumen = 'Decorado incompleto: ' + e.message; }
       est('Construyendo el paisaje…'); }
     /* v293 (Carlos: «la hierba junto a la carretera»): matas de hierba en la cuneta, de 0,8 a 6 m del borde, a los dos lados; fuera de puentes, túneles y calles de Madrid. Cuántas, según la calidad */
     try { const nQh = $('calidad3d') ? $('calidad3d').value : 'media', porTramo = nQh === 'alta' ? 8 : nQh === 'baja' ? 0 : 4;
@@ -11649,7 +11650,7 @@ async function construir3D(){
       (montar.esp = 'chopoDesnudo', montar)(ESP.chopoDesnudo, ramasChopo, [0x8a8070, 0x7d7464, 0x948a78]); }
     // vegetación descargada (recursos/vegetacion.js): sustituye a los conos cerca del ciclista y añade rocas, helechos, arbustos y hierba
     v3.cerca = null;
-    const veg = await cargarVegetacion();
+    const veg = capaOn('matorral') ? await cargarVegetacion() : null;
     if (veg) {
       const hTg = (x, z) => { const fi = Math.max(0, Math.min(nx - 1.001, (x - p0.x) / PASO)), fj = Math.max(0, Math.min(nz - 1.001, (z - p0.z) / PASO)), i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = j * nx + i;
         return (alt[k] * (1 - a) + alt[k + 1] * a) * (1 - b) + (alt[k + nx] * (1 - a) + alt[k + nx + 1] * a) * b; };
@@ -11721,8 +11722,8 @@ async function construir3D(){
         const tc = textura(256, 32, (q, w, h) => { for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { q.fillStyle = (i + j) % 2 ? '#111' : '#fff'; q.fillRect(i * 8, j * 8, 8, 8); } });
         const lin = new THREE.Mesh(new THREE.PlaneGeometry(A - 2.4, 0.6), new THREE.MeshLambertMaterial({ map: tc, polygonOffset: true, polygonOffsetFactor: -4 })); lin.rotation.x = -Math.PI / 2; lin.position.set(0, 0.2, 0); g.add(lin);
         g.position.set(v.x, v.y, v.z); g.lookAt(a.x, v.y, a.z); esc.add(g); } }
-    try { equiparCarretera(esc, via, conTramos, TEMA); } catch(e) { log('3D: quitamiedos y señales: ' + e.message); }
-    try { await ponerLugares(esc, via, TEMA, (x, z) => { const t = hAqui(x, z), c = cercana(x, z); return c.d < 4.3 ? Math.max(t, via[c.i].y + 0.2) : t; }); } catch(e) { log('3D: carteles reales: ' + e.message); }
+    if (capaOn('senales')) try { equiparCarretera(esc, via, conTramos, TEMA); } catch(e) { log('3D: quitamiedos y señales: ' + e.message); }
+    if (capaOn('senales')) try { await ponerLugares(esc, via, TEMA, (x, z) => { const t = hAqui(x, z), c = cercana(x, z); return c.d < 4.3 ? Math.max(t, via[c.i].y + 0.2) : t; }); } catch(e) { log('3D: carteles reales: ' + e.message); }
     v3.ciclista = (await cargarCiclista()) || await conCanyon(hacerCiclista()); esc.add(v3.ciclista);
     { // foco de la bici: luz que alumbra la carretera por delante (de noche)
       const f = new THREE.SpotLight(0xfff4e0, 0, 120, 0.32, 0.6, 1.0); f.castShadow = false; esc.add(f); esc.add(f.target); v3.foco = f;
