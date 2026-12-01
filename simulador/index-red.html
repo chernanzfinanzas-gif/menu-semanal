@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R15 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R16 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -4822,6 +4822,19 @@ function equiparCarretera(esc, via, conTramos, TEMA){
   const URBq = (typeof ladosUrbanos === 'function' && v3.edifCel) ? ladosUrbanos() : null;
   const pisa = (x, z, i) => { if ((v3.crucesVia || []).some(K => K.tipo === 'pasoNivel' && Math.hypot(x - K.x, z - K.z) < 7)) return true; if (URBq && URBq[i]) return true;   /* v339: sin quitamiedos en calles de ciudad */   /* v331: el quitamiedos se corta en el paso a nivel */ const cx = Math.floor(x / CR), cz = Math.floor(z / CR); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of (rejV.get((cx + a) + ',' + (cz + b)) || [])) { if (Math.abs(via[j].d - via[i].d) < 80) continue; if (Math.hypot(via[j].x - x, via[j].z - z) < AN + 2.2) return true; } return false; };
   v3.cortesBionda = [];
+  /* R16 (Carlos: «el guardarrail en las curvas cerradas sale muy mal»): en el mundo C5, la bionda sigue una curva suave (Catmull-Rom cada 2,5 m) con su dirección exacta,
+     a la altura del asfalto, y se corta donde otra rama de la carretera queda a menos de 12 m por ese lado (entre las dos ramas de una herradura) */
+  if (v3.c5) { const AN5 = 3.4 + 0.35, cr = (p0, p1, p2, p3, t) => { const t2 = t * t, t3 = t2 * t; return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3); },
+      dcr = (p0, p1, p2, p3, t) => 0.5 * ((-p0 + p2) + 2 * (2 * p0 - 5 * p1 + 4 * p2 - p3) * t + 3 * (-p0 + 3 * p1 - 3 * p2 + p3) * t * t);
+    const otra = (x, z, i) => { const cx = Math.floor(x / CR), cz = Math.floor(z / CR); for (let a2 = -2; a2 <= 2; a2++) for (let b2 = -2; b2 <= 2; b2++) for (const j of (rejV.get((cx + a2) + ',' + (cz + b2)) || [])) { if (Math.abs(via[j].d - via[i].d) < 40) continue; if (Math.hypot(via[j].x - x, via[j].z - z) < AN5 + 8.5) return true; } return false; };
+    for (const [a, b, s] of tramos) { const lado = -s; let base = bp.length / 3, k = 0, ultP = null;
+      for (let i = a; i < b; i++) { const P0 = via[Math.max(0, i - 1)], P1 = via[i], P2 = via[i + 1], P3 = via[Math.min(N - 1, i + 2)];
+        for (let q = 0; q < 4; q++) { const t = q / 4, x0 = cr(P0.x, P1.x, P2.x, P3.x, t), z0 = cr(P0.z, P1.z, P2.z, P3.z, t), dx = dcr(P0.x, P1.x, P2.x, P3.x, t), dz = dcr(P0.z, P1.z, P2.z, P3.z, t), L = Math.hypot(dx, dz) || 1;
+          const x = x0 + (-dz / L) * AN5 * lado, z = z0 + (dx / L) * AN5 * lado, y = P1.y + (P2.y - P1.y) * t + 0.03;
+          if (pisa(x, z, i) || otra(x, z, i)) { if (k) v3.cortesBionda.push(Math.round(P1.d)); base = bp.length / 3; k = 0; ultP = null; continue; }
+          bp.push(x, y + 0.48, z, x, y + 0.8, z); if (k) { const qq = base + (k - 1) * 2; bi.push(qq, qq + 2, qq + 1, qq + 1, qq + 2, qq + 3); } k++;
+          if (!ultP || Math.hypot(x - ultP[0], z - ultP[1]) >= 4) { postes.push([x, y, z]); ultP = [x, z]; } } } } }
+  else
   for (const [a, b, s] of tramos) { const lado = -s; let base = bp.length / 3, k = 0;
     for (let i = a; i <= b; i++) { const [tx, tz] = T(i), v = via[i], x = v.x + (-tz) * AN * lado, z = v.z + tx * AN * lado;
       if (pisa(x, z, i)) { if (k) v3.cortesBionda.push(Math.round(v.d)); base = bp.length / 3; k = 0; continue; }   /* hueco: aquí empieza o pasa otra carretera */
@@ -12532,7 +12545,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R15</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R16</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

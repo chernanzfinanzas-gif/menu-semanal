@@ -8,8 +8,18 @@ window.C5 = (function () {
   const PAQ = new Map(), SEGS = new Map(), PZ = 4000, MARG = 70, HLOC = new Map(), HC = 20, TALUD = 14, NUDOS = new Map();
   const LEJ = new Map(), MED = new Map(), CER = new Map(), VIA = new Map(), REHACER = new Set();
   let PLAN_MEDIO, PLAN_CERCA, PLAN_LEJOS;
+  /* R16 (Carlos: «la carretera no parece muy suavizada»): la red trae un punto cada ~6 m; en las curvas cerradas el borde interior salía a tramos rectos.
+     Donde la carretera gira, se añaden puntos por una curva suave (Catmull-Rom) cada ~1,5 m; los extremos (cruces) no se mueven */
+  function suavizarRed(R) { let antes = 0, despues = 0; const cr = (a, b, c, d, t) => { const t2 = t * t, t3 = t2 * t; return 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); };
+    const giro = (a, b, c) => { const x1 = b[0] - a[0], y1 = b[1] - a[1], x2 = c[0] - b[0], y2 = c[1] - b[1], l = Math.hypot(x1, y1) * Math.hypot(x2, y2) || 1; return Math.acos(Math.max(-1, Math.min(1, (x1 * x2 + y1 * y2) / l))); };
+    for (const e of R.aristas) { const P = e.p, n = P.length; antes += n; if (n < 3) { despues += n; continue; } const out = [];
+      for (let i = 0; i < n - 1; i++) { const a = P[Math.max(0, i - 1)], b = P[i], c = P[i + 1], d = P[Math.min(n - 1, i + 2)]; out.push(b);
+        const g = Math.max(i > 0 ? giro(a, b, c) : 0, i + 2 < n ? giro(b, c, d) : 0); if (g < 0.1) continue;
+        const L = Math.hypot(c[0] - b[0], c[1] - b[1]), m = Math.min(8, Math.ceil(L / 1.5)); for (let k = 1; k < m; k++) { const t = k / m; out.push([cr(a[0], b[0], c[0], d[0], t), cr(a[1], b[1], c[1], d[1], t), b[2] + (c[2] - b[2]) * t, b[3]]); } }
+      out.push(P[n - 1]); e.p = out; despues += out.length; }
+    C.suavizado = [antes, despues]; }
   C.cargar = async function () { if (C.prom) return C.prom; C.prom = (async () => {
-    M = await (await fetch(RAIZ + 'meta.json')).json(); RED = await (await fetch(RAIZ + 'red.json')).json();
+    M = await (await fetch(RAIZ + 'meta.json')).json(); RED = await (await fetch(RAIZ + 'red.json')).json(); suavizarRed(RED);
     try { CIMAS = await (await fetch(RAIZ + 'cimas.json')).json(); } catch (e) { CIMAS = []; }
     /* R14 · guía de puntos (IGN + OSM + agua): carteles del horizonte, carteles al pasar y lo que cuentan los narradores. Si no está, siguen las 259 cimas */
     try { const GU = await (await fetch(RAIZ + 'guia.json')).json(); if (Array.isArray(GU) && GU.length) { C.guia = GU; const ESTILO = { 'montaña': 'pico', puerto: 'puerto', collado: 'puerto', cuesta: 'cuesta' };
