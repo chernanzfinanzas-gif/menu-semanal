@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R2 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -4690,10 +4690,37 @@ const v3 = { construido:false, construyendo:false, activo:false, r:null, escena:
 let DEM_Z = 13;
 function lonLatAPixel(lon, lat, z){ const n = 256 * Math.pow(2, z), s = Math.sin(lat * Math.PI / 180);
   return { x: (lon + 180) / 360 * n, y: (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n }; }
+/* PRUEBA RED · R2 (1-dic): alturas del IGN (simulador/terreno/: 5 m junto a la red, 25 m alrededor, 200 m lejos). Si falta dato, terrarium como antes. */
+const IGN = { M: null, D: null, PAQ: new Map(), G: new Map() };
+async function ignPreparar(){ if (IGN.M) return IGN.M; IGN.M = await (await fetch('terreno/meta.json')).json(); IGN.D = new Map();
+  for (const [paq, idx] of Object.entries(IGN.M.paquetes)) for (const [k, v] of Object.entries(idx)) IGN.D.set(k, [paq, v[0], v[1]]); return IGN.M; }
+function ignPaquete(nom){ if (!IGN.PAQ.has(nom)) IGN.PAQ.set(nom, fetch('terreno/paq/' + nom).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)); return IGN.PAQ.get(nom); }
+async function ignRejilla(clave){ if (IGN.G.has(clave)) return IGN.G.get(clave); const d = IGN.D.get(clave); if (!d) return null;
+  const pr = (async () => { const buf = await ignPaquete(d[0]); if (!buf) return null;
+    const bmp = await createImageBitmap(new Blob([buf.slice(d[1], d[1] + d[2])], { type: 'image/png' })), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0); const px = g.getImageData(0, 0, c.width, c.height).data, h = new Float32Array(c.width * c.height);
+    for (let i = 0; i < h.length; i++) h[i] = (px[i * 4] * 65536 + px[i * 4 + 1] * 256 + px[i * 4 + 2]) / 256 - 32768; return { w: c.width, z: h }; })();
+  IGN.G.set(clave, pr); return pr; }
 async function cargarDEM(lat0, lat1, lon0, lon1){
+  let M; try { M = await ignPreparar(); } catch(e) { log('Terreno IGN no disponible (' + e.message + '): se usa el de siempre.'); return cargarDEMTerrarium(lat0, lat1, lon0, lon1); }
+  const xy = (la, lo) => [(lo - M.origen[1]) * M.kx, (la - M.origen[0]) * M.ky], [x0, y0] = xy(lat0, lon0), [x1, y1] = xy(lat1, lon1);
+  const niveles = [['c', 1000, 5], ['m', 4000, 25], ['l', 20000, 200]], T = { c: new Map(), m: new Map(), l: new Map() }, esperas = []; let n = 0;
+  for (const [p, L] of niveles) for (let ix = Math.floor(x0 / L); ix <= Math.floor(x1 / L); ix++) for (let iy = Math.floor(y0 / L); iy <= Math.floor(y1 / L); iy++) {
+    const k = ix + '_' + iy; if (!IGN.D.has(p + k)) continue; n++; esperas.push(ignRejilla(p + k).then(g => { if (g) T[p].set(k, g); })); }
+  await Promise.all(esperas);
+  let terr = null; const faltan = () => terr || (terr = cargarDEMTerrarium(lat0, lat1, lon0, lon1).catch(() => null));
+  const en = (p, L, paso, x, y) => { const ix = Math.floor(x / L), iy = Math.floor(y / L), g = T[p].get(ix + '_' + iy); if (!g) return null;
+    const fx = (x - ix * L) / paso, fy = (y - iy * L) / paso, i = Math.min(g.w - 2, Math.floor(fx)), j = Math.min(g.w - 2, Math.floor(fy)), ax = fx - i, ay = fy - j, z = g.z, w = g.w;
+    return (z[j * w + i] * (1 - ax) + z[j * w + i + 1] * ax) * (1 - ay) + (z[(j + 1) * w + i] * (1 - ax) + z[(j + 1) * w + i + 1] * ax) * ay; };
+  let respaldo = null; if (!T.l.size && !T.m.size && !T.c.size) respaldo = await faltan();
+  log('Terreno IGN: ' + T.c.size + ' piezas de 5 m, ' + T.m.size + ' de 25 m y ' + T.l.size + ' de 200 m.');
+  return (lat, lon) => { const [x, y] = xy(lat, lon); let h = en('c', 1000, 5, x, y); if (h == null) h = en('m', 4000, 25, x, y); if (h == null) h = en('l', 20000, 200, x, y);
+    if (h == null) return respaldo ? respaldo(lat, lon) : 0; return h; };
+}
+async function cargarDEMTerrarium(lat0, lat1, lon0, lon1){
   const a = lonLatAPixel(lon0, lat1, DEM_Z), b = lonLatAPixel(lon1, lat0, DEM_Z);
   const tx0 = Math.floor(a.x / 256), tx1 = Math.floor(b.x / 256), ty0 = Math.floor(a.y / 256), ty1 = Math.floor(b.y / 256);
-  if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 170) { if (DEM_Z > 12) {   /* v233 (Carlos, Navafría: «el talud es muy alto»): con tope 30, Ventosilla (140 teselas) y Peñalara (165) se quedaban SIN relieve real: terreno aproximado */ DEM_Z--; try { return await cargarDEM(lat0, lat1, lon0, lon1); } finally { DEM_Z = 13; } } throw new Error('ruta demasiado grande para el relieve'); }
+  if ((tx1 - tx0 + 1) * (ty1 - ty0 + 1) > 170) { if (DEM_Z > 12) {   /* v233 (Carlos, Navafría: «el talud es muy alto»): con tope 30, Ventosilla (140 teselas) y Peñalara (165) se quedaban SIN relieve real: terreno aproximado */ DEM_Z--; try { return await cargarDEMTerrarium(lat0, lat1, lon0, lon1); } finally { DEM_Z = 13; } } throw new Error('ruta demasiado grande para el relieve'); }
   const teselas = {}, Z = DEM_Z;
   await Promise.all([...Array(tx1 - tx0 + 1).keys()].flatMap(i => [...Array(ty1 - ty0 + 1).keys()].map(async j => {
     const x = tx0 + i, y = ty0 + j; let img = null;
