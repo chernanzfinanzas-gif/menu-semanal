@@ -20,7 +20,7 @@ button,select{background:#21262dee;color:#e6edf3;border:1px solid #30363d;border
 </style></head><body>
 <div id="carga">Cargando la red…</div>
 <div id="carteles"></div>
-<div id="hud"><div class="sub">Red limpia · terreno 3D · todo el catálogo · C3</div><div><b id="calle">—</b></div><div id="dat"></div>
+<div id="hud"><div class="sub">Red limpia · terreno 3D · todo el catálogo · C4</div><div><b id="calle">—</b></div><div id="dat"></div>
 <div class="sub">↑ ↓ velocidad · ← → o toca la salida · V o ↶ dar la vuelta · espacio pausa</div></div>
 <div id="bot"><select id="irA"><option value="">Ir a…</option></select><button id="bPausa">Pausa</button><button id="bCam">Cámara: detrás</button></div>
 <div id="cruce"></div>
@@ -74,9 +74,11 @@ const esc = new THREE.Scene(); esc.background = new THREE.Color(0x8fb8de); esc.f
 const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.5, 80000);
 esc.add(new THREE.HemisphereLight(0xdfeeff, 0x4b5a3a, 0.9)); const sol = new THREE.DirectionalLight(0xfff2dd, 1.4); sol.position.set(-3000, 6000, 2500); esc.add(sol);
 addEventListener('resize', () => { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
-function malla(nx, ny, f, offset, falda) { const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), idx = [];
-  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const [x, y, h] = f(i, j), k = (j * nx + i) * 3; pos[k] = x; pos[k + 1] = h; pos[k + 2] = -y;
-    const t = Math.min(1, Math.max(0, (h - 500) / 1800)); col[k] = 0.36 + 0.30 * t; col[k + 1] = 0.45 + 0.20 * t; col[k + 2] = 0.27 + 0.33 * t; }
+const fotograma = () => new Promise(r => requestAnimationFrame(r)); let PEOR_TROZO = 0;
+async function malla(nx, ny, f, offset, falda) { const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), idx = []; let tt = performance.now();
+  for (let j = 0; j < ny; j++) { const ahora = performance.now(); if (ahora - tt > 5) { PEOR_TROZO = Math.max(PEOR_TROZO, ahora - tt); await fotograma(); tt = performance.now(); } for (let i = 0; i < nx; i++) { const [x, y, h] = f(i, j), k = (j * nx + i) * 3; pos[k] = x; pos[k + 1] = h; pos[k + 2] = -y;
+    const t = Math.min(1, Math.max(0, (h - 500) / 1800)); col[k] = 0.36 + 0.30 * t; col[k + 1] = 0.45 + 0.20 * t; col[k + 2] = 0.27 + 0.33 * t; } }
+  { const ahora = performance.now(); PEOR_TROZO = Math.max(PEOR_TROZO, ahora - tt); await fotograma(); }
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, b, c, b, d, c); }
   const P2 = Array.from(pos), C2 = Array.from(col), borde = [];
   for (let i = 0; i < nx; i++) borde.push(i); for (let j = 1; j < ny; j++) borde.push(j * nx + nx - 1); for (let i = nx - 2; i >= 0; i--) borde.push((ny - 1) * nx + i); for (let j = ny - 2; j > 0; j--) borde.push(j * nx);
@@ -92,23 +94,24 @@ function quitar(m) { if (!m || !m.isObject3D) return; esc.remove(m); m.traverse(
 const PLAN_MEDIO = new Set(M.medio.map(c => c[0] + '_' + c[1])), PLAN_CERCA = new Set(M.cerca.map(c => c[0] + '_' + c[1])), PLAN_LEJOS = new Set(M.lejos);
 const LEJ = new Map(), MED = new Map(), CER = new Map(), VIA = new Map();
 const medCargada = (x, y) => { const m = MED.get(Math.floor(x / PZ) + '_' + Math.floor(y / PZ)); return m && m !== 'cargando'; };
-async function cargarLejos(ix, iy) { const k = ix + '_' + iy; if (LEJ.has(k)) return; LEJ.set(k, 'cargando'); const g = await rejilla('l' + k); if (!g) { LEJ.set(k, 'nada'); return; } LEJ.set(k, { g, m: null }); hacerLejos(k); }
-function hacerLejos(k) { const o = LEJ.get(k); if (!o || !o.g) return; const [ix, iy] = k.split('_').map(Number); if (o.m) quitar(o.m);
-  o.m = malla(101, 101, (i, j) => { const x = ix * 20000 + i * 200, y = iy * 20000 + j * 200; let h = o.g.z[j * 101 + i];
+async function cargarLejos(ix, iy) { const k = ix + '_' + iy; if (LEJ.has(k)) return; LEJ.set(k, 'cargando'); const g = await rejilla('l' + k); if (!g) { LEJ.set(k, 'nada'); return; } LEJ.set(k, { g, m: null }); await hacerLejos(k); }
+async function hacerLejos(k) { const o = LEJ.get(k); if (!o || !o.g) return; const [ix, iy] = k.split('_').map(Number);
+  const m2 = await malla(101, 101, (i, j) => { const x = ix * 20000 + i * 200, y = iy * 20000 + j * 200; let h = o.g.z[j * 101 + i];
     if (medCargada(x, y)) { let dent = 1e9; const kx = Math.floor(x / PZ), ky = Math.floor(y / PZ), fx = x - kx * PZ, fy = y - ky * PZ;
       if (!MED.get((kx - 1) + '_' + ky) || MED.get((kx - 1) + '_' + ky) === 'cargando') dent = Math.min(dent, fx); if (!MED.get((kx + 1) + '_' + ky) || MED.get((kx + 1) + '_' + ky) === 'cargando') dent = Math.min(dent, PZ - fx);
       if (!MED.get(kx + '_' + (ky - 1)) || MED.get(kx + '_' + (ky - 1)) === 'cargando') dent = Math.min(dent, fy); if (!MED.get(kx + '_' + (ky + 1)) || MED.get(kx + '_' + (ky + 1)) === 'cargando') dent = Math.min(dent, PZ - fy);
       if (dent > 200) h -= 60 * Math.min(1, (dent - 200) / 800); }
-    return [x, y, h]; }, 4, 80); esc.add(o.m); }
-let rehacerLejos = false;
+    return [x, y, h]; }, 4, 80); if (o.m) quitar(o.m); o.m = m2; esc.add(o.m); }
+const REHACER = new Set(); function marcarLejos(ix, iy) { const x0 = ix * PZ - 1200, x1 = (ix + 1) * PZ + 1200, y0 = iy * PZ - 1200, y1 = (iy + 1) * PZ + 1200;
+  for (let a = Math.floor(x0 / 20000); a <= Math.floor(x1 / 20000); a++) for (let b = Math.floor(y0 / 20000); b <= Math.floor(y1 / 20000); b++) REHACER.add(a + '_' + b); }
 async function cargarMedio(ix, iy) { const k = ix + '_' + iy; if (MED.has(k) || !PLAN_MEDIO.has(k)) return; MED.set(k, 'cargando'); const g = await rejilla('m' + k); if (!g) { MED.delete(k); return; }
   const grupo = new THREE.Group(); grupo.userData.trozos = new Map();
   for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) { const i0 = cx * 40, j0 = cy * 40;
-    const m = malla(41, 41, (i, j) => { const x = ix * PZ + (i0 + i) * 25, y = iy * PZ + (j0 + j) * 25; return [x, y, plegarGrueso(x, y, g.z[(j0 + j) * 161 + i0 + i])]; }, 2, 60);
+    const m = await malla(41, 41, (i, j) => { const x = ix * PZ + (i0 + i) * 25, y = iy * PZ + (j0 + j) * 25; return [x, y, plegarGrueso(x, y, g.z[(j0 + j) * 161 + i0 + i])]; }, 2, 60);
     const ck = (ix * 4 + cx) + '_' + (iy * 4 + cy); grupo.add(m); grupo.userData.trozos.set(ck, m); if (CER.get(ck) && CER.get(ck).isMesh) m.visible = false; }
-  esc.add(grupo); MED.set(k, grupo); hacerVia(k); rehacerLejos = true; }
+  esc.add(grupo); MED.set(k, grupo); await fotograma(); hacerVia(k); marcarLejos(ix, iy); }
 async function cargarCerca(ix, iy) { const k = ix + '_' + iy; if (CER.has(k) || !PLAN_CERCA.has(k)) return; CER.set(k, 'cargando'); const g = await rejilla('c' + k); if (!g) { CER.delete(k); return; }
-  const m = malla(201, 201, (i, j) => { const x = ix * 1000 + i * 5, y = iy * 1000 + j * 5; return [x, y, plegar(x, y, g.z[j * 201 + i])]; }, 0, 40);
+  const m = await malla(201, 201, (i, j) => { const x = ix * 1000 + i * 5, y = iy * 1000 + j * 5; return [x, y, plegar(x, y, g.z[j * 201 + i])]; }, 0, 40);
   esc.add(m); CER.set(k, m); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = false; } }
 // carretera de una pieza de 4 km
 function hacerVia(k) { const [ix, iy] = k.split('_').map(Number), x0 = ix * PZ, y0 = iy * PZ, dentro = (x, y) => x >= x0 - 6 && x < x0 + PZ + 6 && y >= y0 - 6 && y < y0 + PZ + 6;
@@ -138,9 +141,9 @@ async function gestionar(x, y) { if (ocupado) return; ocupado = true;
     coll.sort((a, b) => a[0] - b[0]); for (const [, a, b] of coll.slice(0, 3)) await cargarLejos(a, b);
     // soltar lo lejano
     for (const [k, m] of CER) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * 1000 + 500 - x, iy * 1000 + 500 - y) > 2600) { quitar(m); CER.delete(k); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = true; } } }
-    for (const [k, m] of MED) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * PZ + 2000 - x, iy * PZ + 2000 - y) > 14000) { quitar(m); MED.delete(k); quitar(VIA.get(k)); VIA.delete(k); HLOC.delete(k); rehacerLejos = true; } }
+    for (const [k, m] of MED) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * PZ + 2000 - x, iy * PZ + 2000 - y) > 14000) { quitar(m); MED.delete(k); quitar(VIA.get(k)); VIA.delete(k); HLOC.delete(k); marcarLejos(ix, iy); } }
     for (const [k, o] of LEJ) { if (!o || !o.m) continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * 20000 + 10000 - x, iy * 20000 + 10000 - y) > 90000) { quitar(o.m); LEJ.delete(k); } }
-    if (rehacerLejos) { rehacerLejos = false; for (const k of LEJ.keys()) hacerLejos(k); }
+    for (const k of [...REHACER]) { REHACER.delete(k); if (LEJ.get(k) && LEJ.get(k).g) await hacerLejos(k); }
     document.getElementById('estado').textContent = 'terreno: ' + [...CER.values()].filter(m => m.isMesh).length + ' cerca · ' + [...MED.values()].filter(m => m.isObject3D).length + ' medio · ' + [...LEJ.values()].filter(o => o && o.m).length + ' lejos';
   } finally { ocupado = false; } }
 // bola
@@ -212,6 +215,6 @@ function bucle(t) { const dt = Math.min(0.1, (t - t0) / 1000); t0 = t; avanzar(d
   else cr.style.display = 'none';
   ren.render(esc, cam); requestAnimationFrame(bucle); }
 requestAnimationFrame(bucle);
-window.__t3 = { darVuelta, B, A, ponerEn, cam, esc, CER, MED, LEJ, VIA, punto, ray, M, gestionar, ll2xy };
+window.__t3 = { get PEOR_TROZO() { return PEOR_TROZO; }, set PEOR_TROZO(v) { PEOR_TROZO = v; }, darVuelta, B, A, ponerEn, cam, esc, CER, MED, LEJ, VIA, punto, ray, M, gestionar, ll2xy };
 })();
 </script></body></html>
