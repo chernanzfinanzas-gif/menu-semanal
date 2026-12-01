@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R3 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R4 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -6331,8 +6331,8 @@ function animarPublico(dt, dYo){
 function construirExtras(esc, NOMBRE, TEMA, D){
   const { via, cercana, alt, nx, nz, p0, PASO, nor } = D;
   try { dibujarRios(esc, TEMA, D); } catch(e) { log('3D: ríos: ' + e.message); }
-  try { const escE = esc; v3.tranviaObj = v3.vaporObj = null; v3.coVapor = []; v3.humo = null; cargarModelosExtra().then(M => { if (v3.escena !== escE && v3.escena) return; try { if (!escE.userData.trenesExtra) { escE.userData.trenesExtra = true; montarTrenesExtra(escE, TEMA.real ? M : null); } const n = ponerPublico(escE, D, M); if (n) log('3D: público: ' + n + ' personas en puertos, cimas y curvas.'); } catch(e) { log('3D: modelos extra: ' + e.message); } }); } catch(e) {}
-  try { decorarPuertos(esc, D); } catch(e) { log('3D: pintadas y pancartas: ' + e.message); }
+  try { const escE = esc; v3.tranviaObj = v3.vaporObj = null; v3.coVapor = []; v3.humo = null; cargarModelosExtra().then(M => { if (v3.escena !== escE && v3.escena) return; try { if (!escE.userData.trenesExtra) { escE.userData.trenesExtra = true; montarTrenesExtra(escE, TEMA.real ? M : null); } const n = capaOn('gente') ? ponerPublico(escE, D, M) : 0; if (n) log('3D: público: ' + n + ' personas en puertos, cimas y curvas.'); } catch(e) { log('3D: modelos extra: ' + e.message); } }); } catch(e) {}
+  if (capaOn('senales')) try { decorarPuertos(esc, D); } catch(e) { log('3D: pintadas y pancartas: ' + e.message); }
   try { dibujarVias(esc, TEMA, D); if (v3.vias && v3.vias.length) log('3D: ' + v3.vias.length + ' tramos de vía de tren cerca de la ruta (' + (v3.vias.reduce((a, V) => a + V.L, 0) / 1000).toFixed(1) + ' km).'); } catch(e) { log('3D: vías: ' + e.message); v3.errVias = e.message + ' ' + (e.stack || '').split('\n')[1]; }
   const hTg = (x, z) => { const fi = Math.max(0, Math.min(nx - 1.001, (x - p0.x) / PASO)), fj = Math.max(0, Math.min(nz - 1.001, (z - p0.z) / PASO)), i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = j * nx + i;
     return (alt[k] * (1 - a) + alt[k + 1] * a) * (1 - b) + (alt[k + nx] * (1 - a) + alt[k + nx + 1] * a) * b; };
@@ -10033,7 +10033,7 @@ function apartarDeRuta(h, holgura){ if (h._apartado || !v3.cercana || !v3.via ||
   h.lat += dLa; h.lon += dLo; mov(h.planta); mov(h.agua); mov(h.monumento); (h.lineas || []).forEach(mov); log('3D: ' + (h.nombre || h.tipo) + ' apartado ' + Math.hypot(dx, dz).toFixed(1) + ' m de la ruta.'); }
 /* v339 (Carlos, Segovia: «hay que quitar hierba y pavimentar como hicimos en Madrid»): calle de ciudad = dentro de un núcleo grande y con al menos dos edificios del mapa
    entre 1 y 30 m del borde de la calzada en 60 m de calle, a ese lado. Devuelve por punto de la vía: bit 1 = lado izquierdo (s = +1), bit 2 = derecho (s = -1) */
-function ladosUrbanos(){ const nE = v3.edifCel ? v3.edifCel.size : 0; if (v3.urb && v3.urb.via === v3.via && v3.urb.nE === nE) return v3.urb.L; const via = v3.via, N = via ? via.length : 0, L = new Uint8Array(N), FI = new Float32Array(N), FD = new Float32Array(N); v3.urb = { via, L, nE, FI, FD }; if (!N || !v3.edifCel || !v3.aXZ) return L;
+function ladosUrbanos(){ if (!capaOn('edificios')) { const N0 = v3.via ? v3.via.length : 0, L0 = new Uint8Array(N0); v3.urb = { via: v3.via, L: L0, nE: -1, FI: new Float32Array(N0), FD: new Float32Array(N0) }; return L0; } const nE = v3.edifCel ? v3.edifCel.size : 0; if (v3.urb && v3.urb.via === v3.via && v3.urb.nE === nE) return v3.urb.L; const via = v3.via, N = via ? via.length : 0, L = new Uint8Array(N), FI = new Float32Array(N), FD = new Float32Array(N); v3.urb = { via, L, nE, FI, FD }; if (!N || !v3.edifCel || !v3.aXZ) return L;
   const GR = ((window.RECURSOS_SIM && RECURSOS_SIM.nucleosGrandes) || []).map(([n, la, lo, pop]) => { const q = v3.aXZ(la, lo); return { x: q.x, z: q.z, R: pop > 1000000 ? 12000 : pop > 40000 ? 2500 : 1500, ciudad: pop > 40000 }; });
   { const LG = window.RECURSOS_SIM && RECURSOS_SIM.lugares; if (LG && LG.pueblos) for (const [n, la, lo, tp, pob] of LG.pueblos) if ((pob || 0) >= 3000) { const q = v3.aXZ(la, lo); if (isFinite(q.x)) GR.push({ x: q.x, z: q.z, R: Math.min(1500, 400 + pob * 0.08) }); } }   /* v339 (Carlos: «también en pueblos grandes como Sigüenza»): pueblos de más de 3.000 habitantes */
   if (!GR.length) return L; const G = new Map(), C = 25, k = (x, z) => Math.floor(x / C) + ',' + Math.floor(z / C);
@@ -10350,7 +10350,7 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
   return C.hitos; }
 /* v279 (prueba con Carlos: en el critérium se cargaba todo porque el circuito cabe entero en el radio de 4,5 km): en circuitos de ciudad, sitios fijos hasta 1,2 km y árboles hasta 1,5 km */
 function radiosCiudad(){ const r = typeof ruta !== 'undefined' && ruta.tramos && ruta.tramos.ruta; return r && r.crit ? { sitios: 1200, arboles: 1500 } : null; }
-function actualizarHitos(cx, cz, presupuestoMs){ const C = v3.trozos; if (!C || !v3.escena) return; const RC = radiosCiudad(), H = listaHitos(), R = RC ? Math.min(C.radio, RC.sitios) : C.radio, t0 = performance.now(), capaDe = k => k === 'edificios' || k === 'barrio' ? 'edificios' : k === 'senales' ? 'senales' : k === 'acera' ? null : 'monumentos';
+function actualizarHitos(cx, cz, presupuestoMs){ const C = v3.trozos; if (!C || !v3.escena) return; const RC = radiosCiudad(), H = listaHitos(), R = RC ? Math.min(C.radio, RC.sitios) : C.radio, t0 = performance.now(), capaDe = k => k === 'edificios' || k === 'barrio' || k === 'acera' ? 'edificios' : k === 'senales' ? 'senales' : 'monumentos';
   for (let i = 0; i < H.lista.length; i++) { const h = H.lista[i], d = Math.hypot(h.x - cx, h.z - cz) - h.r, vivo = H.vivos.get(i);
     if (vivo === undefined && d < R) { { const cp = capaDe(h.k); if (cp && !capaOn(cp)) continue; } if (performance.now() - t0 > presupuestoMs) continue; let m = null; try { m = h.hacer(); } catch(e) { log('sitio fijo ' + h.k + ': ' + e.message); }
       H.vivos.set(i, m); if (m) v3.escena.add(m); }
@@ -12429,7 +12429,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R3</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R4</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }
