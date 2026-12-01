@@ -1,0 +1,160 @@
+/* PRUEBA RED · mundo C5 dentro del simulador (1-dic-2026).
+   Lo mismo que la página 3D C5 (terreno IGN plegado a la carretera, carretera suave con color por firme, cruces fundidos),
+   dibujado en la escena de la v399. Coordenadas C5: X este, Y norte (metros desde M.origen); en la v399: x este, z = -norte, desde el inicio de la ruta. */
+window.C5 = (function () {
+  const RAIZ = 'terreno/', C = { listo: false, luz: 0.68 };   /* luz: la v399 ilumina ~1,5 veces más que la C5 (1,25 + 2,1 frente a 0,9 + 1,4) */
+  const SUPC = { 0: 0xa8443a, 1: 0x4a5058, 2: 0xc9b99a, 3: 0x6e737a, 4: 0xb08a5a, 5: 0x4a5058 }, ANCHO = { 0: 1.4, 1: 3.4, 2: 2.0, 3: 3.4, 4: 1.8, 5: 3.4 };
+  let M, RED, CIMAS, A, DONDE, G = null, escenaAct = null;
+  const PAQ = new Map(), SEGS = new Map(), PZ = 4000, MARG = 70, HLOC = new Map(), HC = 20, TALUD = 14, NUDOS = new Map();
+  const LEJ = new Map(), MED = new Map(), CER = new Map(), VIA = new Map(), REHACER = new Set();
+  let PLAN_MEDIO, PLAN_CERCA, PLAN_LEJOS;
+  C.cargar = async function () { if (C.prom) return C.prom; C.prom = (async () => {
+    M = await (await fetch(RAIZ + 'meta.json')).json(); RED = await (await fetch(RAIZ + 'red.json')).json();
+    try { CIMAS = await (await fetch(RAIZ + 'cimas.json')).json(); } catch (e) { CIMAS = []; }
+    DONDE = new Map(); for (const [paq, idx] of Object.entries(M.paquetes)) for (const [k, v] of Object.entries(idx)) DONDE.set(k, [paq, v[0], v[1]]);
+    A = RED.aristas.map((a, i) => { const D = [0]; for (let k = 1; k < a.p.length; k++) D.push(D[k - 1] + Math.hypot(a.p[k][0] - a.p[k - 1][0], a.p[k][1] - a.p[k - 1][1])); return { i, P: a.p, D, L: D[D.length - 1] }; });
+    for (const e of A) { const P = e.P; for (let i = 0; i < P.length - 1; i++) { const s = [P[i][0], P[i][1], P[i][2], P[i + 1][0], P[i + 1][1], P[i + 1][2], ANCHO[P[i][3]] || 3, P[i][3]];
+      const x0 = Math.floor((Math.min(s[0], s[3]) - MARG) / PZ), x1 = Math.floor((Math.max(s[0], s[3]) + MARG) / PZ), y0 = Math.floor((Math.min(s[1], s[4]) - MARG) / PZ), y1 = Math.floor((Math.max(s[1], s[4]) + MARG) / PZ);
+      for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = gx + '_' + gy; if (!SEGS.has(k)) SEGS.set(k, []); SEGS.get(k).push(s); } } }
+    for (const a of RED.aristas) for (const [k, i] of [[a.a, 0], [a.b, a.p.length - 1]]) { const p = a.p[i], w = ANCHO[p[3]] || 3, o = NUDOS.get(String(k)); if (!o) NUDOS.set(String(k), { x: p[0], y: p[1], z: p[2], w, n: 1 }); else { o.n++; if (w > o.w) o.w = w; } }
+    PLAN_MEDIO = new Set(M.medio.map(c => c[0] + '_' + c[1])); PLAN_CERCA = new Set(M.cerca.map(c => c[0] + '_' + c[1])); PLAN_LEJOS = new Set(M.lejos);
+    G = new THREE.Group(); G.name = 'mundoC5'; C.G = G; C.listo = true; })(); return C.prom; };
+  // ---- puntos de la carretera C5 (para que la ruta vaya exactamente por ella) ----
+  C.ll = (X, Y) => [M.origen[0] + Y / M.ky, M.origen[1] + X / M.kx];
+  C.tramo = (ti, f0, f1) => { const e = A && A[ti]; if (!e) return null; const d0 = f0 * e.L, d1 = f1 * e.L, out = [], sg = d1 >= d0 ? 1 : -1;
+    const idx = []; for (let k = 0; k < e.D.length; k++) { const d = e.D[k]; if ((sg > 0 && d > d0 + 0.5 && d < d1 - 0.5) || (sg < 0 && d < d0 - 0.5 && d > d1 + 0.5)) idx.push(k); } if (sg < 0) idx.reverse();
+    for (const k of idx) { const p = e.P[k], [la, lo] = C.ll(p[0], p[1]); out.push([+la.toFixed(7), +lo.toFixed(7), +p[2].toFixed(2)]); } return out; };
+  C.alturaEn = (la, lo) => { if (!M) return null; const X = (lo - M.origen[1]) * M.kx, Y = (la - M.origen[0]) * M.ky, c = carreteraCerca(X, Y); return c && c.d < 2.5 ? c.z : null; };
+  // ---- rejillas ----
+  function paquete(nom) { if (!PAQ.has(nom)) { PAQ.set(nom, fetch(RAIZ + 'paq/' + nom).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)); if (PAQ.size > 16) PAQ.delete(PAQ.keys().next().value); } return PAQ.get(nom); }
+  async function rejilla(clave) { const d = DONDE.get(clave); if (!d) return null; const buf = await paquete(d[0]); if (!buf) return null;
+    const bmp = await createImageBitmap(new Blob([buf.slice(d[1], d[1] + d[2])], { type: 'image/png' })), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
+    const px = g.getImageData(0, 0, c.width, c.height).data, h = new Float32Array(c.width * c.height);
+    for (let i = 0; i < h.length; i++) h[i] = (px[i * 4] * 65536 + px[i * 4 + 1] * 256 + px[i * 4 + 2]) / 256 - 32768; return { w: c.width, h: c.height, z: h }; }
+  function hashPieza(k) { if (HLOC.has(k)) return HLOC.get(k); const H = new Map(); for (const s of (SEGS.get(k) || [])) {
+      const x0 = Math.floor((Math.min(s[0], s[3]) - MARG) / HC), x1 = Math.floor((Math.max(s[0], s[3]) + MARG) / HC), y0 = Math.floor((Math.min(s[1], s[4]) - MARG) / HC), y1 = Math.floor((Math.max(s[1], s[4]) + MARG) / HC);
+      for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const kk = gx * 100003 + gy; let L = H.get(kk); if (!L) H.set(kk, L = []); L.push(s); } }
+    HLOC.set(k, H); return H; }
+  function carreteraCerca(x, y, sinPuente) { const k = Math.floor(x / PZ) + '_' + Math.floor(y / PZ); const L = hashPieza(k).get(Math.floor(x / HC) * 100003 + Math.floor(y / HC)); if (!L) return null; let best = null, bd = 1e9;
+    for (const s of L) { if (sinPuente && (s[7] === 3 || s[7] === 5)) continue; const dx = s[3] - s[0], dy = s[4] - s[1], l2 = dx * dx + dy * dy || 1; let t = ((x - s[0]) * dx + (y - s[1]) * dy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(x - s[0] - dx * t, y - s[1] - dy * t); if (d < bd) { bd = d; best = { d, z: s[2] + (s[5] - s[2]) * t, w: s[6], sup: s[7] }; } } return best; }
+  function plegar(x, y, h) { let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
+    if (c.sup === 3) { const n = carreteraCerca(x, y, true); if (n && n.d < n.w + 1.2 + TALUD) c = n; else return Math.min(h, c.z - 4 + Math.max(0, c.d - c.w - 6) * 0.7); }
+    const nucleo = c.w + 1.2; if (c.d <= nucleo) return c.z - 0.12; if (c.d >= nucleo + TALUD) return h; let t = (c.d - nucleo) / TALUD; t = t * t * (3 - 2 * t); return (c.z - 0.12) * (1 - t) + h * t; }
+  function plegarGrueso(x, y, h) { let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
+    if (c.sup === 3) { const n = carreteraCerca(x, y, true); if (n && n.d < n.w + 25) c = n; else return Math.min(h, c.z - 4 + Math.max(0, c.d - c.w - 25) * 0.5); }
+    return Math.min(plegar(x, y, h), c.z - 0.6 + Math.max(0, c.d - c.w - 25) * 0.5); }
+  // ---- mallas (idénticas a la C5) ----
+  const fotograma = () => new Promise(r => requestAnimationFrame(r));
+  async function malla(nx, ny, f, offset, falda) { const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), idx = []; let tt = performance.now();
+    for (let j = 0; j < ny; j++) { if (performance.now() - tt > 5) { await fotograma(); tt = performance.now(); } for (let i = 0; i < nx; i++) { const [x, y, h] = f(i, j), k = (j * nx + i) * 3; pos[k] = x; pos[k + 1] = h; pos[k + 2] = -y;
+      const t = Math.min(1, Math.max(0, (h - 500) / 1800)); col[k] = (0.36 + 0.30 * t) * C.luz; col[k + 1] = (0.45 + 0.20 * t) * C.luz; col[k + 2] = (0.27 + 0.33 * t) * C.luz; } }
+    await fotograma();
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, b, c, b, d, c); }
+    const P2 = Array.from(pos), C2 = Array.from(col), borde = [];
+    for (let i = 0; i < nx; i++) borde.push(i); for (let j = 1; j < ny; j++) borde.push(j * nx + nx - 1); for (let i = nx - 2; i >= 0; i--) borde.push((ny - 1) * nx + i); for (let j = ny - 2; j > 0; j--) borde.push(j * nx);
+    const base = nx * ny, nb = borde.length;
+    borde.forEach(v => { P2.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); C2.push(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]); });
+    borde.forEach(v => { P2.push(pos[v * 3], pos[v * 3 + 1] - falda, pos[v * 3 + 2]); C2.push(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]); });
+    for (let k = 0; k < nb; k++) { const a = base + k, b = base + (k + 1) % nb, a2 = base + nb + k, b2 = base + nb + (k + 1) % nb; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C2), 3)); g.setIndex(idx); g.computeVertexNormals();
+    { const nr = g.attributes.normal.array; borde.forEach((v, k) => { for (const w of [base + k, base + nb + k]) { nr[w * 3] = nr[v * 3]; nr[w * 3 + 1] = nr[v * 3 + 1]; nr[w * 3 + 2] = nr[v * 3 + 2]; } }); }
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, toneMapped: false, polygonOffset: !!offset, polygonOffsetFactor: offset || 0, polygonOffsetUnits: (offset || 0) * 4 })); m.receiveShadow = true; return m; }
+  function quitar(m) { if (!m || !m.isObject3D) return; G.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  const medCargada = (x, y) => { const m = MED.get(Math.floor(x / PZ) + '_' + Math.floor(y / PZ)); return m && m !== 'cargando'; };
+  async function cargarLejos(ix, iy) { const k = ix + '_' + iy; if (LEJ.has(k)) return; LEJ.set(k, 'cargando'); const g = await rejilla('l' + k); if (!g) { LEJ.set(k, 'nada'); return; } LEJ.set(k, { g, m: null }); await hacerLejos(k); }
+  async function hacerLejos(k) { const o = LEJ.get(k); if (!o || !o.g) return; const [ix, iy] = k.split('_').map(Number);
+    const m2 = await malla(101, 101, (i, j) => { const x = ix * 20000 + i * 200, y = iy * 20000 + j * 200; let h = o.g.z[j * 101 + i];
+      if (medCargada(x, y)) { let dent = 1e9; const kx = Math.floor(x / PZ), ky = Math.floor(y / PZ), fx = x - kx * PZ, fy = y - ky * PZ;
+        if (!MED.get((kx - 1) + '_' + ky) || MED.get((kx - 1) + '_' + ky) === 'cargando') dent = Math.min(dent, fx); if (!MED.get((kx + 1) + '_' + ky) || MED.get((kx + 1) + '_' + ky) === 'cargando') dent = Math.min(dent, PZ - fx);
+        if (!MED.get(kx + '_' + (ky - 1)) || MED.get(kx + '_' + (ky - 1)) === 'cargando') dent = Math.min(dent, fy); if (!MED.get(kx + '_' + (ky + 1)) || MED.get(kx + '_' + (ky + 1)) === 'cargando') dent = Math.min(dent, PZ - fy);
+        if (dent > 200) h -= 60 * Math.min(1, (dent - 200) / 800); }
+      return [x, y, h]; }, 4, 80); if (o.m) quitar(o.m); o.m = m2; G.add(o.m); }
+  function marcarLejos(ix, iy) { const x0 = ix * PZ - 1200, x1 = (ix + 1) * PZ + 1200, y0 = iy * PZ - 1200, y1 = (iy + 1) * PZ + 1200;
+    for (let a = Math.floor(x0 / 20000); a <= Math.floor(x1 / 20000); a++) for (let b = Math.floor(y0 / 20000); b <= Math.floor(y1 / 20000); b++) REHACER.add(a + '_' + b); }
+  async function cargarMedio(ix, iy) { const k = ix + '_' + iy; if (MED.has(k) || !PLAN_MEDIO.has(k)) return; MED.set(k, 'cargando'); const g = await rejilla('m' + k); if (!g) { MED.delete(k); return; }
+    const grupo = new THREE.Group(); grupo.userData.trozos = new Map();
+    for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) { const i0 = cx * 40, j0 = cy * 40;
+      const m = await malla(41, 41, (i, j) => { const x = ix * PZ + (i0 + i) * 25, y = iy * PZ + (j0 + j) * 25; return [x, y, plegarGrueso(x, y, g.z[(j0 + j) * 161 + i0 + i])]; }, 2, 60);
+      const ck = (ix * 4 + cx) + '_' + (iy * 4 + cy); grupo.add(m); grupo.userData.trozos.set(ck, m); if (CER.get(ck) && CER.get(ck).isMesh) m.visible = false; }
+    grupo.userData.g = g; G.add(grupo); MED.set(k, grupo); await fotograma(); hacerVia(k); marcarLejos(ix, iy); }
+  async function cargarCerca(ix, iy) { const k = ix + '_' + iy; if (CER.has(k) || !PLAN_CERCA.has(k)) return; CER.set(k, 'cargando'); const g = await rejilla('c' + k); if (!g) { CER.delete(k); return; }
+    const m = await malla(201, 201, (i, j) => { const x = ix * 1000 + i * 5, y = iy * 1000 + j * 5; return [x, y, plegar(x, y, g.z[j * 201 + i])]; }, 0, 40);
+    G.add(m); CER.set(k, m); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = false; } }
+  function hacerVia(k) { const [ix, iy] = k.split('_').map(Number), x0 = ix * PZ, y0 = iy * PZ, dentro = (x, y) => x >= x0 - 6 && x < x0 + PZ + 6 && y >= y0 - 6 && y < y0 + PZ + 6;
+    const pos = [], col = [], idx = [], grupo = new THREE.Group();
+    for (const e of A) { const P = e.P; let tira = []; const cerrar = () => { if (tira.length > 1) { const base = pos.length / 3;
+          tira.forEach(([p, nx, ny], i) => { const c = new THREE.Color(SUPC[p[3]] ?? 0x4a5058).multiplyScalar(C.luz); pos.push(p[0] + nx, p[2] + 0.03, -(p[1] + ny), p[0] - nx, p[2] + 0.03, -(p[1] - ny)); col.push(c.r, c.g, c.b, c.r, c.g, c.b); if (i < tira.length - 1) { const q = base + i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }); } tira = []; };
+      for (let i = 0; i < P.length; i++) { const p = P[i]; if (!dentro(p[0], p[1])) { cerrar(); continue; }
+        const q = P[Math.min(P.length - 1, i + 1)], o = P[Math.max(0, i - 1)]; let dx = q[0] - o[0], dy = q[1] - o[1]; const l = Math.hypot(dx, dy) || 1, w = ANCHO[p[3]] || 3; tira.push([p, -dy / l * w, dx / l * w]); }
+      cerrar(); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const mv = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); mv.receiveShadow = true; grupo.add(mv);
+    const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(0x4a5058).multiplyScalar(C.luz), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 });
+    for (const [, o] of NUDOS) if (o.n >= 2 && o.x >= x0 && o.x < x0 + PZ && o.y >= y0 && o.y < y0 + PZ) { const cg = new THREE.CircleGeometry(o.w + 0.6, 28); cg.rotateX(-Math.PI / 2); const m = new THREE.Mesh(cg, mat); m.position.set(o.x, o.z + 0.035, -o.y); grupo.add(m); }
+    G.add(grupo); VIA.set(k, grupo); }
+  let ocupado = false;
+  async function gestionar(x, y) { if (ocupado) return; ocupado = true;
+    try { const cx = Math.floor(x / 1000), cy = Math.floor(y / 1000), colc = [];
+      for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) colc.push([Math.hypot(dx, dy), cx + dx, cy + dy]); colc.sort((a, b) => a[0] - b[0]);
+      for (const [, a, b] of colc) await cargarCerca(a, b);
+      const mx = Math.floor(x / PZ), my = Math.floor(y / PZ), cola = [];
+      for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) cola.push([Math.hypot(dx, dy), mx + dx, my + dy]); cola.sort((a, b) => a[0] - b[0]);
+      let n = 0; for (const [d, a, b] of cola) if (!MED.has(a + '_' + b) && PLAN_MEDIO.has(a + '_' + b)) { await cargarMedio(a, b); if (++n >= (d < 1.5 ? 2 : 1)) break; }
+      const lx = Math.floor(x / 20000), ly = Math.floor(y / 20000), coll = [];
+      for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (PLAN_LEJOS.has((lx + dx) + '_' + (ly + dy)) && !LEJ.has((lx + dx) + '_' + (ly + dy))) coll.push([Math.hypot(dx, dy), lx + dx, ly + dy]);
+      coll.sort((a, b) => a[0] - b[0]); for (const [, a, b] of coll.slice(0, 3)) await cargarLejos(a, b);
+      for (const [k, m] of CER) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * 1000 + 500 - x, iy * 1000 + 500 - y) > 2600) { quitar(m); CER.delete(k); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = true; } } }
+      for (const [k, m] of MED) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * PZ + 2000 - x, iy * PZ + 2000 - y) > 14000) { quitar(m); MED.delete(k); quitar(VIA.get(k)); VIA.delete(k); HLOC.delete(k); marcarLejos(ix, iy); } }
+      for (const [k, o] of LEJ) { if (!o || !o.m) continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * 20000 + 10000 - x, iy * 20000 + 10000 - y) > 90000) { quitar(o.m); LEJ.delete(k); } }
+      for (const k of [...REHACER]) { REHACER.delete(k); if (LEJ.get(k) && LEJ.get(k).g) await hacerLejos(k); }
+      C.estado = [...CER.values()].filter(m => m.isMesh).length + ' cerca · ' + [...MED.values()].filter(m => m.isObject3D).length + ' medio · ' + [...LEJ.values()].filter(o => o && o.m).length + ' lejos';
+    } finally { ocupado = false; } }
+  // ---- enganche a la escena de la v399: mismo sitio, sólo cambia el origen ----
+  function colocar() { const esc = v3.escena; if (!esc || !v3.aXZ) return false;
+    if (escenaAct !== esc) { if (G.parent) G.parent.remove(G); esc.add(G); escenaAct = esc; }
+    const o = v3.aXZ(M.origen[0], M.origen[1]), ex = v3.aXZ(M.origen[0], M.origen[1] + 1 / M.kx), ny = v3.aXZ(M.origen[0] + 1 / M.ky, M.origen[1]);
+    G.position.set(o.x, 0, o.z); G.scale.set(ex.x - o.x, 1, -(ny.z - o.z)); return true; }
+  C.aC5 = (x, z) => [(x - G.position.x) / G.scale.x, -(z - G.position.z) / G.scale.z];
+  /* lo que la v399 dibuja de suelo, agua y carreteras (piezas grandes, de más de 300 m) se oculta: lo dibuja la C5. El cielo, detrás de todo. */
+  function ocultarViejo() { const esc = v3.escena; let n = 0;
+    esc.traverse(o => { if (o === G || o.userData.c5v !== undefined) return; for (let q = o.parent; q; q = q.parent) if (q === G) return;
+      if (!(o.isMesh || o.isInstancedMesh)) return; const m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry; if (!g) return;
+      if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox, ancho = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * Math.max(o.scale.x, o.scale.z);
+      if (m && m.type === 'MeshBasicMaterial' && ancho > 3000) { m.depthWrite = false; o.renderOrder = -10; o.userData.c5v = 'cielo'; return; }
+      if (ancho > 300) { o.visible = false; o.userData.c5v = 'oculto'; n++; } else o.userData.c5v = 'queda'; });
+    const cam = v3.cam; if (cam.far < 90000) { cam.far = 90000; cam.updateProjectionMatrix(); }
+    if (esc.fog && esc.fog.isFog && esc.fog.far < 50000) { esc.fog.near = Math.max(esc.fog.near, 9000); esc.fog.far = 50000; }
+    if (n) C.ocultos = (C.ocultos || 0) + n; }
+  setInterval(() => { if (!C.listo || typeof v3 === 'undefined' || !v3.activo || !v3.cam || !v3.escena || !v3.c5) return; if (!colocar()) return; ocultarViejo();
+    const [X, Y] = C.aC5(v3.cam.position.x, v3.cam.position.z); C.dondeC5 = [Math.round(X), Math.round(Y)]; gestionar(X, Y).catch(e => { C.error = String(e && e.stack || e).slice(0, 300); }); }, 400);
+
+  // ---- carteles de cimas (como la C5: sólo las que se ven de verdad, mirando el relieve en memoria) ----
+  let CAPA = null, CART = null, turno = 0;
+  function alturaMem(x, y) { const mk = Math.floor(x / PZ) + '_' + Math.floor(y / PZ), md = MED.get(mk);
+    if (md && md.userData && md.userData.g) { const [ix, iy] = mk.split('_').map(Number), fx = (x - ix * PZ) / 25, fy = (y - iy * PZ) / 25, g = md.userData.g; return g.z[Math.min(160, Math.round(fy)) * 161 + Math.min(160, Math.round(fx))]; }
+    const lk = Math.floor(x / 20000) + '_' + Math.floor(y / 20000), o = LEJ.get(lk);
+    if (o && o.g) { const [ix, iy] = lk.split('_').map(Number), fx = (x - ix * 20000) / 200, fy = (y - iy * 20000) / 200; return o.g.z[Math.min(100, Math.round(fy)) * 101 + Math.min(100, Math.round(fx))]; }
+    return null; }
+  function seVe(cx, cy, cz, px, py, pz) { const D = Math.hypot(px - cx, py - cy), n = Math.max(2, Math.floor(D / 150)), K = 0.87 / (2 * 6371000), pzEf = pz - D * D * K;
+    for (let i = 2; i < n - 1; i++) { const s = i / n, x = cx + (px - cx) * s, y = cy + (py - cy) * s, h = alturaMem(x, y); if (h == null) continue;
+      const d = D * s, hEf = h - d * d * K, linea = cz + (pzEf - cz) * s; if (hEf > linea + 3) return false; }
+    return true; }
+  function carteles() { if (!CIMAS || !CIMAS.length) return;
+    if (!CAPA) { CAPA = document.createElement('div'); CAPA.id = 'c5carteles'; CAPA.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden';
+      const st = document.createElement('style'); st.textContent = '#c5carteles .cartel{position:absolute;transform:translate(-50%,-100%);background:#ffffffe8;color:#11161c;font:13px system-ui,sans-serif;padding:2px 7px;border-radius:4px;white-space:nowrap}#c5carteles .cartel:after{content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;background:#fff}#c5carteles .cartel.puerto{background:#ffd33de8}';
+      document.head.appendChild(st); document.body.appendChild(CAPA);
+      CART = CIMAS.map(c => { const el = document.createElement('div'); el.className = 'cartel' + (c[4] === 'puerto' ? ' puerto' : ''); el.textContent = c[0] + ', ' + c[1].toLocaleString('es-ES') + ' m'; el.style.display = 'none'; CAPA.appendChild(el); return { c, el, v: new THREE.Vector3() }; }); }
+    const cam = v3.cam, lienzo = v3.r && v3.r.domElement; if (lienzo && CAPA.parentElement !== lienzo.parentElement) { CAPA.style.position = 'absolute'; lienzo.insertAdjacentElement('afterend', CAPA); }
+    const R0 = lienzo ? lienzo.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight }, PR = CAPA.parentElement && CAPA.parentElement !== document.body ? CAPA.parentElement.getBoundingClientRect() : { left: 0, top: 0 };
+    const R = { left: R0.left - PR.left, top: R0.top - PR.top, width: R0.width, height: R0.height };
+    const vivo = !!(v3.activo && lienzo && R.width > 0 && lienzo.offsetParent !== null); CAPA.style.display = vivo ? '' : 'none'; if (!vivo) return;
+    const [cx, cy] = C.aC5(cam.position.x, cam.position.z), cz = cam.position.y;
+    for (let n = 0; n < CART.length; n++) { const k = CART[n], X = k.c[2], Y = k.c[3], dist = Math.hypot(X - cx, Y - cy), lim = k.c[4] === 'puerto' ? 3000 : 30000; let ver = dist < lim && dist > 150, p;
+      if (ver) { k.v.set(X, k.c[1] + 25, -Y); G.localToWorld(k.v); p = k.v.project(cam); ver = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; }
+      if (ver) { if (k.vis === undefined || ((n + turno) % 4 === 0)) k.vis = seVe(cx, cy, cz, X, Y, k.c[1] + 25); ver = k.vis; }
+      if (ver) { k.el.style.left = (R.left + (p.x + 1) / 2 * R.width) + 'px'; k.el.style.top = (R.top + (1 - p.y) / 2 * R.height - 14) + 'px'; }
+      k.el.style.display = ver ? 'block' : 'none'; }
+    turno++; }
+  setInterval(() => { try { if (C.listo && typeof v3 !== 'undefined' && v3.c5 && v3.cam && G.parent) carteles(); else if (CAPA) CAPA.style.display = 'none'; } catch (e) { C.errorCarteles = String(e).slice(0, 200); } }, 100);
+  return C; })();
