@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R13 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R15 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -3647,7 +3647,7 @@ function crearCercana(via){ const CEL = 60, celN = new Map(), kN = (a, b) => a *
     return { d: Math.sqrt(best), i: bi }; }; }
 /* R13 (Carlos: «subiendo la Morcuera por la cara norte no veo hitos»): al elegir salida en un cruce, el empalme rápido no ponía hitos al tramo nuevo.
    Quita los que quedaban más allá del cruce (en la carretera que no tomas) y pone los del tramo nuevo, como en construir3D */
-function hitosC5(V, desdeD){ if (!v3.escena || !capaOn('senales')) return;
+function hitosC5(V, desdeD){ if (!v3.escena || !capaOn('carretera')) return;
   for (const o of v3.escena.children.filter(o => o.name === 'hitoKm' && o.userData.d > desdeD)) v3.escena.remove(o);
   const lado = new THREE.MeshLambertMaterial({ color: 0xebe7de }), verde = new THREE.MeshLambertMaterial({ color: 0x2e8b4a });
   for (let km = Math.ceil((desdeD + 1) / 1000) * 1000; km < ruta.total - 200; km += 1000) {
@@ -3783,12 +3783,38 @@ async function libreCargarZona(V, desde){ const t0 = performance.now();
   } catch(e) { log('Empalme, edificios: ' + e.message); } }
 /* v392 (Carlos: «los narradores apenas hablan»): en el recorrido libre no hay carrera que contar; cuentan el paseo:
    la calle en la que entras, los sitios por los que pasas, el cruce que viene y cómo vas cada 5 km */
+/* R14 (Carlos: «los narradores deben informar de los puntos por donde se pasa… guardar nombres y hueco para datos para los comentaristas»):
+   la guía del mundo C5 (IGN + OSM). Andrés dice por dónde pasáis; Marga añade el dato del punto (o su altitud / tamaño mientras no haya dato) */
+const GUIA_REGLAS = { 'pueblo': [700, 'media'], 'río': [45, 'media'], 'arroyo': [35, 'baja'], 'canal': [35, 'baja'], 'embalse': [1200, 'media'], 'laguna': [500, 'baja'],
+  'puerto': [220, 'alta'], 'collado': [250, 'media'], 'cuesta': [300, 'media'], 'ladera': [200, 'baja'], 'singular': [250, 'media'], 'valle': [400, 'baja'], 'paraje': [90, 'baja'], 'fuente': [70, 'baja'], 'espacio': [0, 'baja'] };
+function guiaFrase(o){ const n = o.n, min = s => s.charAt(0).toLowerCase() + s.slice(1), art = /^(Río|Arroyo|Canal|Caz|Barranco|Acequia)\b/.test(n) ? 'el ' + min(n) : n, z = Math.round(o.z).toLocaleString('es-ES');
+  switch (o.t) {
+    case 'pueblo': return ['Entramos en ', 'Llegamos a ', 'Pasamos por '][Math.floor(Math.random() * 3)] + n;
+    case 'río': case 'arroyo': case 'canal': return 'Cruzamos ' + art + (o.puente ? ' por el puente' : '');
+    case 'embalse': case 'laguna': return 'A la vista, ' + (/^(Embalse|Laguna|Presa|Pantano|Charca|Balsa)/.test(n) ? min(n) : 'el agua de ' + n);
+    case 'puerto': return 'Coronamos ' + (/^(Puerto|Alto|Collado|Cerro)/.test(n) ? 'el ' + min(n) : n) + ', a ' + z + ' metros';
+    case 'collado': return 'Pasamos por ' + (/^(Collado|Puerto|Alto)/.test(n) ? 'el ' + min(n) : n) + ', a ' + z + ' metros';
+    case 'cuesta': return 'Aquí empieza ' + (/^(Cuesta|Rampa)/.test(n) ? 'la ' + min(n) : n);
+    case 'singular': return ['A nuestro lado, ', 'Junto a la carretera, '][Math.floor(Math.random() * 2)] + n;
+    default: return 'Pasamos por ' + n; } }
+function guiaDato(o){ if (o.dato) return o.dato; const z = Math.round(o.z).toLocaleString('es-ES');
+  if ((o.t === 'embalse' || o.t === 'laguna') && o.ha) return 'Tiene unas ' + Math.round(o.ha).toLocaleString('es-ES') + ' hectáreas y su lámina está a ' + z + ' metros';
+  if (o.t === 'pueblo') return 'Estamos a ' + z + ' metros de altitud';
+  return null; }
+function libreGuia(N, ahora){ if (!(window.C5 && C5.guiaCerca && v3 && v3.c5 && typeof puntoEn === 'function')) return;
+  const q = puntoEn(ruta.dist); if (!q || q.lat == null) return; const [X, Y] = C5.xy(q.lat, q.lon); N.guia = N.guia || {};
+  for (const [d, o] of C5.guiaCerca(X, Y, 1200)) { const R = GUIA_REGLAS[o.t]; if (!R || d > R[0] || (N.guia[o.id] && ahora - N.guia[o.id] < 900000)) continue;
+    if (o.t === 'pueblo' && N.sitios && N.sitios[o.n] && ahora - N.sitios[o.n] < 900000) continue;   // ya lo dijo la lista de pueblos
+    N.guia[o.id] = ahora; if (N.sitios) N.sitios[o.n] = ahora;
+    narrar(R[1], guiaFrase(o), 'guia:' + o.id); const dt = guiaDato(o); if (dt) setTimeout(() => { try { comentar(R[1] === 'baja' ? 'media' : R[1], dt, 'guiaD:' + o.id); } catch(e) {} }, 3500);
+    break; } }   // uno cada vez: el narrador no amontona
 function libreNarrar(d){ try { if (typeof narrar !== 'function' || !sesion.corriendo) return; const N = LIBRE.nar || (LIBRE.nar = { calle: '', sitios: {}, cruce: null, km: 0, t: 0 }), ahora = Date.now(); if (ahora - N.t < 1500) return; N.t = ahora;
     const { nodos, M } = MUNDO.red, k = libreIndice(d), u = LIBRE.cam[Math.min(LIBRE.cam.length - 1, k + 1)], t = M.tramos[nodos[u].t], calle = t && t.n && !/^Critérium$/.test(t.n) ? t.n.replace(/^(Acceso al Anillo|Enlace( Anillo)?) · /, '') : '';
-    if (calle && calle !== N.calle) { if (N.calle) narrar('media', ['Entramos en ', 'Ahora por ', 'Giramos a '][Math.floor(Math.random() * 3)] + calle, 'libreCalle:' + calle); N.calle = calle; }
+    if (calle && calle !== N.calle) { if (N.calle) narrar('media', (/^[A-Z]{1,4}-\d/.test(calle) ? ['Vamos por la ', 'Seguimos por la ', 'Tomamos la '] : ['Entramos en ', 'Ahora por ', 'Giramos a '])[Math.floor(Math.random() * 3)] + calle, 'libreCalle:' + calle);   /* R14: «Entramos en GU-127» → «Vamos por la GU-127» */ N.calle = calle; }
     const q = nodos[LIBRE.cam[k]].p;
     for (const [n, la, lo] of SITIOS_MADRID) if (distM([la, lo], q) < 160 && !(N.sitios[n] && ahora - N.sitios[n] < 600000)) { N.sitios[n] = ahora; narrar('media', ['Pasamos por ', 'A nuestro lado, ', 'Estamos en '][Math.floor(Math.random() * 3)] + n, 'libreSitio:' + n); }
     const PU = (window.RECURSOS_SIM && RECURSOS_SIM.lugares && RECURSOS_SIM.lugares.pueblos) || []; for (const x of PU) if (distM([x[1], x[2]], q) < 450 && !(N.sitios[x[0]] && ahora - N.sitios[x[0]] < 900000)) { N.sitios[x[0]] = ahora; narrar('media', 'Entramos en ' + x[0], 'libreSitio:' + x[0]); }
+    try { libreGuia(N, ahora); } catch(e) {}   /* R14 */
     const c = LIBRE.cruce; if (c && N.cruce !== c.k + ':' + c.u) { N.cruce = c.k + ':' + c.u; narrar('media', 'Cruce a ' + Math.round((c.d - d) / 50) * 50 + ' metros: ' + c.S.map(libreNombre).join(', '), 'libreCruce:' + c.u); }
     const km = Math.floor((typeof kmHechos === 'function' ? kmHechos() : 0) / 5000) * 5; if (km > N.km) { N.km = km; const v = sesion.tTotal ? (kmHechos() / sesion.tTotal * 3.6) : 0; narrar('media', 'Llevamos ' + km + ' kilómetros' + (v ? ' a ' + v.toFixed(1).replace('.', ',') + ' de media' : ''), 'libreKm' + km); }
   } catch(e) {} }
@@ -4548,9 +4574,9 @@ document.addEventListener('wheel', e => { if (!(v3 && v3.activo) || !v3.r || e.t
 
 /* v280 (Carlos: «corro con las carreteras solo, sin decoración, a ver qué hace; añadimos algo, a ver qué hace»; «me lo tendrías que preguntar antes de elegir ver la carrera, no con todo cargado; y una vez allí, cargo primero una cosa, luego otra»):
    capas del paisaje que se eligen ANTES de montar el 3D (la primera vez de cada visita) y se cambian luego con la tecla K */
-window.CAPAS_SIM = [['arboles', '🌳 Árboles'], ['edificios', '🏠 Edificios y pueblos'], ['monumentos', '🏛️ Monumentos y sitios fijos'], ['senales', '🪧 Señales, bancos y farolas'], ['gente', '🧍 Gente y animales'], ['matorral', '🪨 Matorral, rocas y hierba']];
+window.CAPAS_SIM = [['carretera', '🛣️ Hitos, señales y quitamiedos de la carretera'], ['arboles', '🌳 Árboles'], ['edificios', '🏠 Edificios y pueblos'], ['monumentos', '🏛️ Monumentos y sitios fijos'], ['senales', '🪧 Señales, bancos y farolas'], ['gente', '🧍 Gente y animales'], ['matorral', '🪨 Matorral, rocas y hierba']];
 /* PRUEBA RED (1-dic, Carlos: «íbamos a ir cargando las cosas nuevas»): el mundo empieza limpio; cada capa se enciende a mano y se guarda aparte de la v399 */
-window.capaOn = function(k){ try { const c = JSON.parse(localStorage.getItem('sim-capas-red') || '{}'); return k === 'senales' ? c[k] !== false : c[k] === true; } catch(e) { return k === 'senales'; } };   /* R9: los elementos de la carretera (capa señales) vienen encendidos */
+window.capaOn = function(k){ try { const c = JSON.parse(localStorage.getItem('sim-capas-red') || '{}'); return (k === 'senales' || k === 'carretera') ? c[k] !== false : c[k] === true; } catch(e) { return k === 'senales' || k === 'carretera'; } };   /* R14: «carretera» (hitos, señales, quitamiedos) aparte y encendida */   /* R9: los elementos de la carretera (capa señales) vienen encendidos */
 function c5Marcar(esc, fn){ const add0 = esc.add; esc.add = function(...o){ for (const x of o) if (x && x.userData) x.userData.c5v = 'queda'; return add0.apply(this, o); }; try { return fn(); } finally { esc.add = add0; } }   /* R9: lo que se crea aquí es de la carretera nueva: la limpieza del mundo viejo no lo toca */
 window.panelCapas = function(alEmpezar){ let P = document.getElementById('panelCapas'); if (P) { if (P._cerrar) P._cerrar(); else P.remove(); if (!alEmpezar) return Promise.resolve(); }   /* v280d (Carlos: «quito todo, K, vuelvo a poner K y está todo seleccionado otra vez»): cerrar con K también guarda y aplica */ P = document.createElement('div'); P.id = 'panelCapas';
   P.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9000;background:rgba(10,14,20,.96);color:#e8edf2;padding:20px 24px;border-radius:14px;font:16px system-ui;min-width:340px;box-shadow:0 10px 40px rgba(0,0,0,.6)';
@@ -4881,7 +4907,7 @@ async function ponerLugares(esc, via, TEMA, hSuelo){
       if (dd < 80 && dd < mejor) { mejor = dd; im = i; }
       else if (im >= 0 && (dd > 200 || i === N)) { if (P[im].d - ultD > 1500) { L.push({ d: P[im].d, tipo: 'puerto', nombre, ele: ele || Math.round(P[im].ele || via[im].y), i: im }); ultD = P[im].d; } mejor = 1e9; im = -1; } } }
   L.sort((a, b) => a.d - b.d);
-  const FIJAS = (v3.senCel && v3.senCel.size);   /* v268: con señales fijas, carteles de pueblo y puerto, 50 y farolas/bancos van en los cuadrados (aquí solo queda la gente) */
+  const FIJAS = !v3.c5 && (v3.senCel && v3.senCel.size);   /* R15: en el mundo C5 no (los cuadrados son del mapa viejo y quedaban torcidos); v268: con señales fijas, carteles de pueblo y puerto, 50 y farolas/bancos van en los cuadrados (aquí solo queda la gente) */
   if (!FIJAS) for (const o of L) { const i = Math.max(2, Math.min(N - 3, o.i - (o.tipo === 'puerto' ? 3 : 0)));
     if (o.tipo === 'puerto') poner(i, texPuerto(o.nombre, o.ele), 2.6, 1.3, 2.6, true, false);
     else { poner(i, texPueblo(o.nombre, o.tipo === 'fin'), 2.7, 0.84, 2.3, true, true);
@@ -4896,7 +4922,7 @@ async function ponerLugares(esc, via, TEMA, hSuelo){
       gl.scene.traverse(o => { if (o.isMesh) { const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); g.applyMatrix4(o.matrixWorld); g.translate(0, -caja.min.y, 0); g.scale(e, e, e); partes.push({ g, m: o.material }); } });
       return carga[k] = { partes, alto: d.medida }; };
     const farolas = [], bancos = [], m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), arr = new THREE.Vector3(0, 1, 0), ROPA = [0x2f4b7c, 0xc0392b, 0x27ae60, 0xd4ac0d, 0x8e44ad, 0x34495e, 0xe67e22, 0xecf0f1, 0x16a085, 0x7f8c8d], PIEL = [0xf1c9a5, 0xe0ac69, 0xc68642, 0x8d5524];
-    const POSES = ['p_saluda_h', 'p_saluda_m', 'p_pie_m', 'p_pie_h', 'p_jarras_h', 'p_jarras_m', 'p_anima_m'];
+    const POSES = ['p_saluda_h', 'p_saluda_m', 'p_pie_m', 'p_pie_h', 'p_jarras_h', 'p_jarras_m'];   /* R15: fuera 'p_anima_m' (a mitad de salto: parecía flotar) */
     const lateral = (i, extra, lado) => { const [tx, tz] = T(i), v = via[i], lat = ancho(i) + extra, x = v.x + (-tz) * lat * lado, z = v.z + tx * lat * lado; return { x, z, y: suelo(x, z, v.y) - 0.03, giro: Math.atan2(tz * lado, -tx * lado) }; };
     const gente = [];
     for (const o of L) { if (o.tipo !== 'pueblo') continue; const fin = L.find(f => f.tipo === 'fin' && f.nombre === o.nombre && f.d > o.d); const d1 = Math.min(fin ? fin.d - 20 : o.d + 400, o.d + 600);
@@ -4904,8 +4930,8 @@ async function ponerLugares(esc, via, TEMA, hSuelo){
       if (!FIJAS) for (let i = i0, k = 0; i < i1; i += 3, k++) { const lado = k % 2 ? 1 : -1, p = lateral(i, 0.9, lado); m4.compose(new THREE.Vector3(p.x, p.y, p.z), q4.setFromAxisAngle(arr, p.giro), new THREE.Vector3(1, 1, 1)); farolas.push(m4.clone());
         if (k % 2 === 0) { const b = lateral(i + 1, 1.6, -lado); m4.compose(new THREE.Vector3(b.x, b.y, b.z), q4.setFromAxisAngle(arr, b.giro), new THREE.Vector3(1, 1, 1)); bancos.push(m4.clone()); } }
       const n = FIJAS ? 0 : Math.round((6 + Math.random() * 8) * F); for (let k = 0; k < n; k++) { const i = i0 + Math.floor(Math.random() * Math.min(30, i1 - i0)), lado = Math.random() < 0.5 ? -1 : 1, p = lateral(i, 1.4 + Math.random() * 1.6, lado); gente.push([POSES[Math.floor(Math.random() * POSES.length)], p]); } }
-    const F1 = await pieza('farola'); if (F1 && farolas.length) for (const { g, m } of F1.partes) instanciarPorZonas(esc, g, m, farolas, false);
-    if (bancos.length) { const madera = new THREE.MeshLambertMaterial({ color: 0x7a5230 }), hierro = new THREE.MeshLambertMaterial({ color: 0x2f3a2f }), verde = new THREE.MeshLambertMaterial({ color: 0x3d5a3a });
+    const F1 = capaOn('senales') ? await pieza('farola') : null; if (F1 && farolas.length) for (const { g, m } of F1.partes) instanciarPorZonas(esc, g, m, farolas, false);
+    if (bancos.length && capaOn('senales')) { const madera = new THREE.MeshLambertMaterial({ color: 0x7a5230 }), hierro = new THREE.MeshLambertMaterial({ color: 0x2f3a2f }), verde = new THREE.MeshLambertMaterial({ color: 0x3d5a3a });
       const caja = (w, h, d, x, y, z) => { const b = new THREE.BoxGeometry(w, h, d); b.translate(x, y, z); return b; };
       instanciarPorZonas(esc, caja(1.8, 0.06, 0.45, 0, 0.45, 0), madera, bancos, false); instanciarPorZonas(esc, caja(1.8, 0.4, 0.06, 0, 0.75, -0.22), madera, bancos, false);
       for (const xx of [-0.8, 0.8]) instanciarPorZonas(esc, caja(0.06, 0.45, 0.45, xx, 0.22, 0), hierro, bancos, false);
@@ -4920,7 +4946,16 @@ async function ponerLugares(esc, via, TEMA, hSuelo){
       const x = o.x - 1.5 * o.dz, z = o.z + 1.5 * o.dx; if (v3.edifTapado && v3.edifTapado(x, z)) continue; if (v3.cercana && v3.cercana(x, z).d < 6) continue; if (((o.p * 7) % 100) / 100 > F + 0.15) continue;
       gente.push([POSES[(o.p >> 2) % POSES.length], { x, z, y: (v3.sobreAcera || ((x, z, y) => y))(x, z, suelo(x, z, v3.suelo ? v3.suelo(x, z) : 0) - 0.03), giro: Math.atan2(o.dx, o.dz), h: o.p * 40503 + 17 }]); }
     if (v3.paseos) for (const q of v3.paseos) { if (v3.edifTapado && v3.edifTapado(q.x, q.z)) continue; if (v3.cercana && v3.cercana(q.x, q.z).d < 7) continue; gente.push([q.h % 2 ? 'p_pie_h' : 'p_pie_m', { x: q.x, z: q.z, y: (v3.sobreAcera || ((x, z, y) => y))(q.x, q.z, suelo(q.x, q.z, v3.suelo ? v3.suelo(q.x, q.z) : 0) - 0.03), giro: q.giro, h: q.h }]); }
-    const hayQ = !!(await cargarGenteQ()); for (const [pose, p] of gente) { const azar = p.h != null ? (() => { let a = p.h >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })() : Math.random;
+    if (!capaOn('gente')) gente.length = 0; const hayQ = !!(await cargarGenteQ());
+    /* R15 (Carlos: «banco con persona sentada saludando y pones la persona con el brazo levantado»): en uno de cada tres bancos, alguien sentado que saluda al pasar */
+    if (hayQ && capaOn('gente') && capaOn('senales') && bancos.length) { let a = 97; const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647; }; const P3 = new THREE.Vector3(), Q3 = new THREE.Quaternion(), S3 = new THREE.Vector3();
+      const madB = new THREE.MeshLambertMaterial({ color: 0x7a5230 }), hieB = new THREE.MeshLambertMaterial({ color: 0x2f3a2f }), cajaB = (w, h, d, x, y, z, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; return me; };
+      for (let b = 1; b < bancos.length; b += 3) { const fq = figuraSentadaQ(rnd); if (!fq) continue; bancos[b].decompose(P3, Q3, S3);
+        /* banco y persona en una sola pieza: la persona nunca queda sin su banco */
+        const U = new THREE.Group(); U.add(cajaB(1.8, 0.06, 0.45, 0, 0.45, 0, madB), cajaB(1.8, 0.4, 0.06, 0, 0.75, -0.22, madB), cajaB(0.06, 0.45, 0.45, -0.8, 0.22, 0, hieB), cajaB(0.06, 0.45, 0.45, 0.8, 0.22, 0, hieB));
+        fq.position.set((rnd() - 0.5) * 0.7, Math.max(0.55 - fq.userData.cadera, -0.07), 0.02); U.add(fq);
+        U.position.copy(P3); U.quaternion.copy(Q3); esc.add(U); nGente++; } }
+    for (const [pose, p] of gente) { const azar = p.h != null ? (() => { let a = p.h >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; })() : Math.random;
       if (hayQ) { const fq = figuraQ(azar, /saluda|anima/.test(pose)); if (fq) { fq.scale.setScalar(0.95 + azar() * 0.1); fq.position.set(p.x, p.y, p.z); fq.rotation.y = p.giro + (azar() - 0.5) * 0.8; esc.add(fq); nGente++; continue; } }
       const M = await pieza(pose); if (!M) continue; const pa = new THREE.Color(ROPA[Math.floor(azar() * 10)]), ca = new THREE.Color(ROPA[Math.floor(azar() * 10)]), pi = new THREE.Color(PIEL[Math.floor(azar() * 4)]), zap = new THREE.Color(0x222222);
       const grp = new THREE.Group(); for (const { g } of M.partes) { const gg = g.clone(), pos = gg.getAttribute('position'), col = new Float32Array(pos.count * 3);
@@ -5804,7 +5839,7 @@ function dibujarRios(esc, TEMA, D){
   const ribera = new THREE.Mesh(gr, matR);
   ribera.receiveShadow = true; esc.add(ribera);
   v3.aguaTex = tex; log('3D: ' + nRios + ' ríos y arroyos dibujados.');
-  if (capaOn('senales')) try { barandillasPuentes(esc, cruces); } catch(e) { log('3D: barandillas de puentes: ' + e.message); }
+  if (capaOn('carretera')) try { barandillasPuentes(esc, cruces); } catch(e) { log('3D: barandillas de puentes: ' + e.message); }
 }
 /* v359 (Carlos: «unas barandillas amarillas en el puente»): donde un río pasa bajo la carretera, barandilla metálica amarilla a los dos lados (postes cada 2 m, pasamanos y travesaño), 5 m más allá de cada orilla */
 function barandillasPuentes(esc, cruces){ const via = v3.via; if (!via || !cruces.length) return; const usados = [], postes = [], barras = [], m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), eY = new THREE.Vector3(0, 1, 0); let n = 0;
@@ -6149,22 +6184,29 @@ async function cargarGenteQ(){ if (cargarGenteQ.r !== undefined) return cargarGe
   catch(e) { log('3D: sin personas de Quaternius (' + e.message + ')'); return cargarGenteQ.r = null; } }
 const ROPA_Q = [0x2f4b7c, 0xa8322a, 0x2e7d4f, 0xc9a227, 0x6c3f8e, 0x34495e, 0xd9772b, 0xe8e6e0, 0x1f8a7a, 0x7f8c8d, 0x9b2335, 0x3b5f8a, 0xd4c3a3, 0x4a4a4a],
   PANT_Q = [0x1d2633, 0x2b2b2b, 0x3a4f6e, 0x5c4a36, 0x6b6b66, 0x223a5e, 0xb9ab8c], PIEL_Q = [0xf1c9a5, 0xe8b98f, 0xd9a273, 0xc68642, 0x8d5524], PELO_Q = [0x1a120c, 0x2b1d12, 0x4a3020, 0x6b4a2a, 0x8c8279, 0xc9b28a];
-function posturaQ(k, pose, t){ const C = posturaQ.c || (posturaQ.c = {}), key = k + '|' + pose + '|' + t; if (C[key]) return C[key]; const gl = cargarGenteQ.r && cargarGenteQ.r[k]; if (!gl) return null;
+function posturaQ(k, pose, t, dob){ const C = posturaQ.c || (posturaQ.c = {}), key = k + '|' + pose + '|' + t + '|' + (dob ? JSON.stringify(dob) : ''); if (C[key]) return C[key]; const gl = cargarGenteQ.r && cargarGenteQ.r[k]; if (!gl) return null;
   const o = clonarConEsqueleto(gl.scene), mez = new THREE.AnimationMixer(o), cl = gl.animations.find(a => a.name === pose) || gl.animations.find(a => a.name === 'Idle'); if (cl) { mez.clipAction(cl).play(); mez.setTime(cl.duration * t); }
-  o.updateMatrixWorld(true); const v = new THREE.Vector3(), partes = [], bb = new THREE.Box3();
+  if (dob) o.traverse(b => { if (b.isBone && dob[b.name]) { const [x, y, z] = dob[b.name]; b.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z))); } });   /* R15: sentado y saludando */
+  o.updateMatrixWorld(true); let yCad = null; o.traverse(b => { if (b.isBone && b.name === 'Hips') yCad = b.getWorldPosition(new THREE.Vector3()).y; }); const v = new THREE.Vector3(), partes = [], bb = new THREE.Box3();
   o.traverse(m => { if (!m.isMesh) return; if (m.isSkinnedMesh) m.skeleton.update(); const g0 = m.geometry, p = g0.attributes.position, pos = new Float32Array(p.count * 3);
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); if (m.isSkinnedMesh) m.applyBoneTransform(i, v); v.applyMatrix4(m.matrixWorld); pos.set([v.x, v.y, v.z], i * 3); bb.expandByPoint(v); }
     const base = new THREE.BufferGeometry(); base.setAttribute('position', new THREE.BufferAttribute(pos, 3)); const idx = g0.index ? Array.from(g0.index.array) : [...Array(p.count).keys()];
     const mats = [].concat(m.material), grupos = g0.groups.length ? g0.groups : [{ start: 0, count: idx.length, materialIndex: 0 }];
     for (const G of grupos) { const g = base.clone(); g.setIndex(idx.slice(G.start, G.start + G.count)); const gg = g.toNonIndexed(); gg.computeVertexNormals(); partes.push({ geo: gg, mat: mats[G.materialIndex] || mats[0] }); } });
   const alto = bb.max.y - bb.min.y, cx = (bb.max.x + bb.min.x) / 2, cz = (bb.max.z + bb.min.z) / 2, s = (/^Female/.test(k) ? 1.66 : 1.76) / (pose === 'Idle' || pose === 'Clapping' ? alto : alto);
-  for (const P of partes) { P.geo.translate(-cx, -bb.min.y, -cz); P.geo.scale(s, s, s); }
-  return C[key] = { partes, alto: alto * s }; }
+  let sF = s; if (dob) { const de = posturaQ(k, 'Idle', 0.1); if (de && de.bruto) sF = (/^Female/.test(k) ? 1.66 : 1.76) / de.bruto; }   /* sentado: la escala de la persona de pie */
+  for (const P of partes) { P.geo.translate(-cx, -bb.min.y, -cz); P.geo.scale(sF, sF, sF); }
+  return C[key] = { partes, alto: alto * sF, bruto: alto, cadera: yCad != null ? (yCad - bb.min.y) * sF : null }; }
+/* R15 (Carlos: «banco con persona sentada saludando… con el brazo levantado»): la figura completa, para sentarla en un banco */
+let SENT_SALUDA = { UpperLegL: [-1.45, 0, 0], UpperLegR: [-1.45, 0, 0], LowerLegL: [1.5, 0, 0], LowerLegR: [1.5, 0, 0], UpperArmR: [0, 0, 2.3], LowerArmR: [0, 0, 0.5] };
+function figuraSentadaQ(rnd){ const R = cargarGenteQ.r; if (!R) return null; const ks = Object.keys(R), k = ks[Math.floor(rnd() * ks.length)], P = posturaQ(k, 'Idle', 0.3, SENT_SALUDA); if (!P) return null;
+  const g = new THREE.Group(), cache = new Map(); for (const pt of P.partes) { const nm = pt.mat.name || pt.mat.uuid; if (!cache.has(nm)) cache.set(nm, vestirQ(pt.mat, rnd)); const me = new THREE.Mesh(pt.geo, cache.get(nm)); me.castShadow = true; g.add(me); }
+  g.userData.cadera = P.cadera != null ? P.cadera : 0.5; return g; }
 function vestirQ(mat, rnd){ const n = mat.name || '', m = new THREE.MeshLambertMaterial({ color: mat.color ? mat.color.clone() : 0xffffff, side: THREE.DoubleSide });
   const azar = L => L[Math.floor(rnd() * L.length)];
   if (/Skin/i.test(n)) m.color.setHex(azar(PIEL_Q)); else if (/Pant/i.test(n)) m.color.setHex(azar(PANT_Q)); else if (/Shirt|Dress|Jacket|Tank/i.test(n)) m.color.setHex(azar(ROPA_Q)); else if (/^Hair$/i.test(n)) m.color.setHex(azar(PELO_Q)); else if (/Shoe/i.test(n)) m.color.setHex(0x1e1e1e);
   return m; }
-const POSES_Q = [['Idle', 0.1], ['Idle', 0.45], ['Idle', 0.8], ['Clapping', 0.2], ['Clapping', 0.65], ['Standing', 0.0]];
+const POSES_Q = [['Idle', 0.1], ['Idle', 0.45], ['Idle', 0.8], ['Clapping', 0.2], ['Clapping', 0.65]];   /* R15 (Carlos: «algunas sentadas estaban sentadas en el aire»): fuera 'Standing' 0.0, que es el primer fotograma de levantarse de una silla */
 function figuraQ(rnd, animo){ const R = cargarGenteQ.r; if (!R) return null; const ks = Object.keys(R), k = ks[Math.floor(rnd() * ks.length)], L = animo ? POSES_Q.slice(3) : POSES_Q.slice(0, 3), [pose, t] = L[Math.floor(rnd() * L.length)], P = posturaQ(k, pose, t); if (!P) return null;
   const g = new THREE.Group(), cache = new Map(); for (const pt of P.partes) { const nm = pt.mat.name || pt.mat.uuid; if (!cache.has(nm)) cache.set(nm, vestirQ(pt.mat, rnd)); const me = new THREE.Mesh(pt.geo, cache.get(nm)); me.castShadow = true; g.add(me); } return g; }
 async function cargarModelosExtra(){
@@ -6347,6 +6389,7 @@ function decorarPuertos(esc, D){
 }
 // 3 · público que se anima: salta a tu paso; en los últimos 600 m de un puerto, alguno corre a tu lado unos segundos
 function animarPublico(dt, dYo){
+  if (v3.c5) return;   /* R15 (Carlos: «saltaban… yo las dejaría quietas»): en el mundo C5 el público no salta ni corre a tu lado */
   const P = v3.publicoAnim; if (!P || !P.length) return; const T = performance.now() / 1000, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3();
   let lo = 0, hi = P.length; while (lo < hi) { const md = (lo + hi) >> 1; if (P[md].d < dYo - 40) lo = md + 1; else hi = md; }
   const activos = new Set(), tocados = new Set();
@@ -6370,7 +6413,7 @@ function construirExtras(esc, NOMBRE, TEMA, D){
   const { via, cercana, alt, nx, nz, p0, PASO, nor } = D;
   try { dibujarRios(esc, TEMA, D); } catch(e) { log('3D: ríos: ' + e.message); }
   try { const escE = esc; v3.tranviaObj = v3.vaporObj = null; v3.coVapor = []; v3.humo = null; cargarModelosExtra().then(M => { if (v3.escena !== escE && v3.escena) return; try { if (!escE.userData.trenesExtra) { escE.userData.trenesExtra = true; montarTrenesExtra(escE, TEMA.real ? M : null); } const n = capaOn('gente') ? ponerPublico(escE, D, M) : 0; if (n) log('3D: público: ' + n + ' personas en puertos, cimas y curvas.'); } catch(e) { log('3D: modelos extra: ' + e.message); } }); } catch(e) {}
-  if (capaOn('senales')) try { c5Marcar(esc, () => decorarPuertos(esc, D)); } catch(e) { log('3D: pintadas y pancartas: ' + e.message); }
+  if (capaOn('carretera')) try { c5Marcar(esc, () => decorarPuertos(esc, D)); } catch(e) { log('3D: pintadas y pancartas: ' + e.message); }
   try { dibujarVias(esc, TEMA, D); if (v3.vias && v3.vias.length) log('3D: ' + v3.vias.length + ' tramos de vía de tren cerca de la ruta (' + (v3.vias.reduce((a, V) => a + V.L, 0) / 1000).toFixed(1) + ' km).'); } catch(e) { log('3D: vías: ' + e.message); v3.errVias = e.message + ' ' + (e.stack || '').split('\n')[1]; }
   const hTg = (x, z) => { const fi = Math.max(0, Math.min(nx - 1.001, (x - p0.x) / PASO)), fj = Math.max(0, Math.min(nz - 1.001, (z - p0.z) / PASO)), i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = j * nx + i;
     return (alt[k] * (1 - a) + alt[k + 1] * a) * (1 - b) + (alt[k + nx] * (1 - a) + alt[k + nx + 1] * a) * b; };
@@ -10305,7 +10348,7 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
   const CONED = !!(v3.edifCel && v3.edifCel.size);
   if (CONED) for (const [ck, c] of v3.edifCel) { if (!C.dentro(c.x, c.z)) continue; const ed = c.l.filter(e => e[0] !== 'iglesia' && !kioscoEnCalle(e) && !pisaCalzada(e) && !(e[2] && pisaAcueducto(e[2])) && !(e[2] && enFincaSingular(e[2].reduce((s, p) => s + p[0], 0) / e[2].length, e[2].reduce((s, p) => s + p[1], 0) / e[2].length))).map(([t, lv, P]) => [t, lv, P.map(([x, z]) => [x - c.x, z - c.z])]); if (!ed.length) continue;
     L.push({ k: 'edificios', x: c.x, z: c.z, r: 470, nombre: null, hacer: () => { const base = hVis(c.x, c.z), hEd = (X, Z) => { const h = hVis(X, Z); return v3.sobreAcera ? v3.sobreAcera(X, Z, h) : h; }, G = geoEdificios(ed, (x, z) => hEd(c.x + x, c.z + z) - base,   /* v277 (Carlos: «en esta zona las ventanas se hunden en el terreno»): junto a la acera del critérium el edificio arranca a la altura de la acera */ { x: c.x, z: c.z }); G.position.set(c.x, base, c.z); return G; } }); }
-  if (v3.senCel) for (const [ck, c] of v3.senCel) { if (!C.dentro(c.x, c.z)) continue; const sl = c.l.map(o => Object.assign({}, o, { x: o.x - c.x, z: o.z - c.z, cx: c.x, cz: c.z }));
+  if (v3.senCel && !v3.c5) for (const [ck, c] of v3.senCel) { if (!C.dentro(c.x, c.z)) continue; const sl = c.l.map(o => Object.assign({}, o, { x: o.x - c.x, z: o.z - c.z, cx: c.x, cz: c.z }));
     L.push({ k: 'senales', x: c.x, z: c.z, r: 470, nombre: null, hacer: () => { const base = hVis(c.x, c.z), G = geoSenales(sl, (x, z) => hVis(c.x + x, c.z + z) - base, (x, z) => { const X = c.x + x, Z = c.z + z, cc = v3.cercana && v3.via ? v3.cercana(X, Z) : null; if (!(cc && cc.d < 4.5)) { let y = hVis(X, Z); if (v3.franja) { const P = v3.franja.perfil(X, Z); if (P && P.o >= 0 && P.h > y) y = P.h; } return y + 0.09 - base; }   /* v349 (Carlos: «hito kilométrico hundido»): junto a la carretera se ve la franja, que entre sus puntos va en recta y puede quedar más alta que el suelo calculado */
         const V = v3.via; let best = 1e9, yy = V[cc.i].y; for (const j of [cc.i - 1, cc.i]) { if (j < 0 || j + 1 >= V.length) continue; const a = V[j], b = V[j + 1], ex = b.x - a.x, ez = b.z - a.z, L2 = ex * ex + ez * ez || 1, u = Math.max(0, Math.min(1, ((X - a.x) * ex + (Z - a.z) * ez) / L2)), d = Math.hypot(a.x + ex * u - X, a.z + ez * u - Z); if (d < best) { best = d; yy = a.y + (b.y - a.y) * u; } }
         return Math.max(hVis(X, Z) + 0.09, yy + 0.2) - base; });   /* los ánimos, sobre el asfalto de la ruta (va 18 cm por encima del terreno) */ G.position.set(c.x, base, c.z); return G; } }); }
@@ -11161,7 +11204,10 @@ async function construir3D(){
         const dp = Math.abs((x - v.x) * -T.tz + (z - v.z) * T.tx);   /* distancia perpendicular al eje (los puntos van cada 10 m) */
         if (dp >= T.W2 - 0.2 && dp <= T.W2 + T.w) { const f = Math.max(0, (dp - T.W2) / T.w); return Math.max(t, v.y + 0.08 + (T.ho - 0.08 - v.y) * f); } }
       return t; };
-    v3.suelo = TROZOS_ON ? (x, z) => { const t = hAqui(x, z); if (v3.franja) { const P = v3.franja.perfil(x, z); if (P && P.o >= 0 && P.h > t) return P.h; } return t; } : hAqui;   /* v349 (Carlos: «hito kilométrico hundido»): junto a la carretera lo que se ve es la franja, que entre sus puntos va en recta y puede quedar más alta que el suelo calculado; todo lo que se apoya (hitos, farolas, animales, gente, árboles) se apoya en lo que se ve */
+    v3.suelo = TROZOS_ON ? (x, z) => { const t = hAqui(x, z); if (v3.franja) { const P = v3.franja.perfil(x, z); if (P && P.o >= 0 && P.h > t) return P.h; } return t; } : hAqui;
+    if (esC5 && window.C5 && C5.prepararSuelo) { try { const t0s = performance.now(); await C5.prepararSuelo(via.filter((_, i) => i % 10 === 0).map(v => C5.aC5s(v.x, v.z))); const sueloViejo = v3.suelo;
+        v3.suelo = (x, z) => { const [X, Y] = C5.aC5s(x, z), h = C5.sueloC5(X, Y); return h == null ? sueloViejo(x, z) : h; };   /* R15 (Carlos: «sentadas en el aire»): gente, bancos, farolas y carteles, sobre el relieve que se ve */
+        log('3D: suelo del mundo C5 preparado (' + Math.round(performance.now() - t0s) + ' ms).'); } catch(e) { log('3D: suelo C5: ' + e.message); } }   /* v349 (Carlos: «hito kilométrico hundido»): junto a la carretera lo que se ve es la franja, que entre sus puntos va en recta y puede quedar más alta que el suelo calculado; todo lo que se apoya (hitos, farolas, animales, gente, árboles) se apoya en lo que se ve */
     // v234 (Carlos: «del camping podemos tomar tiendas y otros objetos para montar campamentos en la montaña»): claros llanos en campo o bosque, uno cada 4 km como mucho; se reservan antes de plantar árboles
     v3.acampadas = [];
     v3.granjas = [];
@@ -11651,7 +11697,7 @@ async function construir3D(){
       const hTg = (x, z) => { const fi = Math.max(0, Math.min(nx - 1.001, (x - p0.x) / PASO)), fj = Math.max(0, Math.min(nz - 1.001, (z - p0.z) / PASO)), i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = j * nx + i;
         return (alt[k] * (1 - a) + alt[k + 1] * a) * (1 - b) + (alt[k + nx] * (1 - a) + alt[k + nx + 1] * a) * b; };
       const hT = (x, z) => v3.suelo ? v3.suelo(x, z) : hTg(x, z);   /* v233 (Carlos: «mira esa casa»): la misma altura de suelo que todo lo demás (talud y franja incluidos) */
-      if (capaOn('senales')) c5Marcar(esc, () => barandillas(esc, via));
+      if (capaOn('carretera')) c5Marcar(esc, () => barandillas(esc, via));
       if (capaOn('edificios') || capaOn('monumentos') || capaOn('gente')) try { await decorarReal(esc, { via, cercana, ambienteEn, hT, aXZ, p0, nx, nz, PASO }); } catch(e) { log('3D: decorado según el mapa incompleto (' + e.message + ')'); v3.resumen = 'Decorado incompleto: ' + e.message; }
       est('Construyendo el paisaje…'); }
     /* v293 (Carlos: «la hierba junto a la carretera»): matas de hierba en la cuneta, de 0,8 a 6 m del borde, a los dos lados; fuera de puentes, túneles y calles de Madrid. Cuántas, según la calidad */
@@ -11747,7 +11793,7 @@ async function construir3D(){
     }
     // postes de km y arco en la meta
     const blanco = new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }), rojo = new THREE.MeshLambertMaterial({ color: 0xda3633 });
-    if (capaOn('senales') && (esC5 || !(v3.senCel && v3.senCel.size))) for (let km = 1000;   /* R11 (Carlos: «no veo hitos kilométricos»): en el mundo C5, siempre los propios */ km < ruta.total - 200; km += 1000) {   /* v268: con señales fijas, los km son los de cada carretera (en los cuadrados) */
+    if (capaOn('carretera') && (esC5 || !(v3.senCel && v3.senCel.size))) for (let km = 1000;   /* R11 (Carlos: «no veo hitos kilométricos»): en el mundo C5, siempre los propios */ km < ruta.total - 200; km += 1000) {   /* v268: con señales fijas, los km son los de cada carretera (en los cuadrados) */
       const i = Math.round(km / 10), v = via[i], a = via[Math.max(0, i - 2)], b = via[Math.min(via.length - 1, i + 2)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       const ox = -(b.z - a.z) / L * 5, oz = (b.x - a.x) / L * 5;
       // v139 (Carlos: «más pequeños y como los miliares de las carreteras antiguas»): hito de piedra blanco con cabeza verde, placa y número
@@ -11778,8 +11824,8 @@ async function construir3D(){
         const tc = textura(256, 32, (q, w, h) => { for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { q.fillStyle = (i + j) % 2 ? '#111' : '#fff'; q.fillRect(i * 8, j * 8, 8, 8); } });
         const lin = new THREE.Mesh(new THREE.PlaneGeometry(A - 2.4, 0.6), new THREE.MeshLambertMaterial({ map: tc, polygonOffset: true, polygonOffsetFactor: -4 })); lin.rotation.x = -Math.PI / 2; lin.position.set(0, 0.2, 0); g.add(lin);
         g.position.set(v.x, v.y, v.z); g.lookAt(a.x, v.y, a.z); esc.add(g); } }
-    if (capaOn('senales')) try { c5Marcar(esc, () => equiparCarretera(esc, via, conTramos, TEMA)); } catch(e) { log('3D: quitamiedos y señales: ' + e.message); }
-    if (capaOn('senales')) try { await ponerLugares(esc, via, TEMA, (x, z) => { const t = hAqui(x, z), c = cercana(x, z); return c.d < 4.3 ? Math.max(t, via[c.i].y + 0.2) : t; }); } catch(e) { log('3D: carteles reales: ' + e.message); }
+    if (capaOn('carretera')) try { c5Marcar(esc, () => equiparCarretera(esc, via, conTramos, TEMA)); } catch(e) { log('3D: quitamiedos y señales: ' + e.message); }
+    if (capaOn('carretera')) try { await ponerLugares(esc, via, TEMA, (x, z) => { const t = esC5 ? v3.suelo(x, z) : hAqui(x, z), c = cercana(x, z); return c.d < 4.3 ? Math.max(t, via[c.i].y + 0.2) : t; }); } catch(e) { log('3D: carteles reales: ' + e.message); }
     v3.ciclista = (await cargarCiclista()) || await conCanyon(hacerCiclista()); esc.add(v3.ciclista);
     { // foco de la bici: luz que alumbra la carretera por delante (de noche)
       const f = new THREE.SpotLight(0xfff4e0, 0, 120, 0.32, 0.6, 1.0); f.castShadow = false; esc.add(f); esc.add(f.target); v3.foco = f;
@@ -12486,7 +12532,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R13</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R15</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

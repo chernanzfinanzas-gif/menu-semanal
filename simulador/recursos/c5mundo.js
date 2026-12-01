@@ -11,6 +11,12 @@ window.C5 = (function () {
   C.cargar = async function () { if (C.prom) return C.prom; C.prom = (async () => {
     M = await (await fetch(RAIZ + 'meta.json')).json(); RED = await (await fetch(RAIZ + 'red.json')).json();
     try { CIMAS = await (await fetch(RAIZ + 'cimas.json')).json(); } catch (e) { CIMAS = []; }
+    /* R14 · guía de puntos (IGN + OSM + agua): carteles del horizonte, carteles al pasar y lo que cuentan los narradores. Si no está, siguen las 259 cimas */
+    try { const GU = await (await fetch(RAIZ + 'guia.json')).json(); if (Array.isArray(GU) && GU.length) { C.guia = GU; const ESTILO = { 'montaña': 'pico', puerto: 'puerto', collado: 'puerto', cuesta: 'cuesta' };
+        CIMAS = GU.filter(o => ESTILO[o.t]).map(o => [o.n, o.z, o.xy[0], o.xy[1], ESTILO[o.t]]);
+        const CEL = 2000; C.guiaCel = new Map(); for (const o of GU) { const k = Math.floor(o.xy[0] / CEL) + '_' + Math.floor(o.xy[1] / CEL); let L = C.guiaCel.get(k); if (!L) C.guiaCel.set(k, L = []); L.push(o); }
+        C.guiaCerca = (X, Y, r) => { const out = [], a0 = Math.floor((X - r) / CEL), a1 = Math.floor((X + r) / CEL), b0 = Math.floor((Y - r) / CEL), b1 = Math.floor((Y + r) / CEL);
+          for (let a = a0; a <= a1; a++) for (let b = b0; b <= b1; b++) for (const o of (C.guiaCel.get(a + '_' + b) || [])) { const d = Math.hypot(o.xy[0] - X, o.xy[1] - Y); if (d <= r) out.push([d, o]); } return out.sort((p, q) => p[0] - q[0]); }; } } catch (e) { C.errorGuia = String(e).slice(0, 200); }
     DONDE = new Map(); for (const [paq, idx] of Object.entries(M.paquetes)) for (const [k, v] of Object.entries(idx)) DONDE.set(k, [paq, v[0], v[1]]);
     A = RED.aristas.map((a, i) => { const D = [0]; for (let k = 1; k < a.p.length; k++) D.push(D[k - 1] + Math.hypot(a.p[k][0] - a.p[k - 1][0], a.p[k][1] - a.p[k - 1][1])); return { i, P: a.p, D, L: D[D.length - 1] }; });
     for (const e of A) { const P = e.P; for (let i = 0; i < P.length - 1; i++) { const s = [P[i][0], P[i][1], P[i][2], P[i + 1][0], P[i + 1][1], P[i + 1][2], ANCHO[P[i][3]] || 3, P[i][3]];
@@ -21,6 +27,20 @@ window.C5 = (function () {
     G = new THREE.Group(); G.name = 'mundoC5'; C.G = G; C.listo = true; })(); return C.prom; };
   // ---- puntos de la carretera C5 (para que la ruta vaya exactamente por ella) ----
   C.ll = (X, Y) => [M.origen[0] + Y / M.ky, M.origen[1] + X / M.kx];
+  C.xy = (la, lo) => [(lo - M.origen[1]) * M.kx, (la - M.origen[0]) * M.ky];   /* R14 */
+  /* R15 · la altura del suelo QUE SE VE (rejilla de 5 m con la carretera y el agua encajadas, los mismos triángulos que la malla de cerca),
+     para apoyar gente, bancos, farolas y carteles. Se prepara al montar la ruta: las rejillas de 1 km a menos de 300 m de ella */
+  const SUE = new Map();
+  C.prepararSuelo = async pts => { const ks = new Set(); for (const [x, y] of pts) for (const dx of [-300, 0, 300]) for (const dy of [-300, 0, 300]) ks.add(Math.floor((x + dx) / 1000) + '_' + Math.floor((y + dy) / 1000));
+    for (let i = 0; i < pts.length; i += 150) { try { await aguaZona(pts[i][0], pts[i][1]); } catch (e) {} }
+    for (const k of ks) if (!SUE.has(k) && PLAN_CERCA.has(k)) { const g = await rejilla('c' + k); SUE.set(k, g ? { z: g.z, p: new Map() } : null); } };
+  let TRS = null; C.aC5s = (x, z) => { if (!TRS || TRS.f !== v3.aXZ) { const o = v3.aXZ(M.origen[0], M.origen[1]), ex = v3.aXZ(M.origen[0], M.origen[1] + 1 / M.kx), ny = v3.aXZ(M.origen[0] + 1 / M.ky, M.origen[1]); TRS = { f: v3.aXZ, ox: o.x, oz: o.z, sx: ex.x - o.x, sz: -(ny.z - o.z) }; }
+    return [(x - TRS.ox) / TRS.sx, -(z - TRS.oz) / TRS.sz]; };   /* como C.aC5, pero sin esperar a que el mundo esté colocado en la escena */
+  C.sueloC5 = (x, y) => { const ix = Math.floor(x / 1000), iy = Math.floor(y / 1000), s = SUE.get(ix + '_' + iy); if (!s) return null;
+    const fx = (x - ix * 1000) / 5, fy = (y - iy * 1000) / 5, i = Math.min(199, Math.floor(fx)), j = Math.min(199, Math.floor(fy)), u = fx - i, v = fy - j;
+    const H = (a, b) => { const kk = b * 201 + a; let h = s.p.get(kk); if (h === undefined) { h = plegar(ix * 1000 + a * 5, iy * 1000 + b * 5, s.z[kk]); s.p.set(kk, h); } return h; };
+    const ha = H(i, j), hb = H(i + 1, j), hc = H(i, j + 1), hd = H(i + 1, j + 1);
+    return u + v <= 1 ? ha + u * (hb - ha) + v * (hc - ha) : hd + (1 - u) * (hc - hd) + (1 - v) * (hb - hd); };
   C.tramo = (ti, f0, f1) => { const e = A && A[ti]; if (!e) return null; const d0 = f0 * e.L, d1 = f1 * e.L, out = [], sg = d1 >= d0 ? 1 : -1;
     const idx = []; for (let k = 0; k < e.D.length; k++) { const d = e.D[k]; if ((sg > 0 && d > d0 + 0.5 && d < d1 - 0.5) || (sg < 0 && d < d0 - 0.5 && d > d1 + 0.5)) idx.push(k); } if (sg < 0) idx.reverse();
     for (const k of idx) { const p = e.P[k], [la, lo] = C.ll(p[0], p[1]); out.push([+la.toFixed(7), +lo.toFixed(7), +p[2].toFixed(2), p[3]]); } return out; };   /* R12: 4.º dato = firme */
@@ -220,19 +240,23 @@ window.C5 = (function () {
     return true; }
   function carteles() { if (!CIMAS || !CIMAS.length) return;
     if (!CAPA) { CAPA = document.createElement('div'); CAPA.id = 'c5carteles'; CAPA.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:4;overflow:hidden';
-      const st = document.createElement('style'); st.textContent = '#c5carteles .cartel{position:absolute;transform:translate(-50%,-100%);background:#ffffffe8;color:#11161c;font:13px system-ui,sans-serif;padding:2px 7px;border-radius:4px;white-space:nowrap}#c5carteles .cartel:after{content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;background:#fff}#c5carteles .cartel.puerto{background:#ffd33de8}';
+      const st = document.createElement('style'); st.textContent = '#c5carteles .cartel{position:absolute;transform:translate(-50%,-100%);background:#ffffffe8;color:#11161c;font:13px system-ui,sans-serif;padding:2px 7px;border-radius:4px;white-space:nowrap}#c5carteles .cartel:after{content:"";position:absolute;left:50%;top:100%;width:1px;height:14px;background:#fff}#c5carteles .cartel.puerto,#c5carteles .cartel.cuesta{background:#ffd33de8}';
       document.head.appendChild(st); document.body.appendChild(CAPA);
-      CART = CIMAS.map(c => { const el = document.createElement('div'); el.className = 'cartel' + (c[4] === 'puerto' ? ' puerto' : ''); el.textContent = c[0] + ', ' + c[1].toLocaleString('es-ES') + ' m'; el.style.display = 'none'; CAPA.appendChild(el); return { c, el, v: new THREE.Vector3() }; }); }
+      CART = CIMAS.map(c => { const el = document.createElement('div'); el.className = 'cartel' + (c[4] === 'puerto' ? ' puerto' : c[4] === 'cuesta' ? ' cuesta' : ''); el.textContent = c[4] === 'cuesta' ? c[0] : c[0] + ', ' + Math.round(c[1]).toLocaleString('es-ES') + ' m'; el.style.display = 'none'; CAPA.appendChild(el); return { c, el, v: new THREE.Vector3() }; }); }
     const cam = v3.cam, lienzo = v3.r && v3.r.domElement; if (lienzo && CAPA.parentElement !== lienzo.parentElement) { CAPA.style.position = 'absolute'; lienzo.insertAdjacentElement('afterend', CAPA); }
     const R0 = lienzo ? lienzo.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight }, PR = CAPA.parentElement && CAPA.parentElement !== document.body ? CAPA.parentElement.getBoundingClientRect() : { left: 0, top: 0 };
     const R = { left: R0.left - PR.left, top: R0.top - PR.top, width: R0.width, height: R0.height };
     const vivo = !!(v3.activo && lienzo && R.width > 0 && lienzo.offsetParent !== null); CAPA.style.display = vivo ? '' : 'none'; if (!vivo) return;
     const [cx, cy] = C.aC5(cam.position.x, cam.position.z), cz = cam.position.y;
-    for (let n = 0; n < CART.length; n++) { const k = CART[n], X = k.c[2], Y = k.c[3], dist = Math.hypot(X - cx, Y - cy), lim = k.c[4] === 'puerto' ? 3000 : 30000; let ver = dist < lim && dist > 150, p;
+    for (let n = 0; n < CART.length; n++) { const k = CART[n], X = k.c[2], Y = k.c[3], dist = Math.hypot(X - cx, Y - cy), lim = k.c[4] === 'puerto' ? 3000 : k.c[4] === 'cuesta' ? 1200 : 30000; let ver = dist < lim && dist > 150, p;
       if (ver) { k.v.set(X, k.c[1] + 25, -Y); G.localToWorld(k.v); p = k.v.project(cam); ver = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; }
       if (ver) { if (k.vis === undefined || ((n + turno) % 4 === 0)) k.vis = seVe(cx, cy, cz, X, Y, k.c[1] + 25); ver = k.vis; }
       if (ver) { k.el.style.left = (R.left + (p.x + 1) / 2 * R.width) + 'px'; k.el.style.top = (R.top + (1 - p.y) / 2 * R.height - 14) + 'px'; }
-      k.el.style.display = ver ? 'block' : 'none'; }
+      k.ver = ver; if (ver) { k.sx = (p.x + 1) / 2 * R.width; k.sy = (1 - p.y) / 2 * R.height; } }
+    /* R14: sin amontonarse: gana la más alta (los puertos y cuestas, siempre); como mucho 12 en pantalla */
+    const vis = CART.filter(k => k.ver).sort((a, b) => ((b.c[4] !== 'pico') - (a.c[4] !== 'pico')) || (b.c[1] - a.c[1])), puestos = [];
+    for (const k of vis) { k.w = k.w || (k.el.textContent.length * 7.4 + 16); const ok = puestos.length < 10 && !puestos.some(q => Math.abs(q.sx - k.sx) < (q.w + k.w) / 2 + 10 && Math.abs(q.sy - k.sy) < 28); if (ok) puestos.push(k); k.ver = ok; }
+    for (const k of CART) { const v = !!k.ver; if (k.mostrado !== v) { k.el.style.display = v ? 'block' : 'none'; k.mostrado = v; } }
     turno++; }
   setInterval(() => { try { if (typeof v3 !== 'undefined' && v3.charcos) v3.charcos.visible = !!(typeof llueve === 'function' && llueve()); } catch (e) {} }, 500);   /* R10: charcos sólo cuando llueve */
   setInterval(() => { try { if (C.listo && typeof v3 !== 'undefined' && v3.c5 && v3.cam && G.parent) carteles(); else if (CAPA) CAPA.style.display = 'none'; } catch (e) { C.errorCarteles = String(e).slice(0, 200); } }, 100);

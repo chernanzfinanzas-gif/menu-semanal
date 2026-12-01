@@ -4091,7 +4091,7 @@ function enviarPendiente(forzar){
   if (!controlBici || !ruta.activa || !sesion.corriendo) return;
   if (ergRuta.w > 0 && !sesion.zwoRuta) { if (forzar || ergRuta.enviado !== ergRuta.w || Date.now() - ergRuta.t > 10000) { const w = ergRuta.w; ergRuta.enviado = w; ergRuta.t = Date.now(); enviarBici([0x05, w & 0xff, (w >> 8) & 0xff]); } ruta.ultimaPend = null; return; }
   if (ergRuta.enviado != null) { ergRuta.enviado = null; forzar = true; }   /* al quitarlo, vuelve la pendiente al momento */
-  const g = Math.round(pendAplicada(ruta.dist) * 10) / 10;
+  const g = (calent.activa || calent.cuenta) ? 0 : Math.round(pendAplicada(ruta.dist) * 10) / 10;   // v400: calentamiento en llano
   const cw = Math.round(51 * (1 - (vivo.rebufo || 0)));   // a rueda: coeficiente de aire más bajo → menos vatios para la misma velocidad
   if (!forzar && ruta.ultimaPend !== null && Math.abs(g - ruta.ultimaPend) < 0.1 && Math.abs(cw - (ruta.ultimoCw ?? 51)) < 3 && Date.now() - ruta.tPend < 5000 && ruta.ultimoViento === (pruebaViento.activa ? (pruebaViento.ms || 0) : Math.round(vientoCara(ruta.dist) * 4) / 4)) return;
   ruta.ultimoViento = pruebaViento.activa ? (pruebaViento.ms || 0) : Math.round(vientoCara(ruta.dist) * 4) / 4;
@@ -11901,6 +11901,33 @@ function recolocarVentanas(){ try { localStorage.removeItem('simulador-hud-pos')
   addEventListener('resize', () => { for (const id of VENTANAS) { const el = $(id); if (el && posGuardada(id)) aplicarPos(el); } }); }
 // ===================== cuenta atrás (20-nov): en carrera, parrilla de 3 en fondo, tu sitio al azar, 5 s y cámara elevada; sin carrera, 3 s =====================
 const cuenta = { activa: false, hecha: false, camPrev: null };
+/* v400 (1-dic, Carlos: «prefiero que la carrera tenga la parte de calentamiento, que sea opcional… cuenta 10 minutos pero si no pedaleo o tengo que bajar no pase nada.
+   Me guarde lo que he rodado, al minuto me avisen los narradores, 30 segundos, 10 segundos, 5, 4, 3, 2, 1 gooo!!!!»):
+   en una carrera con bots, antes de la salida, un calentamiento en la línea con los bots en parrilla. Se graba cada segundo; el reloj es de pared: no se para
+   aunque dejes de pedalear, pongas pausa o te bajes; sin pausa automática; resistencia de llano. Avisos al minuto, a 30 s y a 10 s; a 5 s, la cuenta atrás de siempre.
+   «Saltar» lo deja en 10 s. Se elige en la pantalla de carrera: 0, 5, 10 o 15 minutos (10 si no se ha tocado). */
+const calent = { activa: false, cuenta: false, fin: 0, min: 0, dichos: {} };
+function calentMin(){ const c = carreraConf(); return c.calent == null ? 10 : +c.calent || 0; }
+function relojCalent(txt){ let R = document.getElementById('calentReloj');
+  if (!R) { R = document.createElement('div'); R.id = 'calentReloj'; R.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;background:rgba(17,22,29,.92);border:1px solid #f0883e;border-radius:10px;padding:8px 18px;color:#fff;font:700 22px system-ui,sans-serif;text-align:center;pointer-events:none'; document.body.appendChild(R); }
+  if (txt == null) { R.style.display = 'none'; return; } R.innerHTML = txt; R.style.display = 'block'; }
+function iniciarCalent(){ const min = calentMin();
+  Object.assign(calent, { activa: true, cuenta: false, fin: Date.now() + min * 60000, min, dichos: {} });
+  colocarParrilla();
+  sesion.corriendo = true; sesion.pausa = false; sesion.inicio = sesion.inicio || new Date();
+  if ($('ecgSesion') && $('ecgSesion').checked && !ECGR.activo) ecgEmpezar('sesion');
+  ['bPausa','bSaltar','bTerminar'].forEach(i => $(i).disabled = false); $('bEmpezar').disabled = true;
+  enviarBici([0x07], 'empezar (calentamiento)'); ultimoEnviado = null; mandarPeso(); enviarPendiente(true);
+  ultimoTick = Date.now(); clearInterval(tick); tick = setInterval(paso, 250); mantenerPantalla();
+  estado('eSesion', 'calentando', true); log('Calentamiento: ' + min + ' min antes de la salida.');
+  aviso3d('🔥 Calentamiento: ' + min + ' minutos. Rueda a tu aire; la carrera sale sola al acabar el reloj', 6000);
+  narrar('alta', 'Calentamiento de ' + min + ' minutos en la línea de salida. Rueda a tu aire: la carrera sale sola cuando acabe el reloj', 'calent0'); }
+function pasoCalent(ahora){ const resta = Math.max(0, (calent.fin - ahora) / 1000), r = Math.ceil(resta);
+  relojCalent('🔥 CALENTAMIENTO · faltan ' + Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0') + '<div style="font:400 13px system-ui,sans-serif;color:#c5ccd3;margin-top:2px">la salida es automática · «Saltar» = salir en 10 s</div>');
+  const AV = [[60, '¡Un minuto para la salida! Todos a la línea'], [30, 'Treinta segundos para la salida'], [10, '¡Diez segundos!']];
+  for (const [m, txt] of AV) if (resta <= m && resta > 5 && !calent.dichos[m]) { calent.dichos[m] = true; if (calent.min * 60 > m + 2) { narrar('alta', txt, 'calent' + m); aviso3d('⏱ ' + txt, 4000); } }
+  if (resta <= 5) { calent.activa = false; calent.cuenta = true; relojCalent(null); log('Calentamiento terminado: cuenta atrás.'); iniciarCuenta(); return; }
+  enviarPendiente(false); }
 function enCarreraBots(){ return rivales.lista.some(r => r.tipo === 'bot' && !r.grupeta); }
 function colocarParrilla(){ const bots = rivales.lista.filter(r => r.tipo === 'bot' && !r.grupeta); if (!bots.length) return;
   const n = bots.length + 1, filas = Math.ceil(n / 3), slots = [...Array(n).keys()].sort(() => Math.random() - 0.5), base = ruta.dist, F = 2.2;
@@ -11917,7 +11944,7 @@ function iniciarCuenta(){ if (cuenta.activa) return; cuenta.activa = true;
   let k = N; const mostrar = t => { C.textContent = t; C.hidden = false; C.classList.remove('late'); void C.offsetWidth; C.classList.add('late'); };
   mostrar(k); pitido(880, 0.15); hablar(String(k));
   const iv = setInterval(() => { k--; if (k > 0) { mostrar(k); pitido(880, 0.15); hablar(String(k)); return; }
-    clearInterval(iv); mostrar('¡YA!'); pitido(1320, 0.55); hablar('¡Ya!'); setTimeout(() => { C.hidden = true; }, 900);
+    clearInterval(iv); const go = calent.cuenta; mostrar(go ? '¡GOOO!' : '¡YA!'); pitido(1320, 0.55); hablar(go ? '¡Gooo!' : '¡Ya!');   /* v400 */ setTimeout(() => { C.hidden = true; }, 900);
     cuenta.activa = false; if (cuenta.anulada) { cuenta.anulada = false; C.hidden = true; return; }   // v202: saliste durante la cuenta atrás
     cuenta.hecha = true; empezar();
     // salida lanzada (20-nov, Carlos): ya vienes pedaleando en la cuenta atrás; en el «¡YA!» sales con una arrancada fuerte, no desde cero ni de golpe a tope
@@ -11933,6 +11960,7 @@ function empezar(){
   if (!sesion.corriendo && !sesion.espect && !cuenta.activa && !cuenta.hecha && ruta.activa && carreraConf().activa && carreraConf().espectador && carreraConf().tipo !== 'grupeta') { empezarEspectador(); return; }   // v162: «👀 Solo miro»
   if (cuenta.activa) return;
   if (!controlBici && !sesion.demo && !cuenta.hecha && !window.SIN_BICI && !confirm('La bici no está conectada: la sesión correrá pero sin poner vatios. ¿Seguir?')) return;
+  if (ruta.activa && !sesion.tTotal && !sesion.corriendo && !cuenta.hecha && !sesion.demo && !sesion.zwoRuta && enCarreraBots() && calentMin() > 0) { iniciarCalent(); return; }   // v400
   if (ruta.activa && !sesion.tTotal && !sesion.corriendo && !cuenta.hecha) { iniciarCuenta(); return; }
   cuenta.hecha = false;
   sesion.corriendo = true; sesion.pausa = false; sesion.inicio = sesion.inicio || new Date();
@@ -11941,17 +11969,19 @@ function empezar(){
   enviarBici([0x07], 'empezar'); ultimoEnviado = null;
   if (ruta.activa) { if (!sesion.tTotal) { arrancarMiReserva(); arrancarRivales(); arrancarTramos(); techo.recorte = 0; techo.tCambio = -1e9; techo.bajoDesde = null; } mandarPeso(); if (sesion.zwoRuta) { ultimoEnviado = null; enviarObjetivo(true); avisarMensajesDelBloque(true); } else enviarPendiente(true); if (mapa.m && !mapa.seguir) alternarSeguir(); } else enviarObjetivo(true);
   avisarMensajesDelBloque(true);
-  ultimoTick = Date.now(); tick = setInterval(paso, 250); mantenerPantalla();
+  calent.cuenta = false; calent.activa = false; relojCalent(null);   // v400
+  ultimoTick = Date.now(); clearInterval(tick); tick = setInterval(paso, 250); mantenerPantalla();
   estado('eSesion', 'en marcha', true); log('Sesión empezada.');
 }
 function paso(){
   const ahora = Date.now(), dt = (ahora - ultimoTick) / 1000 * (sesion.demo ? (demo.x || 1) : 1); ultimoTick = ahora;
   // pausa automática: sin pedalear 4 s
   const pedaleando = (ahora - vivo.tW < 3000) && (vivo.c > 0 || vivo.w > 0);
-  if (!pedaleando && !sesion.espect) { quietoDesde = quietoDesde || ahora; if (!sesion.pausa && ahora - quietoDesde > 4000) pausar('auto'); }   // v163: de espectador nadie pedalea; no hay pausa automática
+  if (!pedaleando && !sesion.espect && !calent.activa && !calent.cuenta) { quietoDesde = quietoDesde || ahora; if (!sesion.pausa && ahora - quietoDesde > 4000) pausar('auto'); }   // v163: de espectador nadie pedalea; no hay pausa automática
   else { quietoDesde = null; if (sesion.pausa && sesion.pausaAuto) seguir(); }
   if (window.SIN_BICI && (ruta.activa || sesion.bloques.length) && sesion.corriendo && !sesion.demo && !sesion.espect) pedalTeclado();
-  if (ruta.activa && sesion.corriendo && !sesion.pausa) {
+  if (calent.activa || calent.cuenta) { if (calent.activa && sesion.corriendo) pasoCalent(ahora); }   // v400: en la línea, sin avanzar
+  else if (ruta.activa && sesion.corriendo && !sesion.pausa) {
     const avanzar = h => { sesion.tTotal += h;
       ruta.dist = Math.min(ruta.total, ruta.dist + velocidadRuta() * h);
       const p = puntoEn(ruta.dist); if (ruta.ultimaAlt !== null && p.ele > ruta.ultimaAlt) ruta.subido += p.ele - ruta.ultimaAlt; ruta.ultimaAlt = p.ele;
@@ -11998,7 +12028,7 @@ function siguienteBloque(){
   ultimoEnviado = null; enviarObjetivo(true); avisarMensajesDelBloque(true);
 }
 function avisarMensajesDelBloque(){ /* los mensajes con timeoffset 0 salen en el primer paso */ }
-function saltarBloque(){ if (!sesion.corriendo) return; log('Bloque saltado: ' + (sesion.bloques[sesion.idx]?.tipo || '')); siguienteBloque(); avisar('Bloque saltado.'); }
+function saltarBloque(){ if (!sesion.corriendo) return; if (calent.activa) { calent.fin = Math.min(calent.fin, Date.now() + 10500); calent.dichos[60] = calent.dichos[30] = true; return; }   /* v400 */ log('Bloque saltado: ' + (sesion.bloques[sesion.idx]?.tipo || '')); siguienteBloque(); avisar('Bloque saltado.'); }
 function pausar(motivo){ if (!sesion.corriendo || sesion.pausa) return; sesion.pausa = true; sesion.pausaAuto = motivo === 'auto';
   if (!ruta.activa) { const wp = motivo === 'auto' ? 40 : Math.round(FTP() * 0.5); enviarBici([0x05, wp & 0xff, wp >> 8], 'pausa (' + motivo + '): ' + wp + ' W'); } ultimoEnviado = null; estado('eSesion', motivo === 'auto' ? 'en pausa (has dejado de pedalear)' : 'en pausa'); $('bPausa').textContent = '▶ Seguir'; }
 function seguir(){ if (!sesion.pausa) return; sesion.pausa = false; sesion.pausaAuto = false; ultimoTick = Date.now(); if (ruta.activa && !sesion.zwoRuta) enviarPendiente(true); else enviarObjetivo(true); estado('eSesion', 'en marcha', true); $('bPausa').textContent = '⏸ Pausa'; }
@@ -12129,6 +12159,7 @@ function terminar(fin){
   setTimeout(() => { if (grab.rec && grab.rec.state !== 'inactive') grab.rec.stop(); setTimeout(cerrarCaptura, 1500); }, 300);   // la grabación se guarda y se cierra la captura
   if (!fin && !sesion.demo && !confirm('¿Terminar la sesión y guardar lo hecho?')) return;
   clearInterval(tick); sesion.corriendo = false; if (window.zwoCerrar) zwoCerrar();
+  calent.activa = false; calent.cuenta = false; relojCalent(null);   // v400
   if (ECGR.activo && ECGR.modo === 'sesion') ecgParar();   // v258
 
   ergRuta.w = 0; ergRuta.enviado = null;   /* v233: los vatios fijos son de esta salida */
@@ -12529,7 +12560,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (d && d.sentidos.length > 1) A.push(['sentido', 'Sentido', (NOMBRE_SENTIDO[d.sentido] || d.sentido)]);
     if (el.modo === 'carrera' || el.modo === 'grupeta') { const c = carreraConf(); A.push(['corredores', 'Corredores', c.n]);
       if (el.modo === 'grupeta') { const z = zonaActual(), W = wGrupeta(); A.push(['zona', 'Zona', c.wkgG ? 'a mano (toca para volver a ' + z.n + ')' : z.n + ' · ' + z.txt], ['wkgG', 'Ritmo  −/+', wkgGrupeta().toFixed(1).replace('.', ',') + ' w/kg · ' + W + ' W'], ['objW', 'Media objetivo', c.objW ? c.objW + ' W' : 'la del grupo · ' + W + ' W']); }   /* v231 (Carlos: «grupeta no me pregunta zona») */
-      if (el.modo === 'carrera') A.push(['nivel', 'Categoría', (() => { const ca = catDe(c.cat), mi = miNivel(); return ca ? ca.n + ' · ' + ca.t + ' (' + ca.rango + ' w/kg)' : 'a tu nivel' + (mi ? ' · ' + divisionDe(mi).n + ' ' + divisionDe(mi).t : ''); })()], ['comida', 'Comer y beber', c.comida ? 'sí · glucógeno y pájara' : 'no']); }
+      if (el.modo === 'carrera') A.push(['nivel', 'Categoría', (() => { const ca = catDe(c.cat), mi = miNivel(); return ca ? ca.n + ' · ' + ca.t + ' (' + ca.rango + ' w/kg)' : 'a tu nivel' + (mi ? ' · ' + divisionDe(mi).n + ' ' + divisionDe(mi).t : ''); })()], ['comida', 'Comer y beber', c.comida ? 'sí · glucógeno y pájara' : 'no'], ['calent', 'Calentamiento', (() => { const m = c.calent == null ? 10 : +c.calent || 0; return m ? m + ' min en la línea · se graba y cuenta' : 'no'; })()]); }
     if (el.modo === 'liebres') { const on = liebres.filter(l => l.activa); A.push(['liebre', 'Liebre', on.length ? on.map(l => l.nombre.replace(/^Liebre\s*/i, '')).join(' y ') + ' W/kg' : 'ninguna'], ['fantasma', 'Tu mejor vuelta', fantasmaActivo() ? 'sí' : 'no']); }
     if (el.modo === 'zwo') { const P = el.plan || [], s = P[el.iZwo || 0];
       if (!P.length) A.push(['zwoSes', 'Sesión', el.planCargando ? 'cargando el plan…' : 'no encuentro el plan']);
@@ -12637,6 +12668,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
       const c = carreraConf(), O = ['', '6', '5', '4', '3', '2', '1'], i = Math.max(0, O.indexOf(c.cat ? String(c.cat) : '')), j = (i + dr + O.length) % O.length, v = O[j], ca = catDe(v), mi = miNivel();
       c.cat = v || null; c.nivel = ca ? ca.mid : (mi || c.nivel); c.nivelManual = false; guardarCarrera(c); }
     else if (a === 'comida') { const c = carreraConf(); c.comida = !c.comida; guardarCarrera(c); }
+    else if (a === 'calent') { const c = carreraConf(), O = [0, 5, 10, 15], m = c.calent == null ? 10 : +c.calent || 0; c.calent = O[(O.indexOf(m) + dr + O.length) % O.length]; guardarCarrera(c); }   // v400
     else if (a === 'zona') { const c = carreraConf(); if (c.wkgG) c.wkgG = null; else { const i = ZONAS.indexOf(zonaActual()); c.zona = ZONAS[(i + dr + ZONAS.length) % ZONAS.length].n; } guardarCarrera(c); }
     else if (a === 'wkgG') { ajustarWkgG(0.1 * (el.dirAj || 1)); }
     else if (a === 'objW') { const c = carreraConf(), L = [null, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150, 160, 170, 180], i = L.indexOf(c.objW || null); c.objW = L[(i + (el.dirAj || 1) + L.length) % L.length]; guardarCarrera(c); }
