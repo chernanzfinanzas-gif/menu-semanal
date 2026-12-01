@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R12 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R13 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -3645,6 +3645,27 @@ function crearCercana(via){ const CEL = 60, celN = new Map(), kN = (a, b) => a *
     for (let r = 2; r <= 6 && best === Infinity; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.abs(a) < r && Math.abs(b) < r) continue; for (const i of (celN.get(kN(cx + a, cz + b)) || [])) { const dx = via[i].x - x, dz = via[i].z - z, d = dx * dx + dz * dz; if (d < best) { best = d; bi = i; } } }
     if (best === Infinity) { const kg = Math.floor(x / GR) + ',' + Math.floor(z / GR); let ig = gruesa.get(kg); if (ig === undefined) { let bb = Infinity; ig = 0; for (let i = 0; i < via.length; i += 10) { const d = (via[i].x - x) ** 2 + (via[i].z - z) ** 2; if (d < bb) { bb = d; ig = i; } } gruesa.set(kg, ig); } bi = ig; best = (via[ig].x - x) ** 2 + (via[ig].z - z) ** 2; }
     return { d: Math.sqrt(best), i: bi }; }; }
+/* R13 (Carlos: «subiendo la Morcuera por la cara norte no veo hitos»): al elegir salida en un cruce, el empalme rápido no ponía hitos al tramo nuevo.
+   Quita los que quedaban más allá del cruce (en la carretera que no tomas) y pone los del tramo nuevo, como en construir3D */
+function hitosC5(V, desdeD){ if (!v3.escena || !capaOn('senales')) return;
+  for (const o of v3.escena.children.filter(o => o.name === 'hitoKm' && o.userData.d > desdeD)) v3.escena.remove(o);
+  const lado = new THREE.MeshLambertMaterial({ color: 0xebe7de }), verde = new THREE.MeshLambertMaterial({ color: 0x2e8b4a });
+  for (let km = Math.ceil((desdeD + 1) / 1000) * 1000; km < ruta.total - 200; km += 1000) {
+    let i = Math.min(V.length - 1, Math.round(km / 10)); while (i > 0 && V[i].d > km) i--; while (i < V.length - 1 && V[i].d < km) i++;
+    const v = V[i], a = V[Math.max(0, i - 2)], b = V[Math.min(V.length - 1, i + 2)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    const ox = -(b.z - a.z) / L * 5, oz = (b.x - a.x) / L * 5, kmN = km / 1000;
+    const cara = textura(256, 280, (g, w, h) => { g.fillStyle = '#eeebe3'; g.fillRect(0, 0, w, h);
+      for (let n = 0; n < 500; n++) { g.fillStyle = 'rgba(90,80,60,' + (Math.random() * 0.08) + ')'; g.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 3, 2 + Math.random() * 3); }
+      const sucio = g.createLinearGradient(0, h * 0.7, 0, h); sucio.addColorStop(0, 'rgba(80,70,50,0)'); sucio.addColorStop(1, 'rgba(80,70,50,0.35)'); g.fillStyle = sucio; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#2e8b4a'; g.fillRect(14, 14, w - 28, 74); g.strokeStyle = '#f4f4ee'; g.lineWidth = 5; g.strokeRect(20, 20, w - 40, 62);
+      g.fillStyle = '#f4f4ee'; g.font = 'bold 50px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('KhB', w / 2, 53);
+      g.fillStyle = '#151515'; g.font = 'bold ' + (kmN >= 100 ? 96 : 120) + 'px Arial'; g.fillText(String(kmN), w / 2, 180); });
+    const hito = new THREE.Group(), cuerpo = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.3), [lado, lado, lado, lado, new THREE.MeshLambertMaterial({ map: cara }), lado]); cuerpo.position.y = 0.31; hito.add(cuerpo);
+    const cabeza = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.3, 18, 1, false, 0, Math.PI), verde); cabeza.rotation.z = Math.PI / 2; cabeza.rotation.y = Math.PI / 2; cabeza.position.y = 0.62; hito.add(cabeza);
+    hito.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    const tx0 = (b.x - a.x) / L, tz0 = (b.z - a.z) / L, hx = v.x + ox * 0.86, hz = v.z + oz * 0.86;
+    const hy = v.y;   /* en el mundo C5 el terreno se pliega a la carretera junto a ella */
+    hito.position.set(hx, hy - 0.05, hz); hito.rotation.y = Math.atan2(-tx0, -tz0) + 0.35; hito.name = 'hitoKm'; hito.userData.d = km; v3.escena.add(hito); } }
 function libreEmpalmar(c){ const t0 = performance.now();
   if (!v3.construido || v3.construyendo || !v3.escena || !v3.via || !v3.trozos || !v3.trozos.dentro || !v3.aXZ || !v3.suelo) return false;
   const old = v3.via, facV = LIBRE.fac || 1, est = Math.round(c.d / facV / 10), J = MUNDO.red.nodos[c.u].p;
@@ -3660,11 +3681,11 @@ function libreEmpalmar(c){ const t0 = performance.now();
   /* lo nuevo, desde el cruce, mientras siga dentro del terreno preparado (con 300 m de margen) */
   let n = iJ + 1; while (n < r.pts.length) { const q = v3.aXZ(r.pts[n].lat, r.pts[n].lon); if (!v3.trozos.dentro(q.x, q.z)) break; n++; } const corto = n < r.pts.length; if (corto) n = Math.max(iJ + 1, n - 30);
   if (n - iJ < 60) { log('Empalme: la nueva calle sale enseguida del terreno preparado; se rehace entero.'); return false; }
-  const V = old.slice(0, iJ + 1); for (let i = iJ + 1; i < n; i++) { const p = r.pts[i], q = v3.aXZ(p.lat, p.lon); V.push({ x: q.x, z: q.z, y: 0, d: p.d, nuevo: true }); }
-  for (let pas = 0; pas < 2; pas++) { const X = V.map(v => v.x), Z = V.map(v => v.z); for (let i = iJ + 1; i < V.length - 1; i++) { V[i].x = (X[i - 1] + 2 * X[i] + X[i + 1]) / 4; V[i].z = (Z[i - 1] + 2 * Z[i] + Z[i + 1]) / 4; } }
+  const V = old.slice(0, iJ + 1); for (let i = iJ + 1; i < n; i++) { const p = r.pts[i], q = v3.aXZ(p.lat, p.lon); V.push({ x: q.x, z: q.z, y: v3.c5 ? (p.eleBruta != null ? p.eleBruta : p.ele) : 0, d: p.d, nuevo: true }); }   /* R13: en el mundo C5, la altura real del punto */
+  if (!v3.c5) for (let pas = 0; pas < 2; pas++) { const X = V.map(v => v.x), Z = V.map(v => v.z); for (let i = iJ + 1; i < V.length - 1; i++) { V[i].x = (X[i - 1] + 2 * X[i] + X[i + 1]) / 4; V[i].z = (Z[i - 1] + 2 * Z[i] + Z[i + 1]) / 4; } }
   /* la altura: por ENCIMA del suelo de las baldosas (vértices cada 20 m, en recta entre ellos): el más alto de los 4 vértices que rodean el centro y los dos bordes */
   const hT = v3.trozos.hTile || v3.suelo, malla = (x, z) => { const x0 = Math.floor(x / 20) * 20, z0 = Math.floor(z / 20) * 20; return Math.max(hT(x0, z0), hT(x0 + 20, z0), hT(x0, z0 + 20), hT(x0 + 20, z0 + 20)); };
-  { const ys = V.map((v, i) => { if (i <= iJ) return v.y; const a = V[Math.max(0, i - 1)], b = V[Math.min(V.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L;
+  if (!v3.c5) { const ys = V.map((v, i) => { if (i <= iJ) return v.y; const a = V[Math.max(0, i - 1)], b = V[Math.min(V.length - 1, i + 1)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, nx = -(b.z - a.z) / L, nz = (b.x - a.x) / L;
       return Math.max(malla(v.x, v.z), malla(v.x + nx * 4.5, v.z + nz * 4.5), malla(v.x - nx * 4.5, v.z - nz * 4.5)); });
     /* suave como la carretera de verdad (media de 130 m de los máximos de 70 m) y, solo donde aún quede por debajo del suelo, se sube y se vuelve a suavizar */
     const N = V.length, med = (A, r) => A.map((_, i) => { if (i <= iJ) return A[i]; let s = 0, m = 0; for (let k = Math.max(iJ + 1, i - r); k <= Math.min(N - 1, i + r); k++) { s += A[k]; m++; } return s / m; });
@@ -3683,7 +3704,8 @@ function libreEmpalmar(c){ const t0 = performance.now();
   v3.sobreAcera = (x, z, y) => { if (!(ruta.tramos && ruta.tramos.ruta && ruta.tramos.ruta.crit)) return y; const k = cer(x, z); if (k.d > 40 || V[k.i].nuevo) return y; const t = tramoEn(V[k.i].d) || {}; if (t.sup !== 'carretera' && t.sup !== 'paseo') return y;
     const o = k.d - (t.sup === 'paseo' ? 2.0 : 4.35), ya = V[k.i].y + 0.34; if (o <= 13) return Math.max(y, ya); const f = Math.min(1, (o - 13) / 19); return Math.max(y, ya * (1 - f) + (y + 0.12) * f); };
   /* el asfalto de la nueva calle (con sus rayas), y de nuevo las salidas de los cruces: la calle que dejas pasa a ser una de ellas */
-  try { const mats = v3.matFirme || (v3.matFirme = {}), G = {}, FIR = { 'carril bici': 'cb', paseo: 'grava', tierra: 'tierra' };   /* v392 (Carlos: «he entrado al Retiro… es asfalto»): si la ruta inicial no tenía ese firme, se hace su material */
+  if (v3.c5) { try { hitosC5(V, V[iJ].d); } catch(e) { log('empalme hitos: ' + e.message); } }   /* R13: en el mundo C5 la carretera ya está dibujada; solo faltan los hitos del tramo nuevo */
+  else try { const mats = v3.matFirme || (v3.matFirme = {}), G = {}, FIR = { 'carril bici': 'cb', paseo: 'grava', tierra: 'tierra' };   /* v392 (Carlos: «he entrado al Retiro… es asfalto»): si la ruta inicial no tenía ese firme, se hace su material */
     for (const [k, col] of [['grava', 0xc9bea6], ['tierra', 0xa88c64], ['cb', 0x9a4a40]]) if (!mats[k]) mats[k] = new THREE.MeshLambertMaterial({ color: col });
     const JX = LIBRE.cruces.map(x => v3.aXZ(MUNDO.red.nodos[x.u].p[0], MUNDO.red.nodos[x.u].p[1]));
     for (let i = Math.max(1, iJ - 1); i < V.length; i++) { const v = V[i], su = ((tramoEn(v.d) || {}).sup) || 'carretera', k = FIR[su] && mats[FIR[su]] ? FIR[su] : 'asf'; if (!mats[k]) continue; const W = su === 'carril bici' ? 1.4 : su === 'paseo' || su === 'tierra' ? 2 : 3.3;
@@ -11739,7 +11761,7 @@ async function construir3D(){
       const hito = new THREE.Group(), cuerpo = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.62, 0.3), [lado, lado, lado, lado, new THREE.MeshLambertMaterial({ map: cara }), lado]); cuerpo.position.y = 0.31; hito.add(cuerpo);
       const cabeza = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.3, 18, 1, false, 0, Math.PI), verde); cabeza.rotation.z = Math.PI / 2; cabeza.rotation.y = Math.PI / 2; cabeza.position.y = 0.62; hito.add(cabeza);
       hito.traverse(o => { if (o.isMesh) o.castShadow = true; });
-      const tx0 = (b.x - a.x) / L, tz0 = (b.z - a.z) / L; hito.position.set(v.x + ox * 0.86, hAqui(v.x + ox * 0.86, v.z + oz * 0.86) - 0.05, v.z + oz * 0.86); hito.rotation.y = Math.atan2(-tx0, -tz0) + 0.35; esc.add(hito);
+      const tx0 = (b.x - a.x) / L, tz0 = (b.z - a.z) / L; hito.position.set(v.x + ox * 0.86, hAqui(v.x + ox * 0.86, v.z + oz * 0.86) - 0.05, v.z + oz * 0.86); hito.rotation.y = Math.atan2(-tx0, -tz0) + 0.35; hito.name = 'hitoKm'; hito.userData.d = km; esc.add(hito);
     }
     if (!esC5 && !(typeof LIBRE !== 'undefined' && LIBRE.activo && !LIBRE.plan)) { const iM = Math.min(via.length - 1, Math.round(dMeta() / 10)), v = via[iM], a = via[Math.max(0, iM - 4)], L = Math.hypot(v.x - a.x, v.z - a.z) || 1, ox = -(v.z - a.z) / L * 5, oz = (v.x - a.x) / L * 5;
       const LOGO = window.RECURSOS_SIM && RECURSOS_SIM.logoKhB;
@@ -12464,7 +12486,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R12</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R13</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

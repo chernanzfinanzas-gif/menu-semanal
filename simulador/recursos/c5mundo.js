@@ -34,10 +34,18 @@ window.C5 = (function () {
   // ---- agua (R11): láminas con su nivel IGN y cauces con ancho y fondo; por piezas de 20 km ----
   const AG = { indice: null, piezas: new Map(), lam: new Map(), porPieza: new Map(), dibujadas: new Map(), mat: null, matR: null };
   async function aguaIndice() { if (AG.indice) return AG.indice; try { AG.indice = new Set(await (await fetch(RAIZ + 'agua/indice.json')).json()); } catch (e) { AG.indice = new Set(); } return AG.indice; }
+  /* R13 (Carlos: «los ríos igual necesitan el mismo suavizado»): el cauce sale del relieve en una rejilla de 15 m y va a escalones.
+     Media de 5 puntos (unos 60 m) y dos pasadas de recorte de esquinas: curva continua, mismos extremos; el fondo sigue bajando */
+  function suaveCauce(P) { if (!P || P.length < 4) return P; const n = P.length;
+    let Q = P.map((p, i) => { const r = Math.min(2, i, n - 1 - i); let x = 0, y = 0, z = 0, m = 0; for (let k = i - r; k <= i + r; k++) { x += P[k][0]; y += P[k][1]; z += P[k][2]; m++; } return [x / m, y / m, z / m]; });
+    for (let pas = 0; pas < 2; pas++) { const R = [Q[0]]; for (let i = 0; i < Q.length - 1; i++) { const a = Q[i], b = Q[i + 1];
+        R.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25, a[2] * 0.75 + b[2] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75, a[2] * 0.25 + b[2] * 0.75]); }
+      R.push(Q[Q.length - 1]); Q = R; }
+    return Q; }
   function aguaPieza(k) { if (AG.piezas.has(k)) return AG.piezas.get(k); const pr = (async () => { const ind = await aguaIndice(); if (!ind.has(k)) return null;
       try { const d = await (await fetch(RAIZ + 'agua/' + k + '.json')).json();
         for (const l of d.laminas) if (!AG.lam.has(l.id)) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of l.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } l.bb = [x0, y0, x1, y1]; AG.lam.set(l.id, l); }
-        for (const c of d.cauces) if (!AG.lam.has(c.id)) AG.lam.set(c.id, c);
+        for (const c of d.cauces) if (!AG.lam.has(c.id)) { c.p = suaveCauce(c.p); AG.lam.set(c.id, c); }   /* R13: sin los escalones de la rejilla de 15 m */
         return d; } catch (e) { return null; } })(); AG.piezas.set(k, pr); return pr; }
   async function aguaZona(x, y) { const L = 20000, a = Math.floor(x / L), b = Math.floor(y / L), esp = []; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) esp.push(aguaPieza((a + dx) + '_' + (b + dy))); await Promise.all(esp); }
   // índice por pieza de 4 km: láminas que la tocan y tramos de cauce en celdas de 25 m
