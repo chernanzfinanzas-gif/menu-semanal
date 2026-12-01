@@ -2939,7 +2939,7 @@ function calcularResumen(){
   const np = n4 ? Math.pow(suma / n4, 0.25) : media(W), ftp = FTP(), IF = np / ftp, seg = reg.length, tss = seg * np * IF / (ftp * 3600) * 100;
   const wMed = media(W), fcMed = media(P), kg = pesoCiclista();
   const dist = ruta.activa ? (reg[reg.length - 1].dist - reg[0].dist) : null;
-  return { fecha: new Date().toISOString(), clave: ruta.activa ? claveRuta() : 'zwo|' + sesion.nombre, nombre: ruta.activa ? ruta.nombre : sesion.nombre, ruta: !!ruta.activa,
+  return { fecha: new Date().toISOString(), clave: ruta.activa ? claveRuta() : 'zwo|' + sesion.nombre, nombre: ruta.activa ? ruta.nombre : sesion.nombre, sesion: sesion.nombre || null, ruta: !!ruta.activa,
     completa: ruta.activa ? ruta.dist >= ruta.total - 2 : !!sesion.completada, seg, dist, desn: ruta.activa ? ruta.subido : null,
     wMed: Math.round(wMed), np: Math.round(np), IF: +IF.toFixed(2), tss: Math.round(tss), wkg: +(wMed / kg).toFixed(2), kj: Math.round(wMed * seg / 1000),
     fcMed: fcMed ? Math.round(fcMed) : null, fcMax: P.length ? Math.max(...P) : null, cad: C.length ? Math.round(media(C)) : null,
@@ -13118,7 +13118,11 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
   function hechaDe(x){ if (!x || !x.plan || !ze.meta) return null; const H = semanaH(), n = 'S' + String(ze.meta.n || '').padStart(2, '0');
     if (x.carrera) { let nom = ''; try { const r = catDatos().rutas.find(q => q.id === x.carrera.ruta); nom = r ? r.nombre : ''; } catch(e) {}
       return H.find(h => h.ruta && nom && String(h.nombre || '').startsWith(nom)) || null; }
-    return H.find(h => String(h.nombre || '').includes(x.plan.t) && String(h.nombre || '').includes(n)) || null; }
+    /* v400 (Carlos: «mira a ver lo del rodillo 1 de 4 sin hacer»): una .zwo rodada en ruta se guardaba con el nombre de la ruta y nunca casaba.
+       Ahora el historial guarda también la sesión; las anteriores (sin ese dato) cuentan si ese día rodaste en ruta al menos el 70 % de los minutos previstos */
+    const txt = h => String(h.nombre || '') + ' ' + String(h.sesion || '');
+    return H.find(h => txt(h).includes(x.plan.t) && txt(h).includes(n))
+      || H.find(h => h.sesion === undefined && h.ruta && String(h.fecha).slice(0, 10) === x.plan.dia && (h.seg || 0) >= 0.7 * 60 * (x.plan.min || 0)) || null; }
   function avisosSemana(){ const M = ze.meta; if (!M || !M.plan) return []; const hoy = hoyISO(), fin = M.hasta || hoy, out = [];
     const pend = ze.lista.filter(x => x.plan && !hechaDe(x)); if (!pend.length) return ['✅ Semana completa.'];
     let dias = 0; for (let d = new Date(Math.max(new Date(hoy + 'T12:00:00'), new Date(M.desde + 'T12:00:00'))); d.toISOString().slice(0, 10) <= fin; d = new Date(d.getTime() + 864e5)) dias++;
