@@ -20,7 +20,7 @@ button,select{background:#21262dee;color:#e6edf3;border:1px solid #30363d;border
 </style></head><body>
 <div id="carga">Cargando la red…</div>
 <div id="carteles"></div>
-<div id="hud"><div class="sub">Red limpia · terreno 3D · todo el catálogo · C4</div><div><b id="calle">—</b></div><div id="dat"></div>
+<div id="hud"><div class="sub">Red limpia · terreno 3D · todo el catálogo · C5</div><div><b id="calle">—</b></div><div id="dat"></div>
 <div class="sub">↑ ↓ velocidad · ← → o toca la salida · V o ↶ dar la vuelta · espacio pausa</div></div>
 <div id="bot"><select id="irA"><option value="">Ir a…</option></select><button id="bPausa">Pausa</button><button id="bCam">Cámara: detrás</button></div>
 <div id="cruce"></div>
@@ -109,7 +109,7 @@ async function cargarMedio(ix, iy) { const k = ix + '_' + iy; if (MED.has(k) || 
   for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) { const i0 = cx * 40, j0 = cy * 40;
     const m = await malla(41, 41, (i, j) => { const x = ix * PZ + (i0 + i) * 25, y = iy * PZ + (j0 + j) * 25; return [x, y, plegarGrueso(x, y, g.z[(j0 + j) * 161 + i0 + i])]; }, 2, 60);
     const ck = (ix * 4 + cx) + '_' + (iy * 4 + cy); grupo.add(m); grupo.userData.trozos.set(ck, m); if (CER.get(ck) && CER.get(ck).isMesh) m.visible = false; }
-  esc.add(grupo); MED.set(k, grupo); await fotograma(); hacerVia(k); marcarLejos(ix, iy); }
+  grupo.userData.g = g; esc.add(grupo); MED.set(k, grupo); await fotograma(); hacerVia(k); marcarLejos(ix, iy); }
 async function cargarCerca(ix, iy) { const k = ix + '_' + iy; if (CER.has(k) || !PLAN_CERCA.has(k)) return; CER.set(k, 'cargando'); const g = await rejilla('c' + k); if (!g) { CER.delete(k); return; }
   const m = await malla(201, 201, (i, j) => { const x = ix * 1000 + i * 5, y = iy * 1000 + j * 5; return [x, y, plegar(x, y, g.z[j * 201 + i])]; }, 0, 40);
   esc.add(m); CER.set(k, m); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = false; } }
@@ -185,13 +185,27 @@ sel.onchange = () => { if (sel.value === '') return; const s = SITIOS[+sel.value
 const CART = CIMAS.map(c => { const el = document.createElement('div'); el.className = 'cartel' + (c[4] === 'puerto' ? ' puerto' : ''); el.textContent = c[0] + ', ' + c[1].toLocaleString('es-ES') + ' m'; document.getElementById('carteles').appendChild(el);
   return { c, el, v: new THREE.Vector3(c[2], c[1] + 25, -c[3]) }; });
 const ray = new THREE.Raycaster();
-function carteles() { const cp = cam.position; const terr = [];
-  for (const m of CER.values()) if (m && m.isMesh) terr.push(m); for (const g of MED.values()) if (g && g.isObject3D) terr.push(...g.children); for (const o of LEJ.values()) if (o && o.m) terr.push(o.m);
-  for (const k of CART) { const dist = Math.hypot(k.c[2] - cp.x, k.c[3] + cp.z), lim = k.c[4] === 'puerto' ? 3000 : 30000; let ver = dist < lim && dist > 150, p;
+// altura del terreno en (x, y) con lo que hay en memoria: medio (25 m) si está, si no lejos (200 m)
+function alturaMem(x, y) { const mk = Math.floor(x / PZ) + '_' + Math.floor(y / PZ), md = MED.get(mk);
+  if (md && md.userData && md.userData.g) { const [ix, iy] = mk.split('_').map(Number), fx = (x - ix * PZ) / 25, fy = (y - iy * PZ) / 25, g = md.userData.g; return g.z[Math.min(160, Math.round(fy)) * 161 + Math.min(160, Math.round(fx))]; }
+  const lk = Math.floor(x / 20000) + '_' + Math.floor(y / 20000), o = LEJ.get(lk);
+  if (o && o.g) { const [ix, iy] = lk.split('_').map(Number), fx = (x - ix * 20000) / 200, fy = (y - iy * 20000) / 200; return o.g.z[Math.min(100, Math.round(fy)) * 101 + Math.min(100, Math.round(fx))]; }
+  return null; }
+function seVe(cx, cy, cz, px, py, pz) { const D = Math.hypot(px - cx, py - cy), n = Math.max(2, Math.floor(D / 150)), K = 0.87 / (2 * 6371000);
+  const pzEf = pz - D * D * K;
+  for (let i = 2; i < n - 1; i++) { const s = i / n, x = cx + (px - cx) * s, y = cy + (py - cy) * s, h = alturaMem(x, y); if (h == null) continue;
+    const d = D * s, hEf = h - d * d * K, linea = cz + (pzEf - cz) * s; if (hEf > linea + 3) return false; }
+  return true; }
+let turnoCartel = 0;
+function carteles() { const cp = cam.position, cx = cp.x, cy = -cp.z, cz = cp.y; let hechos = 0;
+  for (let n = 0; n < CART.length; n++) { const k = CART[n]; const dist = Math.hypot(k.c[2] - cx, k.c[3] - cy), lim = k.c[4] === 'puerto' ? 3000 : 30000; let ver = dist < lim && dist > 150, p;
     if (ver) { p = k.v.clone().project(cam); ver = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; }
-    if (ver) { const dv = k.v.clone().sub(cp), L = dv.length(); ray.set(cp, dv.normalize()); ray.far = L - 60; ver = !ray.intersectObjects(terr.filter(o => o.visible), false).length; }
+    if (ver) { // la comprobación de visibilidad se reparte: cada cartel se mira una vez cada pocas vueltas
+      if (k.vis === undefined || ((n + turnoCartel) % 4 === 0)) { k.vis = seVe(cx, cy, cz, k.c[2], k.c[3], k.c[1] + 25); hechos++; }
+      ver = k.vis; }
     if (ver) { k.el.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; k.el.style.top = ((1 - p.y) / 2 * innerHeight - 14) + 'px'; }
-    k.el.style.display = ver ? 'block' : 'none'; } }
+    k.el.style.display = ver ? 'block' : 'none'; }
+  turnoCartel++; }
 // ---------- bucle ----------
 ponerEn(40.9046, -3.8792); document.getElementById('carga').remove();
 let t0 = performance.now(), tg = 0, tcart = 0;
@@ -206,7 +220,7 @@ function bucle(t) { const dt = Math.min(0.1, (t - t0) / 1000); t0 = t; avanzar(d
     if (!CAM.ok || CAM.pos.distanceTo(objetivo) > 200) { CAM.pos.copy(objetivo); CAM.mira.copy(mira); CAM.ok = true; } else { CAM.pos.lerp(objetivo, 1 - Math.exp(-dt * 5)); CAM.mira.lerp(mira, 1 - Math.exp(-dt * 3.5)); }
     cam.position.copy(CAM.pos); cam.lookAt(CAM.mira); }
   if (t - tg > 400) { tg = t; gestionar(p.x, p.y); }
-  if (t - tcart > 300) { tcart = t; carteles(); }
+  if (t - tcart > 100) { tcart = t; carteles(); }
   const pend = (q.z - p.z) / 8 * 100;
   document.getElementById('calle').textContent = B.e.n || '(sin nombre)';
   document.getElementById('dat').innerHTML = (B.v * 3.6).toFixed(0) + ' km/h · ' + SUPN[p.s] + '<br>altura ' + p.z.toFixed(0) + ' m · pendiente ' + (pend >= 0 ? '+' : '') + pend.toFixed(1) + ' %<br>' + (B.km / 1000).toFixed(2) + ' km';
