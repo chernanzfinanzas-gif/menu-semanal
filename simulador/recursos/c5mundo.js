@@ -87,18 +87,39 @@ window.C5 = (function () {
   async function cargarCerca(ix, iy) { const k = ix + '_' + iy; if (CER.has(k) || !PLAN_CERCA.has(k)) return; CER.set(k, 'cargando'); const g = await rejilla('c' + k); if (!g) { CER.delete(k); return; }
     const m = await malla(201, 201, (i, j) => { const x = ix * 1000 + i * 5, y = iy * 1000 + j * 5; return [x, y, plegar(x, y, g.z[j * 201 + i])]; }, 0, 40);
     G.add(m); CER.set(k, m); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = false; } }
-  function hacerVia(k) { const [ix, iy] = k.split('_').map(Number), x0 = ix * PZ, y0 = iy * PZ, dentro = (x, y) => x >= x0 - 6 && x < x0 + PZ + 6 && y >= y0 - 6 && y < y0 + PZ + 6;
-    const pos = [], col = [], idx = [], grupo = new THREE.Group();
-    for (const e of A) { const P = e.P; let tira = []; const cerrar = () => { if (tira.length > 1) { const base = pos.length / 3;
-          tira.forEach(([p, nx, ny], i) => { const c = new THREE.Color(SUPC[p[3]] ?? 0x4a5058).multiplyScalar(C.luz); pos.push(p[0] + nx, p[2] + 0.03, -(p[1] + ny), p[0] - nx, p[2] + 0.03, -(p[1] - ny)); col.push(c.r, c.g, c.b, c.r, c.g, c.b); if (i < tira.length - 1) { const q = base + i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }); } tira = []; };
+  /* texturas del firme: las mismas imágenes y el mismo dibujo que la v399 (asfalto con bordes y raya central, carril bici rojo, tierra, grava) */
+  const GRUPO = { 0: 'cb', 1: 'asf', 2: 'grava', 3: 'asf', 4: 'tierra', 5: 'asf' }, REP = { asf: 12, asfSin: 12, cb: 12, grava: 6, tierra: 6 };
+  let MATF = null, matfProm = null;
+  function texturasFirme() { if (matfProm) return matfProm; matfProm = (async () => { const R = window.RECURSOS_SIM && RECURSOS_SIM.texturas, im = {};
+      if (R) for (const k of ['asfalto', 'carrilbici', 'tierra', 'grava']) if (R[k]) { try { const x = new Image(); x.src = R[k]; await x.decode(); im[k] = x; } catch (e) {} }
+      const lienzo = (img, conLineas, rojo) => { const c = document.createElement('canvas'); c.width = 256; c.height = 1024; const g = c.getContext('2d');
+        if (img) { const tw = 256 / 4.6 * 3, th = 1024 / 12 * 3; for (let y = 0; y < 1024; y += th) for (let x = 0; x < 256; x += tw) g.drawImage(img, x, y, tw, th); } else { g.fillStyle = rojo ? '#a8443a' : '#4a5058'; g.fillRect(0, 0, 256, 1024); }
+        if (!rojo) { g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(0, 0, 256, 1024); }
+        if (conLineas) { g.fillStyle = '#ececec'; g.fillRect(7, 0, 7, 1024); g.fillRect(256 - 14, 0, 7, 1024); g.fillStyle = '#f2f2f2'; g.fillRect(128 - 4, 0, 8, 1024 * 0.45); }
+        const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+      const suelto = (img, col) => { if (!img) return lienzo(null, false, false); const t = new THREE.Texture(img); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+      const mat = (map, ofs) => new THREE.MeshLambertMaterial({ map, color: new THREE.Color(1, 1, 1).multiplyScalar(C.luz + 0.12), toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: ofs, polygonOffsetUnits: ofs * 4 });
+      MATF = { asf: mat(lienzo(im.asfalto || im.tierra, true, false), -2), asfSin: mat(lienzo(im.asfalto || im.tierra, false, false), -2), cb: mat(lienzo(im.carrilbici || im.asfalto, true, true), -2),
+               grava: mat(suelto(im.grava), -2), tierra: mat(suelto(im.tierra), -2), nudo: mat(lienzo(im.asfalto || im.tierra, false, false), -3) };
+      C.texturas = Object.keys(im); return MATF; })(); return matfProm; }
+  async function hacerVia(k) { const [ix, iy] = k.split('_').map(Number), x0 = ix * PZ, y0 = iy * PZ, dentro = (x, y) => x >= x0 - 6 && x < x0 + PZ + 6 && y >= y0 - 6 && y < y0 + PZ + 6;
+    const MF = await texturasFirme(); if (!MED.has(k)) return; const G2 = {}, grupo = new THREE.Group();
+    const geo = gk => G2[gk] || (G2[gk] = { pos: [], uv: [], idx: [] });
+    for (const e of A) { const P = e.P, na = NUDOS.get(String(RED.aristas[e.i].a)), nb = NUDOS.get(String(RED.aristas[e.i].b)), cruA = na && na.n >= 3, cruB = nb && nb.n >= 3;
+      let tira = [], gkT = null; const cerrar = () => { if (tira.length > 1) { const g = geo(gkT), base = g.pos.length / 3, rep = REP[gkT] || 12;
+          tira.forEach(([p, nx, ny, d], i) => { g.pos.push(p[0] + nx, p[2] + 0.03, -(p[1] + ny), p[0] - nx, p[2] + 0.03, -(p[1] - ny)); g.uv.push(0, d / rep, 1, d / rep); if (i < tira.length - 1) { const q = base + i * 2; g.idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }); } tira = []; };
       for (let i = 0; i < P.length; i++) { const p = P[i]; if (!dentro(p[0], p[1])) { cerrar(); continue; }
-        const q = P[Math.min(P.length - 1, i + 1)], o = P[Math.max(0, i - 1)]; let dx = q[0] - o[0], dy = q[1] - o[1]; const l = Math.hypot(dx, dy) || 1, w = ANCHO[p[3]] || 3; tira.push([p, -dy / l * w, dx / l * w]); }
+        let gk = GRUPO[p[3]] || 'asf'; if (gk === 'asf' && ((cruA && e.D[i] < 10) || (cruB && e.L - e.D[i] < 10))) gk = 'asfSin';
+        const q = P[Math.min(P.length - 1, i + 1)], o = P[Math.max(0, i - 1)]; let dx = q[0] - o[0], dy = q[1] - o[1]; const l = Math.hypot(dx, dy) || 1, w = ANCHO[p[3]] || 3, item = [p, -dy / l * w, dx / l * w, e.D[i]];
+        if (gkT !== null && gk !== gkT && tira.length) { tira.push(item); cerrar(); }   /* el cambio de firme comparte el punto: sin huecos */
+        gkT = gk; tira.push(item); }
       cerrar(); }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
-    const mv = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })); mv.receiveShadow = true; grupo.add(mv);
-    const mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(0x4a5058).multiplyScalar(C.luz), toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 });
-    for (const [, o] of NUDOS) if (o.n >= 2 && o.x >= x0 && o.x < x0 + PZ && o.y >= y0 && o.y < y0 + PZ) { const cg = new THREE.CircleGeometry(o.w + 0.6, 28); cg.rotateX(-Math.PI / 2); const m = new THREE.Mesh(cg, mat); m.position.set(o.x, o.z + 0.035, -o.y); grupo.add(m); }
-    G.add(grupo); VIA.set(k, grupo); }
+    for (const gk in G2) { const g = G2[gk]; if (!g.idx.length) continue; const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3)); bg.setAttribute('uv', new THREE.Float32BufferAttribute(g.uv, 2)); bg.setIndex(g.idx); bg.computeVertexNormals();
+      const m = new THREE.Mesh(bg, MF[gk] || MF.asf); m.receiveShadow = true; grupo.add(m); }
+    for (const [, o] of NUDOS) if (o.n >= 2 && o.x >= x0 && o.x < x0 + PZ && o.y >= y0 && o.y < y0 + PZ) { const cg = new THREE.CircleGeometry(o.w + 0.6, 28); cg.rotateX(-Math.PI / 2);
+      { const P2 = cg.attributes.position, uv = cg.attributes.uv; for (let q = 0; q < P2.count; q++) uv.setXY(q, P2.getX(q) / (2 * 3.4) + 0.5, P2.getZ(q) / 12); }
+      const m = new THREE.Mesh(cg, MF.nudo); m.position.set(o.x, o.z + 0.035, -o.y); grupo.add(m); }
+    if (!MED.has(k)) return; G.add(grupo); VIA.set(k, grupo); }
   let ocupado = false;
   async function gestionar(x, y) { if (ocupado) return; ocupado = true;
     try { const cx = Math.floor(x / 1000), cy = Math.floor(y / 1000), colc = [];

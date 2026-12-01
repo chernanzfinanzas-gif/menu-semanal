@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R6 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R8 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -8768,8 +8768,10 @@ const elegir = a => a[Math.floor(Math.random() * a.length)];
 function supEn(d){ return ruta.tramos && (!v3.tema || v3.tema.real) ? ((tramoEn(d) || {}).sup || 'carretera') : 'carretera'; }
 // v211 (Carlos: «carreteras un poco más anchas, que el pelotón parezca más real»): medio ancho en metros, uno solo para la carretera y los ciclistas
 const ANCHO_FIRME = { 'carril bici': 2.0, 'paseo': 2.0, 'tierra': 2.6, 'carretera': 4.2, 'puente': 4.2, 'paso inferior': 2.4 }, ANCHO_SIN_TRAMOS = 3.0;
-function anchoEn(d){ return ruta.tramos && (!v3.tema || v3.tema.real) ? (ANCHO_FIRME[supEn(d)] || 2.0) : ANCHO_SIN_TRAMOS; }
+const ANCHO_C5 = { 'carril bici': 1.4, 'carretera': 3.4, 'paseo': 2.0, 'puente': 3.4, 'tierra': 1.8, 'paso inferior': 3.4 };   /* PRUEBA RED: medio ancho de la carretera de la C5 */
+function anchoEn(d){ if (v3 && v3.c5) return ANCHO_C5[supEn(d)] || 3.4; return ruta.tramos && (!v3.tema || v3.tema.real) ? (ANCHO_FIRME[supEn(d)] || 2.0) : ANCHO_SIN_TRAMOS; }
 function colocarEnVia(g, d, lateral, sentido, alto){
+  if (v3 && v3.c5 && alto > 0.1) alto -= 0.15;   /* PRUEBA RED (Carlos: «va un poco alto»): el asfalto de la C5 va a 3 cm del suelo, no a 18 */
   const a = puntoVia(d - 2), b = puntoVia(d + 2), p = puntoVia(d); let tx = b.x - a.x, tz = b.z - a.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
   p.x += -tz * lateral; p.z += tx * lateral; p.y += alto;          // lateral > 0: a la derecha de la marcha de la ruta
   const dy = alto > 0.1 ? (b.y - a.y) / L : 0; if (alto > 0.1) p.y += 0.02;   /* v286 (Carlos: «las ruedas van un poco hundidas, sobre todo en tierra»): la bici iba siempre horizontal y en cuesta una rueda se metía en el suelo; ahora se inclina con la pendiente */
@@ -11802,7 +11804,7 @@ function bucle3D(t){
     const hayBots = rivales.lista.some(r => r.tipo === 'bot'), grupetaC = hayBots && rivales.lista.some(r => r.grupeta) && supEn(d) === 'carretera';
     /* v235 (Carlos: «aumentar las filas todo lo que permita la carretera»): la grupeta ocupa toda la carretera; si se acerca un coche (220 m), se cierra a su carril para dejarle pasar */
     const anG = anchoEn(d), cocheCerca = grupetaC && (v3.coches || []).some(c => c.vivo && Math.abs(c.d - d) < 220), CM = Math.max(...colsGrupeta(anG)) * CARRIL || 1;
-    const latObj = grupetaC ? (cocheCerca ? anG / 2 : 0.3) : hayBots ? 0 : Math.max(0.4, anG - 1.0);
+    const latObj = grupetaC ? (cocheCerca ? anG / 2 : 0.3) : hayBots ? 0 : (v3.c5 ? anG * 0.5 : Math.max(0.4, anG - 1.0));   /* PRUEBA RED (Carlos: «iremos algo menos pegado»): en el mundo C5, por el centro de tu carril */
     const kObj = grupetaC ? Math.min(1, (cocheCerca ? anG / 2 - 0.45 : anG - 0.6) / CM) : hayBots ? Math.min(1, Math.max(0.45, (0.7 * anG - 0.3) / (CARRIL + 0.15))) : 1;
     if (v3.latBase == null) { v3.latBase = latObj; v3.kFilas = kObj; } v3.latBase += (latObj - v3.latBase) * Math.min(1, dt * 1.5); v3.kFilas += (kObj - v3.kFilas) * Math.min(1, dt * 1.5);
     v3.latYo = v3.latBase + (hayBots ? (carrera.yoLat || 0) * v3.kFilas : 0);
@@ -11810,7 +11812,8 @@ function bucle3D(t){
     const fx = delante.x - aqui.x, fz = delante.z - aqui.z, L = Math.hypot(fx, fz) || 1, ox = -fz / L * v3.latYoS, oz = fx / L * v3.latYoS;
     aqui.x += ox; aqui.z += oz; delante.x += ox; delante.z += oz; v3.offYo = { x: ox, z: oz }; }
   if (sesion.espect) { if (v3.ciclista.visible) { v3.visAntesEsp = true; v3.ciclista.visible = false; } } else if (v3.visAntesEsp) { v3.visAntesEsp = false; v3.ciclista.visible = true; }
-  v3.ciclista.position.copy(aqui); v3.ciclista.position.y += 0.18; v3.ciclista.lookAt(delante.x, delante.y + 0.18, delante.z);
+  { const sobre = v3.c5 ? 0.03 : 0.18;   /* PRUEBA RED: sobre el asfalto de la C5 (3 cm), no sobre el de la v399 (18 cm) */
+  v3.ciclista.position.copy(aqui); v3.ciclista.position.y += sobre; v3.ciclista.lookAt(delante.x, delante.y + sobre, delante.z); }
   if (sesion.incid && sesion.incid.tipo === 'caida') { v3.ciclista.rotateZ(1.35); v3.ciclista.position.y -= 0.12; }   /* v311: en el suelo, de lado */   // la bici se inclina con la pendiente
   { // piernas al ritmo de la cadencia (si el dato es reciente) y ruedas según lo avanzado
     const u = v3.ciclista.userData, cad = (Date.now() - (vivo.tW || 0) < 4000 && vivo.c > 0) ? vivo.c : 0;
@@ -12444,7 +12447,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R6</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R8</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }
