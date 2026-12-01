@@ -232,7 +232,12 @@ window.C5 = (function () {
       if (m && m.type === 'MeshBasicMaterial' && ancho > 3000) { m.depthWrite = false; o.renderOrder = -10; o.userData.c5v = 'cielo'; return; }
       if (ancho > 300) { o.visible = false; o.userData.c5v = 'oculto'; n++; } else o.userData.c5v = 'queda'; });
     const cam = v3.cam; if (cam.far < 90000) { cam.far = 90000; cam.updateProjectionMatrix(); }
-    if (esc.fog && esc.fog.isFog && esc.fog.far < 50000) { esc.fog.near = Math.max(esc.fog.near, 9000); esc.fog.far = 50000; }
+    /* R17: la bruma según el tiempo elegido (antes era siempre 9–50 km y la lluvia no quitaba vista) */
+    if (esc.fog && esc.fog.isFog) { const t = (document.getElementById('lluvia3d') || {}).value || 'no', B = { no: [9000, 50000], nubes: [3000, 26000], si: [120, 3200], niebla: [8, 260] }[t] || [9000, 50000];
+      esc.fog.near = B[0]; esc.fog.far = B[1]; C.vista = B[1];
+      if ((t === 'si' || t === 'niebla') && esc.background && esc.background.isColor) esc.fog.color.copy(esc.background);   /* sin raya en el horizonte */
+      for (const sl of (v3.siluetas || [])) if (sl && sl.m) sl.m.visible = B[1] > 20000;   /* el horizonte pintado no tiene bruma: con lluvia o niebla, fuera */
+      const moja = t === 'si'; if (MATF) for (const k in MATF) { const m = MATF[k]; if (!m || !m.color) continue; if (m.userData.c0 == null) m.userData.c0 = m.color.getHex(); m.color.setHex(m.userData.c0); if (moja) m.color.multiplyScalar(0.62); } }   /* asfalto mojado, como en la v399 */
     if (n) C.ocultos = (C.ocultos || 0) + n; }
   setInterval(() => { if (!C.listo || typeof v3 === 'undefined' || !v3.activo || !v3.cam || !v3.escena || !v3.c5) return; if (!colocar()) return; ocultarViejo();
     const [X, Y] = C.aC5(v3.cam.position.x, v3.cam.position.z); C.dondeC5 = [Math.round(X), Math.round(Y)]; gestionar(X, Y).catch(e => { C.error = String(e && e.stack || e).slice(0, 300); }); }, 400);
@@ -258,7 +263,7 @@ window.C5 = (function () {
     const R = { left: R0.left - PR.left, top: R0.top - PR.top, width: R0.width, height: R0.height };
     const vivo = !!(v3.activo && lienzo && R.width > 0 && lienzo.offsetParent !== null); CAPA.style.display = vivo ? '' : 'none'; if (!vivo) return;
     const [cx, cy] = C.aC5(cam.position.x, cam.position.z), cz = cam.position.y;
-    for (let n = 0; n < CART.length; n++) { const k = CART[n], X = k.c[2], Y = k.c[3], dist = Math.hypot(X - cx, Y - cy), lim = k.c[4] === 'puerto' ? 3000 : k.c[4] === 'cuesta' ? 1200 : 30000; let ver = dist < lim && dist > 150, p;
+    for (let n = 0; n < CART.length; n++) { const k = CART[n], X = k.c[2], Y = k.c[3], dist = Math.hypot(X - cx, Y - cy), lim = Math.min(k.c[4] === 'puerto' ? 3000 : k.c[4] === 'cuesta' ? 1200 : 30000, (C.vista || 50000) * 0.7);   /* R17: con niebla o lluvia, sólo los nombres de lo que se ve */ let ver = dist < lim && dist > 150, p;
       if (ver) { k.v.set(X, k.c[1] + 25, -Y); G.localToWorld(k.v); p = k.v.project(cam); ver = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; }
       if (ver) { if (k.vis === undefined || ((n + turno) % 4 === 0)) k.vis = seVe(cx, cy, cz, X, Y, k.c[1] + 25); ver = k.vis; }
       if (ver) { k.el.style.left = (R.left + (p.x + 1) / 2 * R.width) + 'px'; k.el.style.top = (R.top + (1 - p.y) / 2 * R.height - 14) + 'px'; }
