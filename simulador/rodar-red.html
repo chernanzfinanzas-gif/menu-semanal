@@ -21,8 +21,9 @@ button,select{background:#21262dee;color:#e6edf3;border:1px solid #30363d;border
 .cartel.puerto{background:#ffd33de8}
 </style></head><body>
 <div id="carga">Cargando la red…</div>
+<script>window.onerror=(m,u,l)=>{const c=document.getElementById("carga");if(c)c.innerHTML="No se pudo arrancar:<br>"+m+"<br><small>línea "+l+"</small>";};window.onunhandledrejection=e=>{const c=document.getElementById("carga");if(c&&location.protocol==="file:")return;if(c)c.innerHTML="No se pudo cargar:<br>"+((e.reason&&e.reason.message)||e.reason);};if(location.protocol==="file:")addEventListener("DOMContentLoaded",()=>{document.getElementById("carga").innerHTML="Esta página no funciona abierta con doble clic desde la carpeta.<br>Ábrela desde la web: …/simulador/rodar-red.html";});</script>
 <div id="carteles"></div>
-<div id="hud"><div class="sub">Rodar en la red · prueba P1</div><div><b id="calle">—</b></div><div id="gran"><div><span id="gW">–</span><small>vatios</small></div><div><span id="gV">0</span><small>km/h</small></div><div><span id="gP">0</span><small>% pend.</small></div><div><span id="gH">–</span><small>ppm</small></div><div><span id="gC">–</span><small>rpm</small></div></div><div id="dat"></div>
+<div id="hud"><div class="sub">Rodar en la red · prueba P1b</div><div><b id="calle">—</b></div><div id="gran"><div><span id="gW">–</span><small>vatios</small></div><div><span id="gV">0</span><small>km/h</small></div><div><span id="gP">0</span><small>% pend.</small></div><div><span id="gH">–</span><small>ppm</small></div><div><span id="gC">–</span><small>rpm</small></div></div><div id="dat"></div>
 <div class="sub" id="ayuda">Sin bici: ↑ ↓ vatios de prueba · ← → o toca la salida · V o ↶ dar la vuelta · espacio pausa</div></div>
 <div id="bot"><select id="irA"><option value="">Ir a…</option></select><button id="bPausa">Pausa</button><button id="bCam">Cámara: detrás</button></div>
 <div id="apar"><button id="bBici">🚲 Conectar bici</button><span id="eBici" class="sub no">bici sin conectar</span><button id="bPulso">❤ Conectar pulso</button><span id="ePulso" class="sub no">pulso sin conectar</span></div>
@@ -34,9 +35,12 @@ button,select{background:#21262dee;color:#e6edf3;border:1px solid #30363d;border
 <script>
 (async function () {
 const RAIZ = 'terreno/';
-const M = await (await fetch(RAIZ + 'meta.json')).json();
-const RED = await (await fetch(RAIZ + 'red.json')).json();
-const CIMAS = await (await fetch(RAIZ + 'cimas.json')).json();
+async function bajar(f, que) { const c = document.getElementById('carga'); c.textContent = 'Descargando ' + que + '…'; const r = await fetch(RAIZ + f); if (!r.ok) throw new Error(que + ': el servidor responde ' + r.status + ' (' + RAIZ + f + ')');
+  const tot = +r.headers.get('content-length') || 0; if (!r.body) return r.json(); const rd = r.body.getReader(), tr = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; tr.push(value); n += value.length; c.textContent = 'Descargando ' + que + '… ' + (n / 1048576).toFixed(1).replace('.', ',') + ' MB'; }
+  const u = new Uint8Array(n); let o = 0; for (const t of tr) { u.set(t, o); o += t.length; } c.textContent = 'Preparando ' + que + '…'; return JSON.parse(new TextDecoder().decode(u)); }
+const M = await bajar('meta.json', 'el mapa'); const RED = await bajar('red.json', 'la red'); const CIMAS = await bajar('cimas.json', 'las cimas');
+document.getElementById('carga').textContent = 'Montando la red y el terreno…';
 const SUPC = { 0: 0xa8443a, 1: 0x4a5058, 2: 0xc9b99a, 3: 0x6e737a, 4: 0xb08a5a, 5: 0x4a5058 }, ANCHO = { 0: 1.4, 1: 3.4, 2: 2.0, 3: 3.4, 4: 1.8, 5: 3.4 };
 const SUPN = { 0: 'carril bici', 1: 'carretera', 2: 'paseo', 3: 'puente', 4: 'tierra', 5: 'paso inferior' };
 const ll2xy = (la, lo) => [(lo - M.origen[1]) * M.kx, (la - M.origen[0]) * M.ky];
