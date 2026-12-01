@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R18 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R19 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -549,7 +549,7 @@ if (!LIGERO) document.write(['modelos','vegetacion','texturas','edificios','edif
     </select>
     <select id="calidad3d" style="font-size:14px;padding:5px;border-radius:7px;background:#0d1117;color:#e8eaed;border:1px solid #30363d" aria-label="Calidad"><option value="alta">Calidad: alta</option><option value="media" selected>Calidad: media</option><option value="baja">Calidad: baja</option></select>
     <select id="hora3d" style="font-size:14px;padding:5px;border-radius:7px;background:#0d1117;color:#e8eaed;border:1px solid #30363d" aria-label="Hora"><option value="ahora">Hora: ahora</option><option value="7">Hora: 7:00</option><option value="8">Hora: 8:00</option><option value="9">Hora: 9:00</option><option value="10">Hora: 10:00</option><option value="12">Hora: 12:00</option><option value="14">Hora: 14:00</option><option value="16">Hora: 16:00</option><option value="17">Hora: 17:00</option><option value="18">Hora: 18:00</option><option value="19">Hora: 19:00</option><option value="20">Hora: 20:00</option><option value="22">Hora: 22:00</option></select>
-    <select id="estacion3d" style="font-size:14px;padding:5px;border-radius:7px;background:#0d1117;color:#e8eaed;border:1px solid #30363d" aria-label="Estación"><option value="auto">Estación: la de hoy</option><option value="primavera">Estación: primavera</option><option value="verano">Estación: verano</option><option value="otoño">Estación: otoño</option><option value="invierno">Estación: invierno</option></select>
+    <select id="estacion3d" style="font-size:14px;padding:5px;border-radius:7px;background:#0d1117;color:#e8eaed;border:1px solid #30363d" aria-label="Estación"><option value="auto">Estación: la de hoy</option><option value="primavera">Estación: primavera</option><option value="verano">Estación: verano</option><option value="otoño">Estación: otoño</option><option value="invierno">Estación: invierno</option><option value="azar">Estación: al azar</option></select>
     <select id="vientoFuerza" title="Viento" style="font-size:14px;padding:5px;border-radius:7px;background:#0d1117;color:#e8eaed;border:1px solid #30363d"><option value="0">Viento: no</option><option value="10">Viento: suave (10)</option><option value="20">Viento: moderado (20)</option><option value="30">Viento: fuerte (30)</option></select>
     <select id="lluvia3d" title="Lluvia" style="font-size:14px;padding:5px;border-radius:7px;background:#0d1117;color:#e8eaed;border:1px solid #30363d"><option value="no">Tiempo: despejado</option><option value="nubes">Tiempo: nubes</option><option value="si">Tiempo: lluvia</option><option value="niebla">Tiempo: niebla</option></select>
     <select id="vientoDir" title="De dónde sopla" style="font-size:14px;padding:5px;border-radius:7px;background:#0d1117;color:#e8eaed;border:1px solid #30363d"><option value="azar">del: al azar</option><option value="0">del N</option><option value="45">del NE</option><option value="90">del E</option><option value="135">del SE</option><option value="180">del S</option><option value="225">del SO</option><option value="270">del O</option><option value="315">del NO</option></select>
@@ -4738,8 +4738,9 @@ try { const hh = localStorage.getItem('simulador-hora'); if (hh) $('hora3d').val
 try { const ee = localStorage.getItem('simulador-estacion'); if (ee && $('estacion3d')) $('estacion3d').value = ee; } catch(e) {}
 if ($('estacion3d')) $('estacion3d').onchange = () => { try { localStorage.setItem('simulador-estacion', $('estacion3d').value); } catch(e) {} $('estacion3d').blur(); avisar('🍂 Estación: ' + estacionElegida() + ' (se aplica al montar el paisaje de la próxima salida)'); };
 function estacionElegida(){ let v = 'auto'; try { v = ($('estacion3d') && $('estacion3d').value) || localStorage.getItem('simulador-estacion') || 'auto'; } catch(e) {}
+  if (v === 'azar') v = window.__estAzar || (window.__estAzar = ['primavera', 'verano', 'otoño', 'invierno'][Math.floor(Math.random() * 4)]);   /* R19: al azar, una por salida */
   if (v !== 'auto') return v; const m = new Date().getMonth(); return m === 11 || m < 2 ? 'invierno' : m < 5 ? 'primavera' : m < 8 ? 'verano' : 'otoño'; }
-function mesDeEstacion(){ let v = 'auto'; try { v = ($('estacion3d') && $('estacion3d').value) || 'auto'; } catch(e) {} return v === 'auto' ? new Date().getMonth() : ({ invierno: 0, primavera: 3, verano: 6, 'otoño': 9 })[v]; }
+function mesDeEstacion(){ let v = 'auto'; try { v = ($('estacion3d') && $('estacion3d').value) || 'auto'; } catch(e) {} if (v === 'azar') v = estacionElegida(); return v === 'auto' ? new Date().getMonth() : ({ invierno: 0, primavera: 3, verano: 6, 'otoño': 9 })[v]; }
 $('hora3d').onchange = () => { try { localStorage.setItem('simulador-hora', $('hora3d').value); } catch(e) {} if (v3) v3.horaAplicada = null; aplicarHora(); $('hora3d').blur(); };
 $('bSalirCompleta').onclick = () => { $('vistaRuta').value = 'dos'; ponerVista(); };
 $('bPausaMapa').onclick = () => alternarPausa();
@@ -10665,6 +10666,7 @@ async function construir3D(){
   if (v3.construido || v3.construyendo || !ruta.activa) return;
   const est = t => { $('estado3d').textContent = t; if (t && !/^(No se pudo|Sin conexión)/.test(t)) pantallaCarga(true, t); else if (t) pantallaCarga(false); else { pantallaCarga(true, 'Preparando la primera imagen…'); v3.cargaFotos = 0; setTimeout(() => { if (v3.cargaFotos != null) { v3.cargaFotos = null; pantallaCarga(false); } }, 20000); } };
   if (typeof THREE === 'undefined') { est('Sin conexión: no se ha podido cargar la librería 3D.'); return; }
+  window.__estAzar = null;   /* R19: estación al azar, nueva en cada salida */
   v3.construyendo = true; v3.matFirme = {}; v3.zonasArb = []; v3.lodArb = []; v3._lodP = null; v3.enViaTren = null; est('Construyendo el paisaje…'); v3.suelo = null; v3.franja = null; if (v3.trozos && v3.trozos.mapa) for (const b of v3.trozos.mapa.values()) b.m.geometry.dispose(); v3.trozos = null;   /* v233: nada de la escena anterior */
   // Paisaje fijo por ruta (19-nov): mientras se construye, el azar sale de una semilla de la ruta, el sentido y el escenario.
   // Así cada puerto (y cada .gpx propio) tiene siempre los mismos árboles, rocas y animales. El tráfico sigue variando.
@@ -12577,7 +12579,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R18</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R19</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

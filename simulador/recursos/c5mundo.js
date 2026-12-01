@@ -131,9 +131,64 @@ window.C5 = (function () {
     return Math.min(plegar(x, y, h), c.z - 0.6 + Math.max(0, c.d - c.w - 25) * 0.5); }
   // ---- mallas (idénticas a la C5) ----
   const fotograma = () => new Promise(r => requestAnimationFrame(r));
+  /* R19 · usos del suelo (CORINE 2018 + OSM + especie por altitud, con correcciones puntuales encima): el color del terreno según lo que hay y la estación */
+  const US = { ind: null, p: new Map(), est: null };
+  async function usosIndice() { if (US.ind) return US.ind; try { const d = await (await fetch(RAIZ + 'usos/indice.json')).json(); US.ind = new Set(d.piezas); } catch (e) { US.ind = new Set(); } return US.ind; }
+  function usoPieza(k) { if (US.p.has(k)) return US.p.get(k); const pr = (async () => { const ind = await usosIndice(); if (!ind.has(k)) return null;
+      try { const b = await (await fetch(RAIZ + 'usos/' + k + '.png')).blob(), bmp = await createImageBitmap(b), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0); const px = g.getImageData(0, 0, c.width, c.height).data, d = new Uint8Array(c.width * c.height);
+        for (let i = 0; i < d.length; i++) d[i] = px[i * 4]; const o = { d, w: c.width }; US.p.set(k, o); return o; } catch (e) { C.errorUsos = String(e).slice(0, 200); return null; } })();
+    US.p.set(k, pr); return pr; }
+  async function usosZona(x, y) { const a = Math.floor(x / 20000), b = Math.floor(y / 20000), L = []; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) L.push(usoPieza((a + dx) + '_' + (b + dy))); await Promise.all(L); }
+  function claseEn(x, y) { const a = Math.floor(x / 20000), b = Math.floor(y / 20000), o = US.p.get(a + '_' + b); if (!o || !o.d) return 0;
+    const i = Math.min(800, Math.max(0, Math.round((x - a * 20000) / 25))), j = Math.min(800, Math.max(0, Math.round((y - b * 20000) / 25))); return o.d[j * 801 + i]; }
+  C.claseEn = claseEn;
+  /* paleta por estación: [primavera, verano, otoño, invierno] */
+  /* paleta por estación [primavera, verano, otoño, invierno] (decidido con Carlos, 1-dic):
+     pastos verdes en invierno y primavera (en primavera con flores), secos en verano; caducos de colores en otoño y pelados en invierno; pinos y encinas siempre verdes */
+  const PAL = { 1: [[.66, .60, .56]], 2: [[.62, .60, .60]],
+    3: [[.44, .66, .24], [.90, .76, .40], [.62, .47, .33], [.46, .58, .30]],      // cereal: verde, dorado, arado, sembrado
+    4: [[.36, .66, .24], [.44, .66, .26], [.56, .58, .30], [.42, .56, .30]],      // huerta / regadío
+    5: [[.58, .58, .36], [.68, .60, .40], [.60, .56, .38], [.56, .54, .38]],      // olivar / viña (tierra con matas)
+    6: [[.36, .68, .22], [.78, .70, .38], [.44, .64, .26], [.38, .60, .28]],      // pradera
+    7: [[.46, .68, .26], [.84, .74, .42], [.56, .64, .32], [.46, .60, .30]],      // pastizal
+    8: [[.40, .52, .28], [.56, .54, .34], [.48, .48, .30], [.42, .48, .32]],      // matorral
+    9: [[.24, .38, .18]],                                                            // encinar (siempre verde)
+    10: [[.42, .64, .24], [.80, .70, .40], [.54, .62, .32], [.44, .60, .30]],     // dehesa (pasto bajo encinas)
+    11: [[.36, .60, .20], [.26, .48, .18], [.74, .50, .18], [.48, .40, .32]],     // robledal: verde, verde oscuro, ocre-naranja, pelado
+    12: [[.36, .60, .20], [.26, .48, .18], [.74, .50, .18], [.48, .40, .32]],
+    13: [[.16, .32, .16], [.16, .31, .16], [.16, .31, .16], [.15, .29, .17]],    // pino silvestre
+    14: [[.24, .38, .18], [.26, .38, .18], [.25, .37, .18], [.23, .35, .19]],    // pinar bajo
+    15: [[.26, .48, .20], [.22, .42, .18], [.52, .44, .20], [.30, .34, .24]],    // mixto
+    16: [[.34, .64, .24], [.32, .56, .22], [.82, .70, .20], [.50, .46, .36]],     // ribera: chopos amarillos en otoño
+    17: [[.56, .54, .51]], 18: [[.48, .60, .34], [.70, .66, .44], [.58, .58, .40], [.55, .58, .40]],
+    19: [[.30, .42, .45]], 20: [[.34, .62, .26], [.40, .58, .28], [.48, .54, .28], [.36, .54, .30]] };
+  const FLORES = new Set([6, 7, 10, 18, 20]), FLOR = [[.95, .85, .25], [.95, .95, .92], [.66, .45, .80], [.90, .60, .25]];
+  function estacionN() { let m = new Date().getMonth(); try { if (typeof mesDeEstacion === 'function') m = mesDeEstacion(); } catch (e) {} return m >= 2 && m <= 4 ? 0 : m >= 5 && m <= 7 ? 1 : m >= 8 && m <= 10 ? 2 : 3; }
+  const ruido = (x, y) => { const s = Math.sin(x * 0.0123 + y * 0.0457) * 43758.5453 + Math.sin(x * 0.031 - y * 0.017) * 12345.67; return s - Math.floor(s); };
+  function colorDe(cl, est) { const p = PAL[cl]; if (!p) return null; return p[Math.min(est, p.length - 1)]; }
+  function colorSuelo(x, y, h, col, k) { const est = US.est == null ? (US.est = estacionN()) : US.est;
+    /* mezcla suave entre las 4 celdas de 25 m que rodean el punto: sin escalones en los bordes de las manchas */
+    const a = Math.floor(x / 20000), b = Math.floor(y / 20000), o = US.p.get(a + '_' + b); let r = 0, g = 0, bl = 0, w = 0;
+    if (o && o.d) { const fx = (x - a * 20000) / 25, fy = (y - b * 20000) / 25, i0 = Math.max(0, Math.min(799, Math.floor(fx))), j0 = Math.max(0, Math.min(799, Math.floor(fy))), u = Math.min(1, Math.max(0, fx - i0)), v = Math.min(1, Math.max(0, fy - j0));
+      for (const [di, dj, ww] of [[0, 0, (1 - u) * (1 - v)], [1, 0, u * (1 - v)], [0, 1, (1 - u) * v], [1, 1, u * v]]) { const c = colorDe(o.d[(j0 + dj) * 801 + i0 + di], est); if (!c || ww <= 0) continue; r += c[0] * ww; g += c[1] * ww; bl += c[2] * ww; w += ww; } }
+    if (w < 0.05) { const t = Math.min(1, Math.max(0, (h - 500) / 1800)); r = 0.36 + 0.30 * t; g = 0.45 + 0.20 * t; bl = 0.27 + 0.33 * t; } else { r /= w; g /= w; bl /= w; }
+    const n = ruido(x, y), f = 0.93 + 0.14 * n; r *= f; g *= f; bl *= f;     // un poco de variación, como el campo de verdad
+    if (est === 0 && o && o.d) { const cl = o.d[Math.round((y - b * 20000) / 25) * 801 + Math.round((x - a * 20000) / 25)];   /* flores de primavera: motas de color en prados y pastos */
+      if (FLORES.has(cl)) { const q = ruido(x * 3.7 + 11, y * 3.7 - 7); if (q > 0.86) { const fl = FLOR[Math.floor(ruido(x * 0.05, y * 0.05) * 4) % 4], t = (q - 0.86) / 0.14 * 0.75; r += (fl[0] - r) * t; g += (fl[1] - g) * t; bl += (fl[2] - bl) * t; } } }
+    /* nieve: en invierno desde 1.600 m (±150 m según la ladera), blanco total hacia 1.750 m; en primavera, restos por encima de 2.000 m */
+    const cotaN = est === 3 ? 1600 + 300 * (ruido(x * 0.0021, y * 0.0021) - 0.5) : est === 0 ? 2000 + 200 * (ruido(x * 0.004, y * 0.004) - 0.5) : 1e9, sN = Math.min(1, Math.max(0, (h - cotaN) / 150)) * (est === 0 ? Math.min(1, Math.max(0, (ruido(x * 0.05, y * 0.05) - 0.45) * 3)) : 1);
+    if (sN > 0) { r += (1.42 - r) * sN; g += (1.46 - g) * sN; bl += (1.56 - bl) * sN; }   /* R19b: la nieve más luminosa que el resto (compensa el atenuador del suelo) y algo azulada en sombra */
+    col[k] = r * C.luz; col[k + 1] = g * C.luz; col[k + 2] = bl * C.luz; }
+  /* cambiar de estación: se vuelve a pintar el terreno ya cargado (sin rehacer mallas) */
+  C.repintarSuelo = () => { US.est = estacionN(); const todas = []; for (const m of CER.values()) if (m && m.isMesh) todas.push(m);
+    for (const m of MED.values()) if (m && m.isGroup) m.children.forEach(x => todas.push(x)); for (const o of LEJ.values()) if (o && o.m) todas.push(o.m);
+    for (const m of todas) { const P = m.geometry.getAttribute('position'), Cc = m.geometry.getAttribute('color'); if (!P || !Cc) continue; const a = Cc.array;
+      for (let q = 0; q < P.count; q++) colorSuelo(P.getX(q), -P.getZ(q), P.getY(q), a, q * 3); Cc.needsUpdate = true; } };
+  setInterval(() => { try { if (US.est != null && estacionN() !== US.est) C.repintarSuelo(); } catch (e) {} }, 1500);
   async function malla(nx, ny, f, offset, falda) { const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), idx = []; let tt = performance.now();
     for (let j = 0; j < ny; j++) { if (performance.now() - tt > 5) { await fotograma(); tt = performance.now(); } for (let i = 0; i < nx; i++) { const [x, y, h] = f(i, j), k = (j * nx + i) * 3; pos[k] = x; pos[k + 1] = h; pos[k + 2] = -y;
-      const t = Math.min(1, Math.max(0, (h - 500) / 1800)); col[k] = (0.36 + 0.30 * t) * C.luz; col[k + 1] = (0.45 + 0.20 * t) * C.luz; col[k + 2] = (0.27 + 0.33 * t) * C.luz; } }
+      colorSuelo(x, y, h, col, k); } }
     await fotograma();
     for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, b, c, b, d, c); }
     const P2 = Array.from(pos), C2 = Array.from(col), borde = [];
@@ -147,7 +202,7 @@ window.C5 = (function () {
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, toneMapped: false, polygonOffset: !!offset, polygonOffsetFactor: offset || 0, polygonOffsetUnits: (offset || 0) * 4 })); m.receiveShadow = true; return m; }
   function quitar(m) { if (!m || !m.isObject3D) return; G.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   const medCargada = (x, y) => { const m = MED.get(Math.floor(x / PZ) + '_' + Math.floor(y / PZ)); return m && m !== 'cargando'; };
-  async function cargarLejos(ix, iy) { const k = ix + '_' + iy; if (LEJ.has(k)) return; LEJ.set(k, 'cargando'); const g = await rejilla('l' + k); if (!g) { LEJ.set(k, 'nada'); return; } LEJ.set(k, { g, m: null }); await hacerLejos(k); }
+  async function cargarLejos(ix, iy) { const k = ix + '_' + iy; if (LEJ.has(k)) return; LEJ.set(k, 'cargando'); await usoPieza(k); const g = await rejilla('l' + k); if (!g) { LEJ.set(k, 'nada'); return; } LEJ.set(k, { g, m: null }); await hacerLejos(k); }
   async function hacerLejos(k) { const o = LEJ.get(k); if (!o || !o.g) return; const [ix, iy] = k.split('_').map(Number);
     const m2 = await malla(101, 101, (i, j) => { const x = ix * 20000 + i * 200, y = iy * 20000 + j * 200; let h = o.g.z[j * 101 + i];
       if (medCargada(x, y)) { let dent = 1e9; const kx = Math.floor(x / PZ), ky = Math.floor(y / PZ), fx = x - kx * PZ, fy = y - ky * PZ;
@@ -157,13 +212,13 @@ window.C5 = (function () {
       return [x, y, h]; }, 4, 80); if (o.m) quitar(o.m); o.m = m2; G.add(o.m); }
   function marcarLejos(ix, iy) { const x0 = ix * PZ - 1200, x1 = (ix + 1) * PZ + 1200, y0 = iy * PZ - 1200, y1 = (iy + 1) * PZ + 1200;
     for (let a = Math.floor(x0 / 20000); a <= Math.floor(x1 / 20000); a++) for (let b = Math.floor(y0 / 20000); b <= Math.floor(y1 / 20000); b++) REHACER.add(a + '_' + b); }
-  async function cargarMedio(ix, iy) { const k = ix + '_' + iy; if (MED.has(k) || !PLAN_MEDIO.has(k)) return; MED.set(k, 'cargando'); const g = await rejilla('m' + k); if (!g) { MED.delete(k); return; }
+  async function cargarMedio(ix, iy) { const k = ix + '_' + iy; if (MED.has(k) || !PLAN_MEDIO.has(k)) return; MED.set(k, 'cargando'); await usoPieza(Math.floor(ix * PZ / 20000) + '_' + Math.floor(iy * PZ / 20000)); const g = await rejilla('m' + k); if (!g) { MED.delete(k); return; }
     const grupo = new THREE.Group(); grupo.userData.trozos = new Map();
     for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) { const i0 = cx * 40, j0 = cy * 40;
       const m = await malla(41, 41, (i, j) => { const x = ix * PZ + (i0 + i) * 25, y = iy * PZ + (j0 + j) * 25; return [x, y, plegarGrueso(x, y, g.z[(j0 + j) * 161 + i0 + i])]; }, 2, 60);
       const ck = (ix * 4 + cx) + '_' + (iy * 4 + cy); grupo.add(m); grupo.userData.trozos.set(ck, m); if (CER.get(ck) && CER.get(ck).isMesh) m.visible = false; }
     grupo.userData.g = g; G.add(grupo); MED.set(k, grupo); await fotograma(); hacerVia(k); marcarLejos(ix, iy); }
-  async function cargarCerca(ix, iy) { const k = ix + '_' + iy; if (CER.has(k) || !PLAN_CERCA.has(k)) return; CER.set(k, 'cargando'); const g = await rejilla('c' + k); if (!g) { CER.delete(k); return; }
+  async function cargarCerca(ix, iy) { const k = ix + '_' + iy; if (CER.has(k) || !PLAN_CERCA.has(k)) return; CER.set(k, 'cargando'); await usoPieza(Math.floor(ix * 1000 / 20000) + '_' + Math.floor(iy * 1000 / 20000)); const g = await rejilla('c' + k); if (!g) { CER.delete(k); return; }
     const m = await malla(201, 201, (i, j) => { const x = ix * 1000 + i * 5, y = iy * 1000 + j * 5; return [x, y, plegar(x, y, g.z[j * 201 + i])]; }, 0, 40);
     G.add(m); CER.set(k, m); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = false; } }
   /* texturas del firme: las mismas imágenes y el mismo dibujo que la v399 (asfalto con bordes y raya central, carril bici rojo, tierra, grava) */
@@ -203,7 +258,7 @@ window.C5 = (function () {
     if (!MED.has(k)) return; G.add(grupo); VIA.set(k, grupo); }
   let ocupado = false;
   async function gestionar(x, y) { if (ocupado) return; ocupado = true;
-    try { await aguaZona(x, y); const cx = Math.floor(x / 1000), cy = Math.floor(y / 1000), colc = [];
+    try { await aguaZona(x, y); await usosZona(x, y); const cx = Math.floor(x / 1000), cy = Math.floor(y / 1000), colc = [];
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) colc.push([Math.hypot(dx, dy), cx + dx, cy + dy]); colc.sort((a, b) => a[0] - b[0]);
       for (const [, a, b] of colc) await cargarCerca(a, b);
       const mx = Math.floor(x / PZ), my = Math.floor(y / PZ), cola = [];

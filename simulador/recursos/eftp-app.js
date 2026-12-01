@@ -1,0 +1,1 @@
+window.EFTP_APP = {"ftp": 182, "eftp": 179, "umbral": 158, "fiable": false, "fecha": "2026-12-01", "carlos": {"ftp": 182, "eftp": 179, "umbral": 158, "fiable": false, "fecha": "2026-12-01"}, "susana": {"ftp": 100, "eftp": 85, "umbral": null, "fiable": false, "fecha": "2026-12-01"}};
