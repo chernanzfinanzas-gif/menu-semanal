@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Red limpia · terreno 3D · todo el catálogo</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#8fb8de;font:15px system-ui,sans-serif;color:#e6edf3}
+#hud{position:absolute;left:12px;top:10px;background:#161b22d8;border:1px solid #30363d;border-radius:10px;padding:10px 14px;min-width:240px}
+#hud b{font-size:18px}.sub{color:#8b949e;font-size:12px}
+#bot{position:absolute;right:12px;top:10px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+button,select{background:#21262dee;color:#e6edf3;border:1px solid #30363d;border-radius:8px;padding:8px 12px;font-size:14px;cursor:pointer}
+#cruce{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:#161b22ee;border:1px solid #30363d;border-radius:12px;padding:10px 16px;display:none;text-align:center}
+#cruce .op{display:inline-block;margin:0 8px;padding:10px 14px;border-radius:8px;border:1px solid #30363d;cursor:pointer}
+#cruce .op.sel{background:#1f6feb;border-color:#58a6ff}
+#mandos{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}
+#mandos button{font-size:20px;padding:12px 16px}
+#carga{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:#0d1117;font-size:18px}
+#estado{position:absolute;left:12px;bottom:12px;color:#11161c;font-size:12px;background:#ffffffaa;padding:2px 6px;border-radius:4px}
+.cartel{position:absolute;transform:translate(-50%,-100%);background:#ffffffe8;color:#11161c;font-size:13px;padding:2px 7px;border-radius:4px;white-space:nowrap;pointer-events:none}
+.cartel:after{content:'';position:absolute;left:50%;top:100%;width:1px;height:14px;background:#fff}
+.cartel.puerto{background:#ffd33de8}
+</style></head><body>
+<div id="carga">Cargando la red…</div>
+<div id="carteles"></div>
+<div id="hud"><div class="sub">Red limpia · terreno 3D · todo el catálogo · C3</div><div><b id="calle">—</b></div><div id="dat"></div>
+<div class="sub">↑ ↓ velocidad · ← → o toca la salida · V o ↶ dar la vuelta · espacio pausa</div></div>
+<div id="bot"><select id="irA"><option value="">Ir a…</option></select><button id="bPausa">Pausa</button><button id="bCam">Cámara: detrás</button></div>
+<div id="cruce"></div>
+<div id="estado"></div>
+<div id="mandos"><button id="mVuelta" title="Dar la vuelta (tecla V)">↶</button><button id="mIzq">◀</button><button id="mDer">▶</button><button id="mMenos">− km/h</button><button id="mMas">+ km/h</button></div>
+<script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+<script>
+(async function () {
+const RAIZ = 'terreno/';
+const M = await (await fetch(RAIZ + 'meta.json')).json();
+const RED = await (await fetch(RAIZ + 'red.json')).json();
+const CIMAS = await (await fetch(RAIZ + 'cimas.json')).json();
+const SUPC = { 0: 0xa8443a, 1: 0x4a5058, 2: 0xc9b99a, 3: 0x6e737a, 4: 0xb08a5a, 5: 0x4a5058 }, ANCHO = { 0: 1.4, 1: 3.4, 2: 2.0, 3: 3.4, 4: 1.8, 5: 3.4 };
+const SUPN = { 0: 'carril bici', 1: 'carretera', 2: 'paseo', 3: 'puente', 4: 'tierra', 5: 'paso inferior' };
+const ll2xy = (la, lo) => [(lo - M.origen[1]) * M.kx, (la - M.origen[0]) * M.ky];
+// ---------- rejillas de altura ----------
+// el terreno va en paquetes de 20 km (un .bin con varios PNG seguidos); se baja el paquete una vez y se cortan los trozos
+const DONDE = new Map(); for (const [paq, idx] of Object.entries(M.paquetes)) for (const [k, v] of Object.entries(idx)) DONDE.set(k, [paq, v[0], v[1]]);
+const PAQ = new Map();
+function paquete(nom) { if (!PAQ.has(nom)) { PAQ.set(nom, fetch(RAIZ + 'paq/' + nom).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)); if (PAQ.size > 16) PAQ.delete(PAQ.keys().next().value); } return PAQ.get(nom); }
+async function rejilla(clave) { const d = DONDE.get(clave); if (!d) return null; const buf = await paquete(d[0]); if (!buf) return null;
+  const bmp = await createImageBitmap(new Blob([buf.slice(d[1], d[1] + d[2])], { type: 'image/png' }));
+  const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
+  const px = g.getImageData(0, 0, c.width, c.height).data, h = new Float32Array(c.width * c.height);
+  for (let i = 0; i < h.length; i++) h[i] = (px[i * 4] * 65536 + px[i * 4 + 1] * 256 + px[i * 4 + 2]) / 256 - 32768; return { w: c.width, h: c.height, z: h }; }
+// ---------- carretera: segmentos repartidos por piezas de 4 km (para plegar el suelo y dibujar) ----------
+const SEGS = new Map(), PZ = 4000, MARG = 70;
+const A = RED.aristas.map((a, i) => { const D = [0]; for (let k = 1; k < a.p.length; k++) D.push(D[k - 1] + Math.hypot(a.p[k][0] - a.p[k - 1][0], a.p[k][1] - a.p[k - 1][1])); return { i, a: String(a.a), b: String(a.b), n: a.n || '', P: a.p, D, L: D[D.length - 1] }; });
+for (const e of A) { const P = e.P; for (let i = 0; i < P.length - 1; i++) { const s = [P[i][0], P[i][1], P[i][2], P[i + 1][0], P[i + 1][1], P[i + 1][2], ANCHO[P[i][3]] || 3, P[i][3]];
+    const x0 = Math.floor((Math.min(s[0], s[3]) - MARG) / PZ), x1 = Math.floor((Math.max(s[0], s[3]) + MARG) / PZ), y0 = Math.floor((Math.min(s[1], s[4]) - MARG) / PZ), y1 = Math.floor((Math.max(s[1], s[4]) + MARG) / PZ);
+    for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = gx + '_' + gy; if (!SEGS.has(k)) SEGS.set(k, []); SEGS.get(k).push(s); } } }
+// rejilla hash local por pieza, se crea al cargar la pieza
+const HLOC = new Map(), HC = 20;
+function hashPieza(k) { if (HLOC.has(k)) return HLOC.get(k); const H = new Map(); for (const s of (SEGS.get(k) || [])) {
+    const x0 = Math.floor((Math.min(s[0], s[3]) - MARG) / HC), x1 = Math.floor((Math.max(s[0], s[3]) + MARG) / HC), y0 = Math.floor((Math.min(s[1], s[4]) - MARG) / HC), y1 = Math.floor((Math.max(s[1], s[4]) + MARG) / HC);
+    for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const kk = gx * 100003 + gy; let L = H.get(kk); if (!L) H.set(kk, L = []); L.push(s); } }
+  HLOC.set(k, H); return H; }
+function carreteraCerca(x, y, sinPuente) { const k = Math.floor(x / PZ) + '_' + Math.floor(y / PZ); const L = hashPieza(k).get(Math.floor(x / HC) * 100003 + Math.floor(y / HC)); if (!L) return null; let best = null, bd = 1e9;
+  for (const s of L) { if (sinPuente && (s[7] === 3 || s[7] === 5)) continue; const dx = s[3] - s[0], dy = s[4] - s[1], l2 = dx * dx + dy * dy || 1; let t = ((x - s[0]) * dx + (y - s[1]) * dy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+    const d = Math.hypot(x - s[0] - dx * t, y - s[1] - dy * t); if (d < bd) { bd = d; best = { d, z: s[2] + (s[5] - s[2]) * t, w: s[6], sup: s[7] }; } } return best; }
+const TALUD = 14;
+function plegar(x, y, h) { let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
+  if (c.sup === 3) { const n = carreteraCerca(x, y, true); if (n && n.d < n.w + 1.2 + TALUD) c = n; else return Math.min(h, c.z - 4 + Math.max(0, c.d - c.w - 6) * 0.7); }
+  const nucleo = c.w + 1.2; if (c.d <= nucleo) return c.z - 0.12; if (c.d >= nucleo + TALUD) return h; let t = (c.d - nucleo) / TALUD; t = t * t * (3 - 2 * t); return (c.z - 0.12) * (1 - t) + h * t; }
+function plegarGrueso(x, y, h) { let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
+  if (c.sup === 3) { const n = carreteraCerca(x, y, true); if (n && n.d < n.w + 25) c = n; else return Math.min(h, c.z - 4 + Math.max(0, c.d - c.w - 25) * 0.5); }
+  return Math.min(plegar(x, y, h), c.z - 0.6 + Math.max(0, c.d - c.w - 25) * 0.5); }
+// ---------- escena ----------
+const ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(Math.min(2, devicePixelRatio)); ren.setSize(innerWidth, innerHeight); document.body.prepend(ren.domElement);
+const esc = new THREE.Scene(); esc.background = new THREE.Color(0x8fb8de); esc.fog = new THREE.Fog(0x8fb8de, 9000, 50000);
+const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.5, 80000);
+esc.add(new THREE.HemisphereLight(0xdfeeff, 0x4b5a3a, 0.9)); const sol = new THREE.DirectionalLight(0xfff2dd, 1.4); sol.position.set(-3000, 6000, 2500); esc.add(sol);
+addEventListener('resize', () => { ren.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); });
+function malla(nx, ny, f, offset, falda) { const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), idx = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const [x, y, h] = f(i, j), k = (j * nx + i) * 3; pos[k] = x; pos[k + 1] = h; pos[k + 2] = -y;
+    const t = Math.min(1, Math.max(0, (h - 500) / 1800)); col[k] = 0.36 + 0.30 * t; col[k + 1] = 0.45 + 0.20 * t; col[k + 2] = 0.27 + 0.33 * t; }
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i, b = a + 1, c = a + nx, d = c + 1; idx.push(a, b, c, b, d, c); }
+  const P2 = Array.from(pos), C2 = Array.from(col), borde = [];
+  for (let i = 0; i < nx; i++) borde.push(i); for (let j = 1; j < ny; j++) borde.push(j * nx + nx - 1); for (let i = nx - 2; i >= 0; i--) borde.push((ny - 1) * nx + i); for (let j = ny - 2; j > 0; j--) borde.push(j * nx);
+  const base = nx * ny, nb = borde.length;
+  borde.forEach(v => { P2.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); C2.push(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]); });
+  borde.forEach(v => { P2.push(pos[v * 3], pos[v * 3 + 1] - falda, pos[v * 3 + 2]); C2.push(col[v * 3], col[v * 3 + 1], col[v * 3 + 2]); });
+  for (let k = 0; k < nb; k++) { const a = base + k, b = base + (k + 1) % nb, a2 = base + nb + k, b2 = base + nb + (k + 1) % nb; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C2), 3)); g.setIndex(idx); g.computeVertexNormals();
+  { const nr = g.attributes.normal.array; borde.forEach((v, k) => { for (const w of [base + k, base + nb + k]) { nr[w * 3] = nr[v * 3]; nr[w * 3 + 1] = nr[v * 3 + 1]; nr[w * 3 + 2] = nr[v * 3 + 2]; } }); }
+  return new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: !!offset, polygonOffsetFactor: offset || 0, polygonOffsetUnits: (offset || 0) * 4 })); }
+function quitar(m) { if (!m || !m.isObject3D) return; esc.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+// ---------- gestor de terreno ----------
+const PLAN_MEDIO = new Set(M.medio.map(c => c[0] + '_' + c[1])), PLAN_CERCA = new Set(M.cerca.map(c => c[0] + '_' + c[1])), PLAN_LEJOS = new Set(M.lejos);
+const LEJ = new Map(), MED = new Map(), CER = new Map(), VIA = new Map();
+const medCargada = (x, y) => { const m = MED.get(Math.floor(x / PZ) + '_' + Math.floor(y / PZ)); return m && m !== 'cargando'; };
+async function cargarLejos(ix, iy) { const k = ix + '_' + iy; if (LEJ.has(k)) return; LEJ.set(k, 'cargando'); const g = await rejilla('l' + k); if (!g) { LEJ.set(k, 'nada'); return; } LEJ.set(k, { g, m: null }); hacerLejos(k); }
+function hacerLejos(k) { const o = LEJ.get(k); if (!o || !o.g) return; const [ix, iy] = k.split('_').map(Number); if (o.m) quitar(o.m);
+  o.m = malla(101, 101, (i, j) => { const x = ix * 20000 + i * 200, y = iy * 20000 + j * 200; let h = o.g.z[j * 101 + i];
+    if (medCargada(x, y)) { let dent = 1e9; const kx = Math.floor(x / PZ), ky = Math.floor(y / PZ), fx = x - kx * PZ, fy = y - ky * PZ;
+      if (!MED.get((kx - 1) + '_' + ky) || MED.get((kx - 1) + '_' + ky) === 'cargando') dent = Math.min(dent, fx); if (!MED.get((kx + 1) + '_' + ky) || MED.get((kx + 1) + '_' + ky) === 'cargando') dent = Math.min(dent, PZ - fx);
+      if (!MED.get(kx + '_' + (ky - 1)) || MED.get(kx + '_' + (ky - 1)) === 'cargando') dent = Math.min(dent, fy); if (!MED.get(kx + '_' + (ky + 1)) || MED.get(kx + '_' + (ky + 1)) === 'cargando') dent = Math.min(dent, PZ - fy);
+      if (dent > 200) h -= 60 * Math.min(1, (dent - 200) / 800); }
+    return [x, y, h]; }, 4, 80); esc.add(o.m); }
+let rehacerLejos = false;
+async function cargarMedio(ix, iy) { const k = ix + '_' + iy; if (MED.has(k) || !PLAN_MEDIO.has(k)) return; MED.set(k, 'cargando'); const g = await rejilla('m' + k); if (!g) { MED.delete(k); return; }
+  const grupo = new THREE.Group(); grupo.userData.trozos = new Map();
+  for (let cy = 0; cy < 4; cy++) for (let cx = 0; cx < 4; cx++) { const i0 = cx * 40, j0 = cy * 40;
+    const m = malla(41, 41, (i, j) => { const x = ix * PZ + (i0 + i) * 25, y = iy * PZ + (j0 + j) * 25; return [x, y, plegarGrueso(x, y, g.z[(j0 + j) * 161 + i0 + i])]; }, 2, 60);
+    const ck = (ix * 4 + cx) + '_' + (iy * 4 + cy); grupo.add(m); grupo.userData.trozos.set(ck, m); if (CER.get(ck) && CER.get(ck).isMesh) m.visible = false; }
+  esc.add(grupo); MED.set(k, grupo); hacerVia(k); rehacerLejos = true; }
+async function cargarCerca(ix, iy) { const k = ix + '_' + iy; if (CER.has(k) || !PLAN_CERCA.has(k)) return; CER.set(k, 'cargando'); const g = await rejilla('c' + k); if (!g) { CER.delete(k); return; }
+  const m = malla(201, 201, (i, j) => { const x = ix * 1000 + i * 5, y = iy * 1000 + j * 5; return [x, y, plegar(x, y, g.z[j * 201 + i])]; }, 0, 40);
+  esc.add(m); CER.set(k, m); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = false; } }
+// carretera de una pieza de 4 km
+function hacerVia(k) { const [ix, iy] = k.split('_').map(Number), x0 = ix * PZ, y0 = iy * PZ, dentro = (x, y) => x >= x0 - 6 && x < x0 + PZ + 6 && y >= y0 - 6 && y < y0 + PZ + 6;
+  const pos = [], col = [], idx = [], grupo = new THREE.Group();
+  for (const e of A) { const P = e.P; let tira = []; const cerrar = () => { if (tira.length > 1) { const base = pos.length / 3;
+        tira.forEach(([p, nx, ny], i) => { const c = new THREE.Color(SUPC[p[3]] ?? 0x4a5058); pos.push(p[0] + nx, p[2] + 0.03, -(p[1] + ny), p[0] - nx, p[2] + 0.03, -(p[1] - ny)); col.push(c.r, c.g, c.b, c.r, c.g, c.b); if (i < tira.length - 1) { const q = base + i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }); } tira = []; };
+    for (let i = 0; i < P.length; i++) { const p = P[i]; if (!dentro(p[0], p[1])) { cerrar(); continue; }
+      const q = P[Math.min(P.length - 1, i + 1)], o = P[Math.max(0, i - 1)]; let dx = q[0] - o[0], dy = q[1] - o[1]; const l = Math.hypot(dx, dy) || 1, w = ANCHO[p[3]] || 3; tira.push([p, -dy / l * w, dx / l * w]); }
+    cerrar(); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+  grupo.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })));
+  const mat = new THREE.MeshLambertMaterial({ color: 0x4a5058, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -12 });
+  for (const [nk, o] of NUDOS) if (o.n >= 2 && o.x >= x0 && o.x < x0 + PZ && o.y >= y0 && o.y < y0 + PZ) { const cg = new THREE.CircleGeometry(o.w + 0.6, 28); cg.rotateX(-Math.PI / 2); const m = new THREE.Mesh(cg, mat); m.position.set(o.x, o.z + 0.035, -o.y); grupo.add(m); }
+  esc.add(grupo); VIA.set(k, grupo); }
+const NUDOS = new Map(); for (const a of RED.aristas) for (const [k, i] of [[a.a, 0], [a.b, a.p.length - 1]]) { const p = a.p[i], w = ANCHO[p[3]] || 3, o = NUDOS.get(String(k)); if (!o) NUDOS.set(String(k), { x: p[0], y: p[1], z: p[2], w, n: 1 }); else { o.n++; if (w > o.w) o.w = w; } }
+let ocupado = false;
+async function gestionar(x, y) { if (ocupado) return; ocupado = true;
+  try {
+    const cx = Math.floor(x / 1000), cy = Math.floor(y / 1000), colc = [];
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) colc.push([Math.hypot(dx, dy), cx + dx, cy + dy]); colc.sort((a, b) => a[0] - b[0]);
+    for (const [, a, b] of colc) await cargarCerca(a, b);
+    const mx = Math.floor(x / PZ), my = Math.floor(y / PZ), cola = [];
+    for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) cola.push([Math.hypot(dx, dy), mx + dx, my + dy]); cola.sort((a, b) => a[0] - b[0]);
+    let n = 0; for (const [d, a, b] of cola) if (!MED.has(a + '_' + b) && PLAN_MEDIO.has(a + '_' + b)) { await cargarMedio(a, b); if (++n >= (d < 1.5 ? 2 : 1)) break; }
+    const lx = Math.floor(x / 20000), ly = Math.floor(y / 20000), coll = [];
+    for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (PLAN_LEJOS.has((lx + dx) + '_' + (ly + dy)) && !LEJ.has((lx + dx) + '_' + (ly + dy))) coll.push([Math.hypot(dx, dy), lx + dx, ly + dy]);
+    coll.sort((a, b) => a[0] - b[0]); for (const [, a, b] of coll.slice(0, 3)) await cargarLejos(a, b);
+    // soltar lo lejano
+    for (const [k, m] of CER) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * 1000 + 500 - x, iy * 1000 + 500 - y) > 2600) { quitar(m); CER.delete(k); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = true; } } }
+    for (const [k, m] of MED) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * PZ + 2000 - x, iy * PZ + 2000 - y) > 14000) { quitar(m); MED.delete(k); quitar(VIA.get(k)); VIA.delete(k); HLOC.delete(k); rehacerLejos = true; } }
+    for (const [k, o] of LEJ) { if (!o || !o.m) continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * 20000 + 10000 - x, iy * 20000 + 10000 - y) > 90000) { quitar(o.m); LEJ.delete(k); } }
+    if (rehacerLejos) { rehacerLejos = false; for (const k of LEJ.keys()) hacerLejos(k); }
+    document.getElementById('estado').textContent = 'terreno: ' + [...CER.values()].filter(m => m.isMesh).length + ' cerca · ' + [...MED.values()].filter(m => m.isObject3D).length + ' medio · ' + [...LEJ.values()].filter(o => o && o.m).length + ' lejos';
+  } finally { ocupado = false; } }
+// bola
+const bola = new THREE.Mesh(new THREE.SphereGeometry(0.6, 20, 14), new THREE.MeshLambertMaterial({ color: 0xf85149 })); esc.add(bola);
+// ---------- grafo y movimiento ----------
+const N = new Map(); for (const e of A) for (const [k, dir] of [[e.a, 1], [e.b, -1]]) { if (!N.has(k)) N.set(k, []); N.get(k).push({ e, dir }); }
+function punto(e, d) { d = Math.max(0, Math.min(e.L, d)); let lo = 1, hi = e.D.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (e.D[m] < d) lo = m + 1; else hi = m; } const k = Math.max(1, lo);
+  const f = (d - e.D[k - 1]) / ((e.D[k] - e.D[k - 1]) || 1), p = e.P[k - 1], q = e.P[k]; return { x: p[0] + (q[0] - p[0]) * f, y: p[1] + (q[1] - p[1]) * f, z: p[2] + (q[2] - p[2]) * f, s: p[3] }; }
+const B = { e: A[0], dir: 1, d: 0, v: 40 / 3.6, pausa: false, sel: 0, ops: [], km: 0 };
+const RASTRO = [], CAM = { pos: new THREE.Vector3(), mira: new THREE.Vector3(), ok: false };
+function ponerEn(la, lo) { const [X, Y] = ll2xy(la, lo); let m = null, md = 1e18, mdd = 0;
+  for (const e of A) for (let k = 0; k < e.P.length; k += 2) { const d = Math.hypot(e.P[k][0] - X, e.P[k][1] - Y); if (d < md) { md = d; m = e; mdd = e.D[k]; } }
+  B.e = m; B.d = mdd; B.dir = 1; B.sel = -1; RASTRO.length = 0; CAM.ok = false; }
+const rumbo = (e, d, dir) => { const a = punto(e, d), b = punto(e, d + dir * 12); return Math.atan2(b.y - a.y, b.x - a.x); };
+function opciones() { const nodo = B.dir > 0 ? B.e.b : B.e.a, L = B.dir > 0 ? B.e.L : 0, r0 = rumbo(B.e, L - B.dir * 15, B.dir);
+  const ops = (N.get(nodo) || []).filter(s => !(s.e === B.e && s.dir === -B.dir)).map(s => { let g = rumbo(s.e, s.dir > 0 ? 0 : s.e.L, s.dir) - r0; while (g > Math.PI) g -= 2 * Math.PI; while (g < -Math.PI) g += 2 * Math.PI; return { s, g }; });
+  ops.sort((p, q) => q.g - p.g); return ops; }
+const giro = g => { const a = Math.abs(g) * 180 / Math.PI; if (a < 25) return 'recto'; const l = g > 0 ? 'izquierda' : 'derecha'; return a > 120 ? 'media vuelta ' + l : a > 60 ? l : 'suave ' + l; };
+function avanzar(dt) { if (B.pausa) return; let mv = B.v * dt;
+  while (mv > 0) { const queda = B.dir > 0 ? B.e.L - B.d : B.d; if (mv < queda) { B.d += B.dir * mv; B.km += mv; break; } B.d += B.dir * queda; B.km += queda; mv -= queda;
+    const o = opciones(); if (!o.length) { B.dir = -B.dir; continue; } const el = o[Math.max(0, Math.min(B.sel, o.length - 1))]; B.e = el.s.e; B.dir = el.s.dir; B.d = B.dir > 0 ? 0 : B.e.L; B.sel = -1; }
+  B.ops = opciones(); B.falta = B.dir > 0 ? B.e.L - B.d : B.d;
+  if (B.sel < 0 || B.sel >= B.ops.length) { let m = 0; B.ops.forEach((p, k) => { if (Math.abs(p.g) < Math.abs(B.ops[m].g)) m = k; }); B.sel = m; } }
+function darVuelta() { B.dir = -B.dir; B.sel = -1; B.ops = []; RASTRO.length = 0; }
+addEventListener('keydown', ev => { if (ev.key === 'ArrowUp') B.v = Math.min(120 / 3.6, B.v + 5 / 3.6); else if (ev.key === 'ArrowDown') B.v = Math.max(0, B.v - 5 / 3.6);
+  else if (ev.key === 'ArrowLeft') B.sel = Math.max(0, B.sel - 1); else if (ev.key === 'ArrowRight') B.sel = Math.min(B.ops.length - 1, B.sel + 1);
+  else if (ev.key === 'v' || ev.key === 'V') darVuelta(); else if (ev.key === ' ') B.pausa = !B.pausa; else return; ev.preventDefault(); });
+document.getElementById('mVuelta').onclick = darVuelta;
+document.getElementById('mIzq').onclick = () => B.sel = Math.max(0, B.sel - 1); document.getElementById('mDer').onclick = () => B.sel = Math.min(B.ops.length - 1, B.sel + 1);
+document.getElementById('mMas').onclick = () => B.v = Math.min(120 / 3.6, B.v + 10 / 3.6); document.getElementById('mMenos').onclick = () => B.v = Math.max(0, B.v - 10 / 3.6);
+document.getElementById('bPausa').onclick = () => B.pausa = !B.pausa;
+let camModo = 0; document.getElementById('bCam').onclick = ev => { camModo = (camModo + 1) % 3; ev.target.textContent = 'Cámara: ' + ['detrás', 'ojos', 'alta'][camModo]; };
+document.getElementById('cruce').addEventListener('pointerdown', ev => { const o = ev.target.closest('.op'); if (o) B.sel = +o.dataset.k; });
+const SITIOS = [['Sol (Madrid)', 40.4169, -3.7035], ['Casa de Campo', 40.4180, -3.7480], ['Rascafría', 40.9046, -3.8792], ['Puerto de la Morcuera', 40.8282, -3.8319], ['Puerto de Cotos', 40.8233, -3.9624],
+  ['Puerto de Navacerrada', 40.7889, -4.0036], ['Puerto de Canencia', 40.8689, -3.7638], ['Sigüenza', 41.0686, -2.6403], ['Atienza', 41.1987, -2.8714], ['Medinaceli', 41.1720, -2.4337], ['Morata de Tajuña', 40.2263, -3.4339], ['Riaza', 41.2795, -3.4775]];
+const sel = document.getElementById('irA'); SITIOS.forEach(([n], i) => { const o = document.createElement('option'); o.value = i; o.textContent = n; sel.appendChild(o); });
+sel.onchange = () => { if (sel.value === '') return; const s = SITIOS[+sel.value]; ponerEn(s[1], s[2]); sel.value = ''; };
+// ---------- carteles ----------
+const CART = CIMAS.map(c => { const el = document.createElement('div'); el.className = 'cartel' + (c[4] === 'puerto' ? ' puerto' : ''); el.textContent = c[0] + ', ' + c[1].toLocaleString('es-ES') + ' m'; document.getElementById('carteles').appendChild(el);
+  return { c, el, v: new THREE.Vector3(c[2], c[1] + 25, -c[3]) }; });
+const ray = new THREE.Raycaster();
+function carteles() { const cp = cam.position; const terr = [];
+  for (const m of CER.values()) if (m && m.isMesh) terr.push(m); for (const g of MED.values()) if (g && g.isObject3D) terr.push(...g.children); for (const o of LEJ.values()) if (o && o.m) terr.push(o.m);
+  for (const k of CART) { const dist = Math.hypot(k.c[2] - cp.x, k.c[3] + cp.z), lim = k.c[4] === 'puerto' ? 3000 : 30000; let ver = dist < lim && dist > 150, p;
+    if (ver) { p = k.v.clone().project(cam); ver = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05; }
+    if (ver) { const dv = k.v.clone().sub(cp), L = dv.length(); ray.set(cp, dv.normalize()); ray.far = L - 60; ver = !ray.intersectObjects(terr.filter(o => o.visible), false).length; }
+    if (ver) { k.el.style.left = ((p.x + 1) / 2 * innerWidth) + 'px'; k.el.style.top = ((1 - p.y) / 2 * innerHeight - 14) + 'px'; }
+    k.el.style.display = ver ? 'block' : 'none'; } }
+// ---------- bucle ----------
+ponerEn(40.9046, -3.8792); document.getElementById('carga').remove();
+let t0 = performance.now(), tg = 0, tcart = 0;
+function bucle(t) { const dt = Math.min(0.1, (t - t0) / 1000); t0 = t; avanzar(dt);
+  const p = punto(B.e, B.d), q = punto(B.e, B.d + B.dir * 8), r = Math.atan2(q.y - p.y, q.x - p.x); bola.position.set(p.x, p.z + 0.6, -p.y);
+  if (!(window.__t3 && window.__t3.camFija)) {
+    const ult = RASTRO[RASTRO.length - 1]; if (!ult || Math.hypot(ult.x - p.x, ult.y - p.y) > 1) { RASTRO.push({ x: p.x, y: p.y, z: p.z }); if (RASTRO.length > 400) RASTRO.shift(); }
+    const back = [9, 0.1, 40][camModo], alto = [3.2, 1.6, 18][camModo]; let ob = { x: p.x - Math.cos(r) * back, y: p.y - Math.sin(r) * back, z: p.z }, acc = 0;
+    for (let k = RASTRO.length - 1; k > 0 && camModo !== 1; k--) { const a = RASTRO[k], b2 = RASTRO[k - 1], l = Math.hypot(a.x - b2.x, a.y - b2.y); if (acc + l >= back) { const f = (back - acc) / l; ob = { x: a.x + (b2.x - a.x) * f, y: a.y + (b2.y - a.y) * f, z: a.z + (b2.z - a.z) * f }; break; } acc += l; }
+    const objetivo = new THREE.Vector3(camModo === 1 ? p.x : ob.x, (camModo === 1 ? p.z : Math.max(ob.z, p.z)) + alto, camModo === 1 ? -p.y : -ob.y);
+    const pa = punto(B.e, B.d + B.dir * 30), mira = new THREE.Vector3(pa.x, pa.z + (camModo === 2 ? 0 : 1.2), -pa.y);
+    if (!CAM.ok || CAM.pos.distanceTo(objetivo) > 200) { CAM.pos.copy(objetivo); CAM.mira.copy(mira); CAM.ok = true; } else { CAM.pos.lerp(objetivo, 1 - Math.exp(-dt * 5)); CAM.mira.lerp(mira, 1 - Math.exp(-dt * 3.5)); }
+    cam.position.copy(CAM.pos); cam.lookAt(CAM.mira); }
+  if (t - tg > 400) { tg = t; gestionar(p.x, p.y); }
+  if (t - tcart > 300) { tcart = t; carteles(); }
+  const pend = (q.z - p.z) / 8 * 100;
+  document.getElementById('calle').textContent = B.e.n || '(sin nombre)';
+  document.getElementById('dat').innerHTML = (B.v * 3.6).toFixed(0) + ' km/h · ' + SUPN[p.s] + '<br>altura ' + p.z.toFixed(0) + ' m · pendiente ' + (pend >= 0 ? '+' : '') + pend.toFixed(1) + ' %<br>' + (B.km / 1000).toFixed(2) + ' km';
+  const cr = document.getElementById('cruce');
+  if (B.ops.length > 1 && B.falta < 250) { cr.style.display = 'block'; cr.innerHTML = '<div class="sub">Cruce a ' + B.falta.toFixed(0) + ' m</div>' + B.ops.map((o, k) => '<span class="op' + (k === B.sel ? ' sel' : '') + '" data-k="' + k + '">' + giro(o.g) + '<br><span class="sub">' + (o.s.e.n || 'sin nombre') + '</span></span>').join(''); }
+  else cr.style.display = 'none';
+  ren.render(esc, cam); requestAnimationFrame(bucle); }
+requestAnimationFrame(bucle);
+window.__t3 = { darVuelta, B, A, ponerEn, cam, esc, CER, MED, LEJ, VIA, punto, ray, M, gestionar, ll2xy };
+})();
+</script></body></html>
