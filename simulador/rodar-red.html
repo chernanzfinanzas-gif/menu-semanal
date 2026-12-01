@@ -23,10 +23,10 @@ button,select{background:#21262dee;color:#e6edf3;border:1px solid #30363d;border
 <div id="carga">Cargando la red…</div>
 <script>window.onerror=(m,u,l)=>{const c=document.getElementById("carga");if(c)c.innerHTML="No se pudo arrancar:<br>"+m+"<br><small>línea "+l+"</small>";};window.onunhandledrejection=e=>{const c=document.getElementById("carga");if(c&&location.protocol==="file:")return;if(c)c.innerHTML="No se pudo cargar:<br>"+((e.reason&&e.reason.message)||e.reason);};if(location.protocol==="file:")addEventListener("DOMContentLoaded",()=>{document.getElementById("carga").innerHTML="Esta página no funciona abierta con doble clic desde la carpeta.<br>Ábrela desde la web: …/simulador/rodar-red.html";});</script>
 <div id="carteles"></div>
-<div id="hud"><div class="sub">Rodar en la red · prueba P1c</div><div><b id="calle">—</b></div><div id="gran"><div><span id="gW">–</span><small>vatios</small></div><div><span id="gV">0</span><small>km/h</small></div><div><span id="gP">0</span><small>% pend.</small></div><div><span id="gH">–</span><small>ppm</small></div><div><span id="gC">–</span><small>rpm</small></div></div><div id="dat"></div>
+<div id="hud"><div class="sub">Rodar en la red · prueba P1e</div><div><b id="calle">—</b></div><div id="gran"><div><span id="gW">–</span><small>vatios</small></div><div><span id="gV">0</span><small>km/h</small></div><div><span id="gP">0</span><small>% pend.</small></div><div><span id="gH">–</span><small>ppm</small></div><div><span id="gC">–</span><small>rpm</small></div></div><div id="dat"></div>
 <div class="sub" id="ayuda">Sin bici: ↑ ↓ vatios de prueba · ← → o toca la salida · V o ↶ dar la vuelta · espacio pausa</div></div>
 <div id="bot"><select id="irA"><option value="">Ir a…</option></select><button id="bPausa">Pausa</button><button id="bCam">Cámara: detrás</button></div>
-<div id="apar"><button id="bBici">🚲 Conectar bici</button><span id="eBici" class="sub no">bici sin conectar</span><button id="bPulso">❤ Conectar pulso</button><span id="ePulso" class="sub no">pulso sin conectar</span></div>
+<div id="apar"><button id="bBici">🚲 Conectar bici</button><span id="eBici" class="sub no">bici sin conectar</span><button id="bPulso">❤ Conectar pulso</button><span id="ePulso" class="sub no">pulso sin conectar</span><span class="sub">tu peso <input id="pesoIn" type="number" step="0.1" min="30" max="200" style="width:70px;font-size:15px;background:#0d1117;color:#e6edf3;border:1px solid #30363d;border-radius:6px;padding:3px"> kg</span></div>
 <div id="cruce"></div>
 <div id="estado"></div>
 <div id="mandos"><button id="mVuelta" title="Dar la vuelta (tecla V)">↶</button><button id="mIzq">◀</button><button id="mDer">▶</button><button id="mMenos">− 10 W</button><button id="mMas">+ 10 W</button></div>
@@ -163,11 +163,12 @@ function punto(e, d) { d = Math.max(0, Math.min(e.L, d)); let lo = 1, hi = e.D.l
 const B = { e: A[0], dir: 1, d: 0, v: 0, pausa: false, sel: 0, ops: [], km: 0 };
 
 // ---------- física y aparatos (tomado del simulador v399) ----------
-const PESO_BASCULA = (window.PESO_APP && PESO_APP.carlos && PESO_APP.carlos.kg > 30) ? +PESO_APP.carlos.kg : null; let PESO = PESO_BASCULA || 80, ORIGEN_PESO = PESO_BASCULA ? 'báscula' : 'provisional, sin bici';
+const PESO_BASCULA = (window.PESO_APP && PESO_APP.carlos && PESO_APP.carlos.kg > 30) ? +PESO_APP.carlos.kg : null; let PESO_ESCRITO = null; try { const v = +localStorage.getItem('rodar-red-peso'); if (v > 30) PESO_ESCRITO = v; } catch (e) {}
+let PESO = PESO_ESCRITO || PESO_BASCULA || 80, ORIGEN_PESO = PESO_ESCRITO ? 'escrito por ti' : PESO_BASCULA ? 'báscula' : 'provisional, sin bici';
 const ALT = (window.PESO_APP && PESO_APP.carlos && PESO_APP.carlos.altura || 178) / 100;
 const cdaDe = (hM, kg) => 0.88 * (0.0267 * Math.pow(hM, 0.725) * Math.pow(kg, 0.425) + 0.1674);
 const CRR = { 0: 0.004, 1: 0.004, 2: 0.005, 3: 0.004, 4: 0.010, 5: 0.004 };
-const F = { m: PESO + 9, cda: cdaDe(ALT, PESO), prueba: 150, w: 0, c: null, p: null, tW: 0, tP: 0, pend: 0, crr: 0.004, subida: 0, t: 0, ctrl: null, cola: Promise.resolve(), pesoBici: null, env: { g: null, crr: null, t: 0 } };
+const F = { m: PESO + 9, cda: cdaDe(ALT, PESO), prueba: 150, w: 0, c: null, p: null, tW: 0, tP: 0, pend: 0, crr: 0.004, subida: 0, t: 0, ctrl: null, cola: Promise.resolve(), pesoBici: null, resp: {}, nResp: {}, env: { g: null, crr: null, t: 0 } };
 const bici = () => F.ctrl && performance.now() - F.tW < 3000;
 // pendiente suavizada: 20 m hacia delante menos 20 m hacia atrás, en el sentido de la marcha
 function pendiente() { const a = punto(B.e, B.d - B.dir * 20), b = punto(B.e, B.d + B.dir * 20), L = Math.min(40, B.dir > 0 ? Math.min(B.d, 20) + Math.min(B.e.L - B.d, 20) : Math.min(B.e.L - B.d, 20) + Math.min(B.d, 20));
@@ -186,9 +187,11 @@ async function conectarBici() { try { est('eBici', 'buscando…');
     dev.addEventListener('gattserverdisconnected', () => { F.ctrl = null; est('eBici', 'se desconectó'); });
     const srv = await dev.gatt.connect(), ftms = await srv.getPrimaryService(S_.FTMS), d = await ftms.getCharacteristic(C_.DATOS);
     await d.startNotifications(); d.addEventListener('characteristicvaluechanged', e => leerDatos(e.target.value));
-    const cp = await ftms.getCharacteristic(C_.CP); await cp.startNotifications(); F.ctrl = cp; mandar([0x00]);
+    const cp = await ftms.getCharacteristic(C_.CP); await cp.startNotifications();
+    cp.addEventListener('characteristicvaluechanged', e => { const b = new Uint8Array(e.target.value.buffer); if (b[0] !== 0x80) return; F.resp[b[1]] = b[2]; F.nResp[b[1]] = (F.nResp[b[1]] || 0) + 1; });
+    F.ctrl = cp; mandar([0x00]); mandar([0x07]);
     try { const pc = await (await srv.getPrimaryService(0x181C)).getCharacteristic(0x2A98); F.pesoBici = (await pc.readValue()).getUint16(0, true) * 0.005; } catch (e) { F.pesoBici = null; }
-    if (!PESO_BASCULA && F.pesoBici > 30) { PESO = F.pesoBici - 9; F.m = F.pesoBici; F.cda = cdaDe(ALT, PESO); ORIGEN_PESO = 'el guardado en la bici'; }
+    if (!PESO_ESCRITO && !PESO_BASCULA && F.pesoBici > 30) { PESO = F.pesoBici - 9; F.m = F.pesoBici; F.cda = cdaDe(ALT, PESO); ORIGEN_PESO = 'el guardado en la bici'; }
     F.env.t = 0; est('eBici', (dev.name || 'bici') + ' conectada' + (F.pesoBici ? ' · guarda ' + F.pesoBici.toFixed(1).replace('.', ',') + ' kg' : ''), true);
     document.getElementById('ayuda').textContent = '← → o toca la salida · V o ↶ dar la vuelta · espacio pausa'; }
   catch (e) { est('eBici', e.name === 'NotFoundError' ? 'cancelado' : 'error: ' + e.message); } }
@@ -197,9 +200,11 @@ async function conectarPulso() { try { est('ePulso', 'buscando…');
     const h = await (await (await dev.gatt.connect()).getPrimaryService(S_.HR)).getCharacteristic(C_.HR); await h.startNotifications();
     h.addEventListener('characteristicvaluechanged', e => { const dv = e.target.value; F.p = (dv.getUint8(0) & 1) ? dv.getUint16(1, true) : dv.getUint8(1); F.tP = performance.now(); });
     est('ePulso', (dev.name || 'pulso') + ' conectado', true); } catch (e) { est('ePulso', e.name === 'NotFoundError' ? 'cancelado' : 'error: ' + e.message); } }
+const pIn = document.getElementById('pesoIn'); pIn.value = PESO.toFixed(1);
+pIn.onchange = () => { const v = parseFloat(String(pIn.value).replace(',', '.')); if (!(v > 30 && v < 200)) { pIn.value = PESO.toFixed(1); return; } PESO_ESCRITO = PESO = v; F.m = v + 9; F.cda = cdaDe(ALT, v); ORIGEN_PESO = 'escrito por ti'; F.env.t = 0; try { localStorage.setItem('rodar-red-peso', String(v)); } catch (e) {} pIn.blur(); };
 document.getElementById('bBici').onclick = conectarBici; document.getElementById('bPulso').onclick = conectarPulso;
 // a la bici: pendiente (escalada a tu peso si la bici guarda otro) y rodadura del firme; sólo si cambia o cada 5 s
-function aBici(t) { if (!F.ctrl) return; const fp = F.pesoBici && PESO_BASCULA ? (PESO + 9) / F.pesoBici : 1, g = Math.round((B.pausa ? 0 : F.pend) * 10) / 10, cr = Math.round(F.crr * 10000);
+function aBici(t) { if (!F.ctrl) return; const fp = F.pesoBici && (PESO_BASCULA || PESO_ESCRITO) ? (PESO + 9) / F.pesoBici : 1, g = Math.round((B.pausa ? 0 : F.pend) * 10) / 10, cr = Math.round(F.crr * 10000);
   if (F.env.g !== null && Math.abs(g - F.env.g) < 0.1 && cr === F.env.crr && t - F.env.t < 5000) return;
   F.env = { g, crr: cr, t }; const gg = Math.round(g * fp * 100); mandar([0x11, 0, 0, gg & 0xff, (gg >> 8) & 0xff, Math.min(255, cr), 51]); }
 const fmt = s => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(x).padStart(2, '0'); };
@@ -276,7 +281,7 @@ function bucle(t) { const dt = Math.min(0.1, (t - t0) / 1000); t0 = t; if (!B.pa
   document.getElementById('gW').textContent = bici() ? F.w : (F.ctrl ? '–' : F.prueba); document.getElementById('gV').textContent = (B.v * 3.6).toFixed(1).replace('.', ','); document.getElementById('gP').textContent = (pend >= 0 ? '' : '−') + Math.abs(pend).toFixed(1).replace('.', ',');
   document.getElementById('gH').textContent = ahoraT - F.tP < 5000 ? F.p : '–'; document.getElementById('gC').textContent = bici() && F.c != null ? F.c : '–';
   document.getElementById('calle').textContent = B.e.n || '(sin nombre)';
-  document.getElementById('dat').innerHTML = SUPN[p.s] + ' · altura ' + p.z.toFixed(0) + ' m<br>' + (B.km / 1000).toFixed(2).replace('.', ',') + ' km · ' + fmt(F.t) + ' · ' + Math.round(F.subida) + ' m de subida<br><span class="sub">peso ' + PESO.toFixed(1).replace('.', ',') + ' kg (' + ORIGEN_PESO + ')</span>' + (bici() ? '' : '<br><span class="sub">vatios de prueba (sin bici)</span>');
+  document.getElementById('dat').innerHTML = SUPN[p.s] + ' · altura ' + p.z.toFixed(0) + ' m<br>' + (B.km / 1000).toFixed(2).replace('.', ',') + ' km · ' + fmt(F.t) + ' · ' + Math.round(F.subida) + ' m de subida' + (F.ctrl ? '<br><span class="sub">bici: control ' + (F.resp[0] === 1 ? '✓' : F.resp[0] != null ? '✗ (' + F.resp[0] + ')' : '…') + ' · empezar ' + (F.resp[7] === 1 ? '✓' : F.resp[7] != null ? '✗ (' + F.resp[7] + ')' : '…') + ' · pendiente ' + (F.resp[0x11] === 1 ? '✓' : F.resp[0x11] != null ? '✗ (' + F.resp[0x11] + ')' : '…') + ' (' + (F.nResp[0x11] || 0) + ' órdenes, última ' + (F.env.g ?? '–') + ' %)</span>' : '') + '<br><span class="sub">peso ' + PESO.toFixed(1).replace('.', ',') + ' kg (' + ORIGEN_PESO + ')</span>' + (bici() ? '' : '<br><span class="sub">vatios de prueba (sin bici)</span>');
   const cr = document.getElementById('cruce');
   if (B.ops.length > 1 && B.falta < 250) { cr.style.display = 'block'; cr.innerHTML = '<div class="sub">Cruce a ' + B.falta.toFixed(0) + ' m</div>' + B.ops.map((o, k) => '<span class="op' + (k === B.sel ? ' sel' : '') + '" data-k="' + k + '">' + giro(o.g) + '<br><span class="sub">' + (o.s.e.n || 'sin nombre') + '</span></span>').join(''); }
   else cr.style.display = 'none';
