@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R10 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R11 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -11724,7 +11724,7 @@ async function construir3D(){
     }
     // postes de km y arco en la meta
     const blanco = new THREE.MeshLambertMaterial({ color: 0xf2f2f2 }), rojo = new THREE.MeshLambertMaterial({ color: 0xda3633 });
-    if (capaOn('senales') && !(v3.senCel && v3.senCel.size)) for (let km = 1000; km < ruta.total - 200; km += 1000) {   /* v268: con señales fijas, los km son los de cada carretera (en los cuadrados) */
+    if (capaOn('senales') && (esC5 || !(v3.senCel && v3.senCel.size))) for (let km = 1000;   /* R11 (Carlos: «no veo hitos kilométricos»): en el mundo C5, siempre los propios */ km < ruta.total - 200; km += 1000) {   /* v268: con señales fijas, los km son los de cada carretera (en los cuadrados) */
       const i = Math.round(km / 10), v = via[i], a = via[Math.max(0, i - 2)], b = via[Math.min(via.length - 1, i + 2)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1;
       const ox = -(b.z - a.z) / L * 5, oz = (b.x - a.x) / L * 5;
       // v139 (Carlos: «más pequeños y como los miliares de las carreteras antiguas»): hito de piedra blanco con cabeza verde, placa y número
@@ -12463,7 +12463,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R10</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R11</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

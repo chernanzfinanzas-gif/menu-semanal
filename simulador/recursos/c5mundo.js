@@ -31,6 +31,47 @@ window.C5 = (function () {
       const px = s[0] + dx * t, py = s[1] + dy * t, d = Math.hypot(X - px, Y - py); if (d < bd) { bd = d; best = [px, py, s[2] + (s[5] - s[2]) * t]; } }
     if (!best) return null; const [a, b] = C.ll(best[0], best[1]); return { lat: a, lon: b, ele: best[2], d: bd }; };
   C.alturaEn = (la, lo) => { if (!M) return null; const X = (lo - M.origen[1]) * M.kx, Y = (la - M.origen[0]) * M.ky, c = carreteraCerca(X, Y); return c && c.d < 2.5 ? c.z : null; };
+  // ---- agua (R11): láminas con su nivel IGN y cauces con ancho y fondo; por piezas de 20 km ----
+  const AG = { indice: null, piezas: new Map(), lam: new Map(), porPieza: new Map(), dibujadas: new Map(), mat: null, matR: null };
+  async function aguaIndice() { if (AG.indice) return AG.indice; try { AG.indice = new Set(await (await fetch(RAIZ + 'agua/indice.json')).json()); } catch (e) { AG.indice = new Set(); } return AG.indice; }
+  function aguaPieza(k) { if (AG.piezas.has(k)) return AG.piezas.get(k); const pr = (async () => { const ind = await aguaIndice(); if (!ind.has(k)) return null;
+      try { const d = await (await fetch(RAIZ + 'agua/' + k + '.json')).json();
+        for (const l of d.laminas) if (!AG.lam.has(l.id)) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of l.p) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } l.bb = [x0, y0, x1, y1]; AG.lam.set(l.id, l); }
+        for (const c of d.cauces) if (!AG.lam.has(c.id)) AG.lam.set(c.id, c);
+        return d; } catch (e) { return null; } })(); AG.piezas.set(k, pr); return pr; }
+  async function aguaZona(x, y) { const L = 20000, a = Math.floor(x / L), b = Math.floor(y / L), esp = []; for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) esp.push(aguaPieza((a + dx) + '_' + (b + dy))); await Promise.all(esp); }
+  // índice por pieza de 4 km: láminas que la tocan y tramos de cauce en celdas de 25 m
+  function aguaDe(k) { if (AG.porPieza.has(k)) return AG.porPieza.get(k); const [ix, iy] = k.split('_').map(Number), x0 = ix * PZ - 60, y0 = iy * PZ - 60, x1 = (ix + 1) * PZ + 60, y1 = (iy + 1) * PZ + 60;
+    const lam = [], celdas = new Map(), CC = 25;
+    for (const o of AG.lam.values()) { if (o.bb) { if (o.bb[2] < x0 || o.bb[0] > x1 || o.bb[3] < y0 || o.bb[1] > y1) continue; lam.push(o); continue; }
+      const P = o.p; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; if (Math.max(a[0], b[0]) < x0 || Math.min(a[0], b[0]) > x1 || Math.max(a[1], b[1]) < y0 || Math.min(a[1], b[1]) > y1) continue;
+        const sg = [a[0], a[1], a[2], b[0], b[1], b[2], o.w], m = o.w + 10;
+        for (let gx = Math.floor((Math.min(a[0], b[0]) - m) / CC); gx <= Math.floor((Math.max(a[0], b[0]) + m) / CC); gx++) for (let gy = Math.floor((Math.min(a[1], b[1]) - m) / CC); gy <= Math.floor((Math.max(a[1], b[1]) + m) / CC); gy++) { const kk = gx * 100003 + gy; let Lc = celdas.get(kk); if (!Lc) celdas.set(kk, Lc = []); Lc.push(sg); } } }
+    const o = { lam, celdas }; AG.porPieza.set(k, o); return o; }
+  function dentroPol(x, y, P) { let d = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) d = !d; } return d; }
+  function enLamina(x, y, l) { if (x < l.bb[0] || x > l.bb[2] || y < l.bb[1] || y > l.bb[3] || !dentroPol(x, y, l.p)) return false; for (const h of (l.h || [])) if (dentroPol(x, y, h)) return false; return true; }
+  // el terreno bajo el agua: dentro de una lámina, 0,8 m bajo su nivel; en un cauce, 0,4 m bajo su fondo (con talud de 8 m)
+  function plegarAgua(x, y, h) { const W = aguaDe(Math.floor(x / PZ) + '_' + Math.floor(y / PZ));
+    for (const l of W.lam) if (enLamina(x, y, l)) { h = Math.min(h, l.z - 0.8); break; }
+    const Lc = W.celdas.get(Math.floor(x / 25) * 100003 + Math.floor(y / 25)); if (!Lc) return h;
+    for (const s2 of Lc) { const dx = s2[3] - s2[0], dy = s2[4] - s2[1], l2 = dx * dx + dy * dy || 1; let t = ((x - s2[0]) * dx + (y - s2[1]) * dy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(x - s2[0] - dx * t, y - s2[1] - dy * t), zc = s2[2] + (s2[5] - s2[2]) * t, w = s2[6];
+      if (d <= w + 0.5) h = Math.min(h, zc - 0.4); else if (d < w + 8) { let u = (d - w - 0.5) / 7.5; u = u * u * (3 - 2 * u); h = Math.min(h, (zc - 0.4) * (1 - u) + h * u); } }
+    return h; }
+  function matAgua() { if (!AG.mat) { AG.mat = new THREE.MeshLambertMaterial({ color: new THREE.Color(0x3b6e8c).multiplyScalar(C.luz * 1.15), toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }); } return AG.mat; }
+  // dibujo del agua de una pieza de 4 km: las láminas una sola vez (aunque toquen varias piezas) y las cintas de los cauces que caen dentro
+  function hacerAgua(k, grupo) { const [ix, iy] = k.split('_').map(Number), x0 = ix * PZ, y0 = iy * PZ, W = aguaDe(k), dentro = (x, y) => x >= x0 - 6 && x < x0 + PZ + 6 && y >= y0 - 6 && y < y0 + PZ + 6;
+    for (const l of W.lam) { if (AG.dibujadas.has(l.id)) { AG.dibujadas.get(l.id).n++; continue; }
+      const sh = new THREE.Shape(l.p.map(([x, y]) => new THREE.Vector2(x, y))); for (const hh of (l.h || [])) sh.holes.push(new THREE.Path(hh.map(([x, y]) => new THREE.Vector2(x, y))));
+      const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, matAgua()); m.position.y = l.z; m.userData.lam = l.id; G.add(m); AG.dibujadas.set(l.id, { m, n: 1 }); }
+    const pos = [], idx = [];
+    for (const o of AG.lam.values()) { if (o.bb) continue; const P = o.p; let tira = []; const cerrar = () => { if (tira.length > 1) { const base = pos.length / 3; tira.forEach(([p, nx, ny], i) => { pos.push(p[0] + nx, p[2] - 0.15, -(p[1] + ny), p[0] - nx, p[2] - 0.15, -(p[1] - ny)); if (i < tira.length - 1) { const q = base + i * 2; idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }); } tira = []; };
+      for (let i = 0; i < P.length; i++) { const p = P[i]; if (!dentro(p[0], p[1])) { cerrar(); continue; } const q = P[Math.min(P.length - 1, i + 1)], a = P[Math.max(0, i - 1)]; const dx = q[0] - a[0], dy = q[1] - a[1], l = Math.hypot(dx, dy) || 1; tira.push([p, -dy / l * o.w, dx / l * o.w]); }
+      cerrar(); }
+    if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, matAgua()); grupo.add(m); }
+    grupo.userData.lams = W.lam.map(l => l.id); }
+  function soltarAgua(grupo) { for (const id of ((grupo && grupo.userData.lams) || [])) { const o = AG.dibujadas.get(id); if (!o) continue; if (--o.n <= 0) { G.remove(o.m); o.m.geometry.dispose(); AG.dibujadas.delete(id); } } }
+  C.agua = AG;
   // ---- rejillas ----
   function paquete(nom) { if (!PAQ.has(nom)) { PAQ.set(nom, fetch(RAIZ + 'paq/' + nom).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null)); if (PAQ.size > 16) PAQ.delete(PAQ.keys().next().value); } return PAQ.get(nom); }
   async function rejilla(clave) { const d = DONDE.get(clave); if (!d) return null; const buf = await paquete(d[0]); if (!buf) return null;
@@ -44,10 +85,10 @@ window.C5 = (function () {
   function carreteraCerca(x, y, sinPuente) { const k = Math.floor(x / PZ) + '_' + Math.floor(y / PZ); const L = hashPieza(k).get(Math.floor(x / HC) * 100003 + Math.floor(y / HC)); if (!L) return null; let best = null, bd = 1e9;
     for (const s of L) { if (sinPuente && (s[7] === 3 || s[7] === 5)) continue; const dx = s[3] - s[0], dy = s[4] - s[1], l2 = dx * dx + dy * dy || 1; let t = ((x - s[0]) * dx + (y - s[1]) * dy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
       const d = Math.hypot(x - s[0] - dx * t, y - s[1] - dy * t); if (d < bd) { bd = d; best = { d, z: s[2] + (s[5] - s[2]) * t, w: s[6], sup: s[7] }; } } return best; }
-  function plegar(x, y, h) { let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
+  function plegar(x, y, h) { h = plegarAgua(x, y, h); let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
     if (c.sup === 3) { const n = carreteraCerca(x, y, true); if (n && n.d < n.w + 1.2 + TALUD) c = n; else return Math.min(h, c.z - 4 + Math.max(0, c.d - c.w - 6) * 0.7); }
-    const nucleo = c.w + 1.2; if (c.d <= nucleo) return c.z - 0.12; if (c.d >= nucleo + TALUD) return h; let t = (c.d - nucleo) / TALUD; t = t * t * (3 - 2 * t); return (c.z - 0.12) * (1 - t) + h * t; }
-  function plegarGrueso(x, y, h) { let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
+    const nucleo = c.w + 1.2; if (c.d <= nucleo) return c.z - 0.12;   /* carretera manda sobre el agua */ if (c.d >= nucleo + TALUD) return h; let t = (c.d - nucleo) / TALUD; t = t * t * (3 - 2 * t); return (c.z - 0.12) * (1 - t) + h * t; }
+  function plegarGrueso(x, y, h) { h = plegarAgua(x, y, h); let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
     if (c.sup === 3) { const n = carreteraCerca(x, y, true); if (n && n.d < n.w + 25) c = n; else return Math.min(h, c.z - 4 + Math.max(0, c.d - c.w - 25) * 0.5); }
     return Math.min(plegar(x, y, h), c.z - 0.6 + Math.max(0, c.d - c.w - 25) * 0.5); }
   // ---- mallas (idénticas a la C5) ----
@@ -120,10 +161,11 @@ window.C5 = (function () {
     for (const [, o] of NUDOS) if (o.n >= 2 && o.x >= x0 && o.x < x0 + PZ && o.y >= y0 && o.y < y0 + PZ) { const cg = new THREE.CircleGeometry(o.w + 0.6, 28); cg.rotateX(-Math.PI / 2);
       { const P2 = cg.attributes.position, uv = cg.attributes.uv; for (let q = 0; q < P2.count; q++) uv.setXY(q, P2.getX(q) / (2 * 3.4) + 0.5, P2.getZ(q) / 12); }
       const m = new THREE.Mesh(cg, MF.nudo); m.position.set(o.x, o.z + 0.035, -o.y); grupo.add(m); }
+    try { hacerAgua(k, grupo); } catch (e) { C.errorAgua = String(e).slice(0, 200); }
     if (!MED.has(k)) return; G.add(grupo); VIA.set(k, grupo); }
   let ocupado = false;
   async function gestionar(x, y) { if (ocupado) return; ocupado = true;
-    try { const cx = Math.floor(x / 1000), cy = Math.floor(y / 1000), colc = [];
+    try { await aguaZona(x, y); const cx = Math.floor(x / 1000), cy = Math.floor(y / 1000), colc = [];
       for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) colc.push([Math.hypot(dx, dy), cx + dx, cy + dy]); colc.sort((a, b) => a[0] - b[0]);
       for (const [, a, b] of colc) await cargarCerca(a, b);
       const mx = Math.floor(x / PZ), my = Math.floor(y / PZ), cola = [];
@@ -133,7 +175,7 @@ window.C5 = (function () {
       for (let dx = -3; dx <= 3; dx++) for (let dy = -3; dy <= 3; dy++) if (PLAN_LEJOS.has((lx + dx) + '_' + (ly + dy)) && !LEJ.has((lx + dx) + '_' + (ly + dy))) coll.push([Math.hypot(dx, dy), lx + dx, ly + dy]);
       coll.sort((a, b) => a[0] - b[0]); for (const [, a, b] of coll.slice(0, 3)) await cargarLejos(a, b);
       for (const [k, m] of CER) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * 1000 + 500 - x, iy * 1000 + 500 - y) > 2600) { quitar(m); CER.delete(k); const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)); if (md && md.userData) { const t = md.userData.trozos.get(k); if (t) t.visible = true; } } }
-      for (const [k, m] of MED) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * PZ + 2000 - x, iy * PZ + 2000 - y) > 14000) { quitar(m); MED.delete(k); quitar(VIA.get(k)); VIA.delete(k); HLOC.delete(k); marcarLejos(ix, iy); } }
+      for (const [k, m] of MED) { if (m === 'cargando') continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * PZ + 2000 - x, iy * PZ + 2000 - y) > 14000) { quitar(m); MED.delete(k); soltarAgua(VIA.get(k)); quitar(VIA.get(k)); VIA.delete(k); AG.porPieza.delete(k); HLOC.delete(k); marcarLejos(ix, iy); } }
       for (const [k, o] of LEJ) { if (!o || !o.m) continue; const [ix, iy] = k.split('_').map(Number); if (Math.hypot(ix * 20000 + 10000 - x, iy * 20000 + 10000 - y) > 90000) { quitar(o.m); LEJ.delete(k); } }
       for (const k of [...REHACER]) { REHACER.delete(k); if (LEJ.get(k) && LEJ.get(k).g) await hacerLejos(k); }
       C.estado = [...CER.values()].filter(m => m.isMesh).length + ' cerca · ' + [...MED.values()].filter(m => m.isObject3D).length + ' medio · ' + [...LEJ.values()].filter(o => o && o.m).length + ' lejos';
