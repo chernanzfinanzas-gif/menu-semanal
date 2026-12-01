@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R8 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R10 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -4527,7 +4527,8 @@ document.addEventListener('wheel', e => { if (!(v3 && v3.activo) || !v3.r || e.t
    capas del paisaje que se eligen ANTES de montar el 3D (la primera vez de cada visita) y se cambian luego con la tecla K */
 window.CAPAS_SIM = [['arboles', '🌳 Árboles'], ['edificios', '🏠 Edificios y pueblos'], ['monumentos', '🏛️ Monumentos y sitios fijos'], ['senales', '🪧 Señales, bancos y farolas'], ['gente', '🧍 Gente y animales'], ['matorral', '🪨 Matorral, rocas y hierba']];
 /* PRUEBA RED (1-dic, Carlos: «íbamos a ir cargando las cosas nuevas»): el mundo empieza limpio; cada capa se enciende a mano y se guarda aparte de la v399 */
-window.capaOn = function(k){ try { const c = JSON.parse(localStorage.getItem('sim-capas-red') || '{}'); return c[k] === true; } catch(e) { return false; } };
+window.capaOn = function(k){ try { const c = JSON.parse(localStorage.getItem('sim-capas-red') || '{}'); return k === 'senales' ? c[k] !== false : c[k] === true; } catch(e) { return k === 'senales'; } };   /* R9: los elementos de la carretera (capa señales) vienen encendidos */
+function c5Marcar(esc, fn){ const add0 = esc.add; esc.add = function(...o){ for (const x of o) if (x && x.userData) x.userData.c5v = 'queda'; return add0.apply(this, o); }; try { return fn(); } finally { esc.add = add0; } }   /* R9: lo que se crea aquí es de la carretera nueva: la limpieza del mundo viejo no lo toca */
 window.panelCapas = function(alEmpezar){ let P = document.getElementById('panelCapas'); if (P) { if (P._cerrar) P._cerrar(); else P.remove(); if (!alEmpezar) return Promise.resolve(); }   /* v280d (Carlos: «quito todo, K, vuelvo a poner K y está todo seleccionado otra vez»): cerrar con K también guarda y aplica */ P = document.createElement('div'); P.id = 'panelCapas';
   P.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9000;background:rgba(10,14,20,.96);color:#e8edf2;padding:20px 24px;border-radius:14px;font:16px system-ui;min-width:340px;box-shadow:0 10px 40px rgba(0,0,0,.6)';
   const guardar = (k, v) => { let c = {}; try { c = JSON.parse(localStorage.getItem('sim-capas-red') || '{}'); } catch(e) {} c[k] = v; localStorage.setItem('sim-capas-red', JSON.stringify(c)); };
@@ -6346,7 +6347,7 @@ function construirExtras(esc, NOMBRE, TEMA, D){
   const { via, cercana, alt, nx, nz, p0, PASO, nor } = D;
   try { dibujarRios(esc, TEMA, D); } catch(e) { log('3D: ríos: ' + e.message); }
   try { const escE = esc; v3.tranviaObj = v3.vaporObj = null; v3.coVapor = []; v3.humo = null; cargarModelosExtra().then(M => { if (v3.escena !== escE && v3.escena) return; try { if (!escE.userData.trenesExtra) { escE.userData.trenesExtra = true; montarTrenesExtra(escE, TEMA.real ? M : null); } const n = capaOn('gente') ? ponerPublico(escE, D, M) : 0; if (n) log('3D: público: ' + n + ' personas en puertos, cimas y curvas.'); } catch(e) { log('3D: modelos extra: ' + e.message); } }); } catch(e) {}
-  if (capaOn('senales')) try { decorarPuertos(esc, D); } catch(e) { log('3D: pintadas y pancartas: ' + e.message); }
+  if (capaOn('senales')) try { c5Marcar(esc, () => decorarPuertos(esc, D)); } catch(e) { log('3D: pintadas y pancartas: ' + e.message); }
   try { dibujarVias(esc, TEMA, D); if (v3.vias && v3.vias.length) log('3D: ' + v3.vias.length + ' tramos de vía de tren cerca de la ruta (' + (v3.vias.reduce((a, V) => a + V.L, 0) / 1000).toFixed(1) + ' km).'); } catch(e) { log('3D: vías: ' + e.message); v3.errVias = e.message + ' ' + (e.stack || '').split('\n')[1]; }
   const hTg = (x, z) => { const fi = Math.max(0, Math.min(nx - 1.001, (x - p0.x) / PASO)), fj = Math.max(0, Math.min(nz - 1.001, (z - p0.z) / PASO)), i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = j * nx + i;
     return (alt[k] * (1 - a) + alt[k + 1] * a) * (1 - b) + (alt[k + nx] * (1 - a) + alt[k + nx + 1] * a) * b; };
@@ -10864,7 +10865,7 @@ async function construir3D(){
     // v151 (Carlos: «la pista separada del modelo de terreno»): talud de 3 m desde el borde del arcén hasta el terreno real, a cada lado
     const hT = (x, z) => { const fi = Math.max(0, Math.min(nx - 1.001, (x - p0.x) / PASO)), fj = Math.max(0, Math.min(nz - 1.001, (z - p0.z) / PASO)), i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = j * nx + i;
       return (alt[k] * (1 - a) + alt[k + 1] * a) * (1 - b) + (alt[k + nx] * (1 - a) + alt[k + nx + 1] * a) * b; };
-    const ANCHO_SUP = ANCHO_FIRME;   // medio ancho en metros (v211: más anchas)
+    const ANCHO_SUP = esC5 ? ANCHO_C5 : ANCHO_FIRME;   // medio ancho en metros (v211: más anchas) · R9: en el mundo C5, el de la C5
     // v233 (Carlos, Navafría: «el talud es muy alto»): medido en Ventosilla (156 km) la rejilla del terreno va de 75 en 75 m y junto a la carretera
     // el suelo quedaba 4–7 m por debajo de ella a los dos lados (la carretera está bien: coincide con el GPS). Con rejillas de más de 25 m,
     // una FRANJA fina de 64 m a cada lado con el relieve real, que se funde con la rejilla en el borde; la rejilla de debajo se baja para que no asome.
@@ -11010,14 +11011,29 @@ async function construir3D(){
           if ((gk === 'asf' || gk === 'cb') && !v.rep) { const L0 = Math.hypot(w.x - v.x, w.z - v.z) || 1, tx = (w.x - v.x) / L0, tz = (w.z - v.z) / L0, an = (ANCHO_SUP[su] || ANCHO) - 0.35, nG = 1 + (Math.random() < 0.35 ? 1 : 0);
             for (let n = 0; n < nG; n++) { const lat = (Math.random() * 2 - 1) * an, tipo = Math.random(), ang = tipo < 0.55 ? (Math.random() - 0.5) * 0.5 : tipo < 0.85 ? Math.PI / 2 + (Math.random() - 0.5) * 0.4 : (Math.random() < 0.5 ? 1 : -1) * (0.5 + Math.random() * 0.4);
               const ca = Math.cos(ang), sa = Math.sin(ang), dx = tx * ca - tz * sa, dz = tz * ca + tx * sa, largo = tipo < 0.55 ? 1.2 + Math.random() * 4 : 0.8 + Math.random() * 2.2, ancho = 0.025 + Math.random() * 0.035;
-              let x = v.x - tz * lat + (Math.random() - 0.5) * 4, z = v.z + tx * lat, y = v.y + 0.188, h = 0;   /* v309: estaban a 4,5 cm y el asfalto se subió a 18: quedaban enterradas */
+              let x = v.x - tz * lat + (Math.random() - 0.5) * 4, z = v.z + tx * lat, y = v.y + (esC5 ? 0.045 : 0.188), h = 0;   /* v309: estaban a 4,5 cm y el asfalto se subió a 18: quedaban enterradas */
               const pasos = Math.max(4, Math.round(largo / 0.22)); for (let s2 = 0; s2 < pasos; s2++) { h += (Math.random() - 0.5) * 0.9; const ux = dx * Math.cos(h * 0.5) - dz * Math.sin(h * 0.5), uz = dz * Math.cos(h * 0.5) + dx * Math.sin(h * 0.5), st = largo / pasos;
                 let x2 = x + ux * st, z2 = z + uz * st; const lx = (x2 - v.x) * -tz + (z2 - v.z) * tx; if (Math.abs(lx) > an + 0.25) break;
                 const wd = ancho * (0.6 + Math.random() * 0.8), px = -uz * wd, pz = ux * wd; P.push(x - px, y, z - pz, x + px, y, z + pz, x2 + px, y, z2 + pz, x - px, y, z - pz, x2 + px, y, z2 + pz, x2 - px, y, z2 - pz); x = x2; z = z2; } } }
           d += 60 + Math.random() * 260; }
         if (P.length) { const gG = new THREE.BufferGeometry(); gG.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); gG.computeVertexNormals();
-          const mG = new THREE.Mesh(gG, new THREE.MeshLambertMaterial({ color: 0x262626, transparent: true, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, depthWrite: false })); esc.add(mG); log('3D: ' + Math.round(P.length / 18 / 10) + ' grietas sueltas.'); } }
+          const mG = new THREE.Mesh(gG, new THREE.MeshLambertMaterial({ color: 0x262626, transparent: true, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, depthWrite: false })); mG.userData.c5v = 'queda'; esc.add(mG); log('3D: ' + Math.round(P.length / 18 / 10) + ' grietas sueltas.'); } }
       catch(e) { log('3D: grietas sueltas no puestas (' + e.message + ')'); }
+      if (esC5) try {   /* R10 (Carlos: «grietas, alcantarillas y charcos cuando llueve»): alcantarillas junto al borde y charcos (estos, sólo con lluvia) */
+        let sem = 9173; const rnd = () => { sem = (sem * 16807) % 2147483647; return sem / 2147483647; };
+        const en = d => { const i = Math.max(0, Math.min(via.length - 2, Math.floor(d / 10))), v = via[i], w = via[i + 1], f = Math.max(0, Math.min(1, (d - v.d) / ((w.d - v.d) || 1))), L0 = Math.hypot(w.x - v.x, w.z - v.z) || 1; return { x: v.x + (w.x - v.x) * f, y: v.y + (w.y - v.y) * f, z: v.z + (w.z - v.z) * f, tx: (w.x - v.x) / L0, tz: (w.z - v.z) / L0, rep: v.rep }; };
+        const T = [], Ch = [], dMax = via[via.length - 1].d;
+        for (let d = 60 + rnd() * 120; d < dMax - 10; d += 150 + rnd() * 300) { const su = ((tramoEn(d) || {}).sup) || 'carretera', p = en(d); if (GRUPO[su] !== 'asf' || p.rep) continue; const an = ANCHO_SUP[su] || ANCHO, lat = (rnd() < 0.5 ? -1 : 1) * (an - 0.55), cx = p.x - p.tz * lat, cz = p.z + p.tx * lat, y = p.y + 0.05, r = 0.32;
+          for (let k = 0; k < 14; k++) { const a0 = k / 14 * Math.PI * 2, a1 = (k + 1) / 14 * Math.PI * 2; T.push(cx, y, cz, cx + Math.cos(a1) * r, y, cz + Math.sin(a1) * r, cx + Math.cos(a0) * r, y, cz + Math.sin(a0) * r); } }
+        for (let d = 20 + rnd() * 60; d < dMax - 10; d += 25 + rnd() * 110) { const su = ((tramoEn(d) || {}).sup) || 'carretera', p = en(d); if ((GRUPO[su] !== 'asf' && GRUPO[su] !== 'tierra') || p.rep) continue;
+          const an = ANCHO_SUP[su] || ANCHO, borde = rnd() < 0.7, lat = borde ? (rnd() < 0.5 ? -1 : 1) * (an - 0.4 - rnd() * 0.5) : (rnd() * 2 - 1) * Math.max(0.2, an - 1), cx = p.x - p.tz * lat, cz = p.z + p.tx * lat, y = p.y + 0.055, R0 = 0.35 + rnd() * 0.9, el = 1 + rnd() * 1.5, giro = Math.atan2(p.tz, p.tx), ca = Math.cos(giro), sa = Math.sin(giro);
+          const n = 16, rr = []; for (let k = 0; k < n; k++) rr.push(R0 * (0.7 + rnd() * 0.5));
+          const P = (a, r) => { const lx = Math.cos(a) * r * el, lz = Math.sin(a) * r; return [cx + lx * ca - lz * sa, cz + lx * sa + lz * ca]; };
+          for (let k = 0; k < n; k++) { const [x0, z0] = P(k / n * Math.PI * 2, rr[k]), [x1, z1] = P((k + 1) / n * Math.PI * 2, rr[(k + 1) % n]); Ch.push(cx, y, cz, x1, y, z1, x0, y, z0); } }
+        const malla = (A, mat) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.userData.c5v = 'queda'; m.receiveShadow = true; esc.add(m); return m; };
+        if (T.length) malla(T, new THREE.MeshLambertMaterial({ color: 0x3c3d3f, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+        if (Ch.length) { v3.charcos = malla(Ch, new THREE.MeshStandardMaterial({ color: 0x3a4652, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 })); v3.charcos.visible = llueve(); }
+        log('3D: ' + Math.round(T.length / 126) + ' alcantarillas y ' + Math.round(Ch.length / 144) + ' charcos (estos, sólo con lluvia).'); } catch(e) { log('3D: alcantarillas y charcos: ' + e.message); }
       /* v309 (Carlos: «pondría asfalto con baches y algún signo de desgaste»): piezas sueltas sobre el asfalto, como las grietas (la imagen del asfalto se repite y un bache pintado en ella se vería repetido):
          parches de reparación, baches, manchas de desgaste donde pisan las ruedas y zonas descoloridas; cada una con su sitio, tamaño y giro, siguiendo la pendiente */
       try { const AT = document.createElement('canvas'); AT.width = 512; AT.height = 128; const ga = AT.getContext('2d'); let sem = 12345; const rnd = () => { sem = (sem * 16807) % 2147483647; return sem / 2147483647; };
@@ -11039,11 +11055,11 @@ async function construir3D(){
               : [2.5 + Math.random() * 4, 1.4 + Math.random() * 1.6, (Math.random() * 2 - 1) * (an - 1.2)];
             const giro = (tipo === 2 ? 0 : (Math.random() - 0.5) * (tipo === 0 ? 0.15 : 1.2)), ca = Math.cos(giro), sa = Math.sin(giro), ux = tx * ca - tz * sa, uz = tz * ca + tx * sa, vx = -uz, vz = ux;
             const cx = v.x - tz * lat + tx * (d - v.d), cz = v.z + tx * lat + tz * (d - v.d), u0 = tipo * 0.25 + 0.002, u1 = u0 + 0.246;
-            const esq = [[-1, -1, u0, 0], [1, -1, u1, 0], [1, 1, u1, 1], [-1, 1, u0, 1]].map(([a, b, uu, vv]) => { const x = cx + ux * a * largo / 2 + vx * b * ancho / 2, z = cz + uz * a * largo / 2 + vz * b * ancho / 2, y = puntoVia(Math.max(0, Math.min(dMax, d + a * largo / 2 * ca))).y + 0.186;   /* el asfalto va 18 cm sobre la línea de la ruta */ return [x, y, z, uu, vv]; });
+            const esq = [[-1, -1, u0, 0], [1, -1, u1, 0], [1, 1, u1, 1], [-1, 1, u0, 1]].map(([a, b, uu, vv]) => { const x = cx + ux * a * largo / 2 + vx * b * ancho / 2, z = cz + uz * a * largo / 2 + vz * b * ancho / 2, y = puntoVia(Math.max(0, Math.min(dMax, d + a * largo / 2 * ca))).y + (esC5 ? 0.043 : 0.186);   /* el asfalto va 18 cm sobre la línea de la ruta */ return [x, y, z, uu, vv]; });
             for (const ix of [0, 1, 2, 0, 2, 3]) { const e = esq[ix]; Pb.push(e[0], e[1], e[2]); Ub.push(e[3], e[4]); } nB++; (v3._baches = v3._baches || []).push([cx, cz, d, tipo]); }
           d += 35 + Math.random() * 140; }
         if (Pb.length) { const gB = new THREE.BufferGeometry(); gB.setAttribute('position', new THREE.Float32BufferAttribute(Pb, 3)); gB.setAttribute('uv', new THREE.Float32BufferAttribute(Ub, 2)); gB.computeVertexNormals();
-          const mB = new THREE.Mesh(gB, new THREE.MeshLambertMaterial({ map: tB, transparent: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide, depthWrite: false })); mB.receiveShadow = true; esc.add(mB); log('3D: ' + nB + ' baches, parches y manchas en el asfalto.'); } }
+          const mB = new THREE.Mesh(gB, new THREE.MeshLambertMaterial({ map: tB, transparent: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, side: THREE.DoubleSide, depthWrite: false })); mB.receiveShadow = true; mB.userData.c5v = 'queda'; esc.add(mB); log('3D: ' + nB + ' baches, parches y manchas en el asfalto.'); } }
       catch(e) { log('3D: baches: ' + e.message); }
       /* v276 (Carlos: «¿hay algún tramo con alguna grieta o es todo igual?»): en el critérium, pasos de cebra donde los tiene OpenStreetMap y tapas de alcantarilla, cada una en su sitio (solo la primera vuelta: las otras pisan lo mismo) */
       if (CRIT) try { const W = [], T = [], lap = CRIT.vuelta, dMax = Math.min(lap, via[via.length - 1].d - 5);
@@ -11612,7 +11628,7 @@ async function construir3D(){
       const hTg = (x, z) => { const fi = Math.max(0, Math.min(nx - 1.001, (x - p0.x) / PASO)), fj = Math.max(0, Math.min(nz - 1.001, (z - p0.z) / PASO)), i = Math.floor(fi), j = Math.floor(fj), a = fi - i, b = fj - j, k = j * nx + i;
         return (alt[k] * (1 - a) + alt[k + 1] * a) * (1 - b) + (alt[k + nx] * (1 - a) + alt[k + nx + 1] * a) * b; };
       const hT = (x, z) => v3.suelo ? v3.suelo(x, z) : hTg(x, z);   /* v233 (Carlos: «mira esa casa»): la misma altura de suelo que todo lo demás (talud y franja incluidos) */
-      if (capaOn('senales')) barandillas(esc, via);
+      if (capaOn('senales')) c5Marcar(esc, () => barandillas(esc, via));
       if (capaOn('edificios') || capaOn('monumentos') || capaOn('gente')) try { await decorarReal(esc, { via, cercana, ambienteEn, hT, aXZ, p0, nx, nz, PASO }); } catch(e) { log('3D: decorado según el mapa incompleto (' + e.message + ')'); v3.resumen = 'Decorado incompleto: ' + e.message; }
       est('Construyendo el paisaje…'); }
     /* v293 (Carlos: «la hierba junto a la carretera»): matas de hierba en la cuneta, de 0,8 a 6 m del borde, a los dos lados; fuera de puentes, túneles y calles de Madrid. Cuántas, según la calidad */
@@ -11739,7 +11755,7 @@ async function construir3D(){
         const tc = textura(256, 32, (q, w, h) => { for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { q.fillStyle = (i + j) % 2 ? '#111' : '#fff'; q.fillRect(i * 8, j * 8, 8, 8); } });
         const lin = new THREE.Mesh(new THREE.PlaneGeometry(A - 2.4, 0.6), new THREE.MeshLambertMaterial({ map: tc, polygonOffset: true, polygonOffsetFactor: -4 })); lin.rotation.x = -Math.PI / 2; lin.position.set(0, 0.2, 0); g.add(lin);
         g.position.set(v.x, v.y, v.z); g.lookAt(a.x, v.y, a.z); esc.add(g); } }
-    if (capaOn('senales')) try { equiparCarretera(esc, via, conTramos, TEMA); } catch(e) { log('3D: quitamiedos y señales: ' + e.message); }
+    if (capaOn('senales')) try { c5Marcar(esc, () => equiparCarretera(esc, via, conTramos, TEMA)); } catch(e) { log('3D: quitamiedos y señales: ' + e.message); }
     if (capaOn('senales')) try { await ponerLugares(esc, via, TEMA, (x, z) => { const t = hAqui(x, z), c = cercana(x, z); return c.d < 4.3 ? Math.max(t, via[c.i].y + 0.2) : t; }); } catch(e) { log('3D: carteles reales: ' + e.message); }
     v3.ciclista = (await cargarCiclista()) || await conCanyon(hacerCiclista()); esc.add(v3.ciclista);
     { // foco de la bici: luz que alumbra la carretera por delante (de noche)
@@ -12447,7 +12463,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R8</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R10</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

@@ -91,7 +91,8 @@ window.C5 = (function () {
   const GRUPO = { 0: 'cb', 1: 'asf', 2: 'grava', 3: 'asf', 4: 'tierra', 5: 'asf' }, REP = { asf: 12, asfSin: 12, cb: 12, grava: 6, tierra: 6 };
   let MATF = null, matfProm = null;
   function texturasFirme() { if (matfProm) return matfProm; matfProm = (async () => { const R = window.RECURSOS_SIM && RECURSOS_SIM.texturas, im = {};
-      if (R) for (const k of ['asfalto', 'carrilbici', 'tierra', 'grava']) if (R[k]) { try { const x = new Image(); x.src = R[k]; await x.decode(); im[k] = x; } catch (e) {} }
+      if (R) for (const k of ['asfalto', 'carrilbici', 'tierra', 'grava']) if (R[k]) { try { const x = new Image(); x.src = R[k]; await x.decode(); im[k] = x;
+        if ((k === 'asfalto' || k === 'carrilbici') && typeof limpiarGrietas === 'function') { try { im[k] = limpiarGrietas(x); } catch (e) {} } } catch (e) {} }   /* R10: como la v399, sin las grietas largas de la foto (al repetirla salían como rayas) */
       const lienzo = (img, conLineas, rojo) => { const c = document.createElement('canvas'); c.width = 256; c.height = 1024; const g = c.getContext('2d');
         if (img) { const tw = 256 / 4.6 * 3, th = 1024 / 12 * 3; for (let y = 0; y < 1024; y += th) for (let x = 0; x < 256; x += tw) g.drawImage(img, x, y, tw, th); } else { g.fillStyle = rojo ? '#a8443a' : '#4a5058'; g.fillRect(0, 0, 256, 1024); }
         if (!rojo) { g.fillStyle = 'rgba(0,0,0,0.10)'; g.fillRect(0, 0, 256, 1024); }
@@ -145,7 +146,7 @@ window.C5 = (function () {
   C.aC5 = (x, z) => [(x - G.position.x) / G.scale.x, -(z - G.position.z) / G.scale.z];
   /* lo que la v399 dibuja de suelo, agua y carreteras (piezas grandes, de más de 300 m) se oculta: lo dibuja la C5. El cielo, detrás de todo. */
   function ocultarViejo() { const esc = v3.escena; let n = 0;
-    esc.traverse(o => { if (o === G || o.userData.c5v !== undefined) return; for (let q = o.parent; q; q = q.parent) if (q === G) return;
+    esc.traverse(o => { if (o === G || o.userData.c5v !== undefined) return; for (let q = o.parent; q; q = q.parent) if (q === G || q.userData.c5v === 'queda') return;
       if (!(o.isMesh || o.isInstancedMesh)) return; const m = Array.isArray(o.material) ? o.material[0] : o.material, g = o.geometry; if (!g) return;
       if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox, ancho = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * Math.max(o.scale.x, o.scale.z);
       if (m && m.type === 'MeshBasicMaterial' && ancho > 3000) { m.depthWrite = false; o.renderOrder = -10; o.userData.c5v = 'cielo'; return; }
@@ -183,6 +184,7 @@ window.C5 = (function () {
       if (ver) { k.el.style.left = (R.left + (p.x + 1) / 2 * R.width) + 'px'; k.el.style.top = (R.top + (1 - p.y) / 2 * R.height - 14) + 'px'; }
       k.el.style.display = ver ? 'block' : 'none'; }
     turno++; }
+  setInterval(() => { try { if (typeof v3 !== 'undefined' && v3.charcos) v3.charcos.visible = !!(typeof llueve === 'function' && llueve()); } catch (e) {} }, 500);   /* R10: charcos sólo cuando llueve */
   setInterval(() => { try { if (C.listo && typeof v3 !== 'undefined' && v3.c5 && v3.cam && G.parent) carteles(); else if (CAPA) CAPA.style.display = 'none'; } catch (e) { C.errorCarteles = String(e).slice(0, 200); } }, 100);
   setTimeout(() => { if (typeof THREE !== 'undefined') C.cargar().catch(e => { C.error = 'cargar: ' + e.message; }); }, 1500);
   return C; })();
