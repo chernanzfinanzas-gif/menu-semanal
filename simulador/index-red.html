@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R11 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R12 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -3535,7 +3535,7 @@ function gpxMundo(cam){   /* PRUEBA RED: entre nudo y nudo, los puntos de la car
   const dEn = (x, ti, otro) => { const tr = M.tramos[ti]; if (nodos[x].t === ti) return nodos[x].d; if (tr.a !== tr.b) return x === tr.a ? 0 : tr.L; const o = nodos[otro]; return o && o.t === ti && o.d > tr.L / 2 ? tr.L : 0; };
   cam.forEach((u, k) => { const p = nodos[u].p; add(p); if (p[2] > 1000) arriba++;
     if (k < cam.length - 1) { const v = cam[k + 1], c = claseEn(u, v); if (!runs.length || runs[runs.length - 1].slice(1).join() !== c.join()) runs.push([Math.round(d), ...c]);
-      if (window.C5 && C5.listo) { const e = ady[u].find(x => x[0] === v); if (e) { const ti = e[2], tr = M.tramos[ti], ex = C5.tramo(ti, dEn(u, ti, v) / tr.L, dEn(v, ti, u) / tr.L); if (ex) ex.forEach(add); } } } });
+      if (window.C5 && C5.listo) { const e = ady[u].find(x => x[0] === v); if (e) { const ti = e[2], tr = M.tramos[ti], ex = C5.tramo(ti, dEn(u, ti, v) / tr.L, dEn(v, ti, u) / tr.L); if (ex) ex.forEach(q => { add(q); const f = q[3]; if (f != null && runs.length && runs[runs.length - 1][1] !== f) { const r0 = runs[runs.length - 1]; runs.push([Math.round(d), f, r0[2], r0[3], r0[4]]); } }); } }   /* R12: el firme de cada punto sale de la red C5 (tierra, grava, carril bici…): polvo en la tierra como en la v399 */ } });
   const trk = pts.map(p => '<trkpt lat="' + p[0] + '" lon="' + p[1] + '"><ele>' + p[2] + '</ele></trkpt>').join('');
   return { gpx: '<gpx><metadata><desc>red-c5</desc></metadata><trk><name>Mi ruta en el mundo</name><trkseg>' + trk + '</trkseg></trk></gpx>', largo: Math.round(d), runs, montana: arriba > cam.length / 2 }; }
 function pintarRutaMundo(){
@@ -3597,6 +3597,7 @@ function kmHechos(){ return ruta.dist + (LIBRE.activo ? LIBRE.base : 0); }
    en cada cruce del camino, cada salida que NO vas a tomar se dibuja 250 m con el mismo asfalto y rayas que tu calzada, desde su borde y por encima de la acera y de las plazas
    (las carreteras del mapa ya se pintaban, pero finas, oscuras y a ras de suelo: en la ciudad las tapaba el suelo gris de aceras y plazas) */
 function dibujarBocas(esc){ if (!(typeof LIBRE !== 'undefined' && LIBRE.activo && LIBRE.cam && MUNDO.red && v3.aXZ && v3.cercana && v3.via)) return;
+  if (v3.c5) return;   /* R12 (Carlos: escalón en la carretera junto al Vellón): en el mundo C5 todas las carreteras ya están dibujadas; estas bocas, con la red vieja en línea recta, quedaban montadas y desplazadas */
   const { nodos } = MUNDO.red, via = v3.via, cam = LIBRE.cam, mats = v3.matFirme || {}, grupos = new Map(), FIR = { 'carril bici': 'cb', paseo: 'grava', tierra: 'tierra' };
   const anchoDe = f => f === 'carril bici' ? 1.4 : f === 'paseo' ? 2 : f === 'tierra' ? 2 : 3.3;
   const altura = (x, z) => { let y = v3.suelo ? v3.suelo(x, z) : 0; if (v3.sobreAcera) y = Math.max(y, v3.sobreAcera(x, z, y)); return y; };
@@ -12463,7 +12464,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R11</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R12</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

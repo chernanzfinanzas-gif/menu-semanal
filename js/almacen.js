@@ -71,9 +71,50 @@
     return n;
   }
 
+  /* EL CATÁLOGO NO SE GUARDA EN EL NAVEGADOR  ·  1-dic-2026
+     Carlos, con el aviso rojo delante: «no se ha podido guardar en este aparato
+     (memoria del navegador llena, 1,78 MB)». De esos 1,78 millones de letras,
+     más de un millón eran una COPIA del catálogo —todas las recetas y todos los
+     ingredientes— que la app ya se carga de `datos/recetas.js` y
+     `datos/ingredientes.js` en cada arranque. Se guardaba dos veces lo mismo y
+     el navegador, que cuenta dos bytes por letra sobre un tope de 5 MB para
+     todo el sitio, se quedó sin sitio.
+     Lo que sube a GitHub ya iba podado por `paquete()` desde hace meses: 851 KB
+     contra 1,78 MB. Aquí se hace lo mismo y por el mismo criterio —se queda lo
+     que NO es idéntico al catálogo publicado— con una diferencia importante:
+     una receta que él borró lleva `borrada` y por tanto NO es idéntica, así que
+     se guarda y no vuelve a aparecer al arrancar. `paquete()` sí la quita, y por
+     eso no se reutiliza aquí.
+     Al volver a abrir, el bloque de ALTAS NUEVAS de `reparar()` repone lo que
+     falta desde los ficheros de datos: eso ya existía y es lo que hace que esto
+     sea un cambio pequeño. Si por lo que sea no hay semilla todavía, se guarda
+     entero: mejor grande que incompleto. */
+  function paraGuardar(est) {
+    var base = SEMILLA_BASE;
+    if (!est || !base || !base.ing || !base.rec) return est;
+    var delCatalogo = function (x, dic) {
+      if (!x || !x.id) return false;
+      /* `tocado` NO SE PIERDE. `canon` lo ignora a propósito al comparar, pero es
+         la hora con la que la sincronización decide quién manda al juntar dos
+         aparatos: una ficha que él corrigió y que luego absorbí en el catálogo
+         queda igual que la mía y aun así tiene que viajar con su hora. Si la
+         poda se la llevara, el otro aparato podría quedarse con la copia vieja.
+         Son 81 fichas de las suyas y pesan nada. */
+      if (x.tocado) return false;
+      var b = dic[x.id];
+      return b !== undefined && canon(x) === b;
+    };
+    var copia = {}, k;
+    for (k in est) { if (Object.prototype.hasOwnProperty.call(est, k)) copia[k] = est[k]; }
+    copia.ingredientes = (est.ingredientes || []).filter(function (x) { return !delCatalogo(x, base.ing); });
+    copia.recetas = (est.recetas || []).filter(function (x) { return !delCatalogo(x, base.rec); });
+    copia.catalogoFuera = 1;        /* marca: al leerlo hay que reponer el catálogo */
+    return copia;
+  }
+
   function escribirEstado(est, reintento) {
     var txt;
-    try { txt = JSON.stringify(est); } catch (e0) { return false; }
+    try { txt = JSON.stringify(paraGuardar(est)); } catch (e0) { return false; }
     try {
       localStorage.setItem(CLAVE, txt);
       if (global.Almacen && global.Almacen.errorGuardar) {
@@ -410,6 +451,11 @@
     },
 
     reparar: function () {
+      /* ¿El estado guardado venía podado? Entonces las «altas» de más abajo no
+         son novedades del catálogo: son lo que se dejó fuera al guardar, y no
+         hay que anunciarlas ni volver a escribir por ellas (1-dic-2026). */
+      var rehidratando = !!(this.estado && this.estado.catalogoFuera);
+      if (rehidratando) { delete this.estado.catalogoFuera; }
       /* ---------- TUS NOVEDADES ----------
          `datos/nuevos.js` trae lo que has creado o corregido tú desde la app y
          que la app subió al repositorio. Se mezcla con la semilla ANTES de nada,
@@ -595,7 +641,7 @@
         datos.forEach(function (x) {
           if (!x || !x.id || hay[x.id]) return;
           e[clave].push(JSON.parse(JSON.stringify(x)));
-          altas.push(x.n || x.nombre || x.id);
+          if (!rehidratando) altas.push(x.n || x.nombre || x.id);
         });
       });
       if (altas.length) {

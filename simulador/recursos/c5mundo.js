@@ -23,7 +23,7 @@ window.C5 = (function () {
   C.ll = (X, Y) => [M.origen[0] + Y / M.ky, M.origen[1] + X / M.kx];
   C.tramo = (ti, f0, f1) => { const e = A && A[ti]; if (!e) return null; const d0 = f0 * e.L, d1 = f1 * e.L, out = [], sg = d1 >= d0 ? 1 : -1;
     const idx = []; for (let k = 0; k < e.D.length; k++) { const d = e.D[k]; if ((sg > 0 && d > d0 + 0.5 && d < d1 - 0.5) || (sg < 0 && d < d0 - 0.5 && d > d1 + 0.5)) idx.push(k); } if (sg < 0) idx.reverse();
-    for (const k of idx) { const p = e.P[k], [la, lo] = C.ll(p[0], p[1]); out.push([+la.toFixed(7), +lo.toFixed(7), +p[2].toFixed(2)]); } return out; };
+    for (const k of idx) { const p = e.P[k], [la, lo] = C.ll(p[0], p[1]); out.push([+la.toFixed(7), +lo.toFixed(7), +p[2].toFixed(2), p[3]]); } return out; };   /* R12: 4.º dato = firme */
   /* encaja un punto en la carretera C5 más cercana (≤ 15 m): para que las rutas del catálogo vayan por el mundo C5 */
   C.ajustar = (la, lo, lim) => { if (!M) return null; const X = (lo - M.origen[1]) * M.kx, Y = (la - M.origen[0]) * M.ky, k = Math.floor(X / PZ) + '_' + Math.floor(Y / PZ);
     const L = hashPieza(k).get(Math.floor(X / HC) * 100003 + Math.floor(Y / HC)); if (!L) return null; let best = null, bd = lim || 15;
