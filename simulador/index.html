@@ -1082,8 +1082,8 @@ function botonBici(dv){
 }
 function pulsarAccion(accion, pulsado, origen){
   const clave = origen + accion;
-  if (accion === 'saltar' && ruta.activa && origen === 'bici' && sesion.zwoRuta) {   // v189: en una sesión por el mundo, corto = grabar, mantener 2 s = saltar bloque
-    if (pulsado) { pulsadoDesde.zwoSaltar = Date.now(); clearTimeout(pulsadoDesde.tZwoS); pulsadoDesde.tZwoS = setTimeout(() => { if (pulsadoDesde.zwoSaltar) { pulsadoDesde.zwoSaltar = 0; saltarBloque(); } }, 2000); setTimeout(() => { if (pulsadoDesde.zwoSaltar) aviso3d('⏭ Sigue pulsando para saltar el bloque', 1200); }, 600); }
+  if (accion === 'saltar' && ruta.activa && origen === 'bici' && (sesion.zwoRuta || calent.activa)) {   /* v400b: calentando, mantener 2 s = salir en 10 s */   // v189: en una sesión por el mundo, corto = grabar, mantener 2 s = saltar bloque
+    if (pulsado) { pulsadoDesde.zwoSaltar = Date.now(); clearTimeout(pulsadoDesde.tZwoS); pulsadoDesde.tZwoS = setTimeout(() => { if (pulsadoDesde.zwoSaltar) { pulsadoDesde.zwoSaltar = 0; saltarBloque(); } }, 2000); setTimeout(() => { if (pulsadoDesde.zwoSaltar) aviso3d(calent.activa ? '⏭ Sigue pulsando para salir en 10 s' : '⏭ Sigue pulsando para saltar el bloque', 1200); }, 600); }
     else { clearTimeout(pulsadoDesde.tZwoS); if (pulsadoDesde.zwoSaltar && Date.now() - pulsadoDesde.zwoSaltar < 600) pulsarAccion('grabar', true, origen); pulsadoDesde.zwoSaltar = 0; }
     return; }
   if (accion === 'saltar' && ruta.activa && origen === 'bici') { if (!pulsado) pulsarAccion('grabar', true, origen); return; }   // v167: en ruta, arriba dcha. = grabar / parar
@@ -11909,7 +11909,7 @@ const cuenta = { activa: false, hecha: false, camPrev: null };
 const calent = { activa: false, cuenta: false, fin: 0, min: 0, dichos: {} };
 function calentMin(){ const c = carreraConf(); return c.calent == null ? 10 : +c.calent || 0; }
 function relojCalent(txt){ let R = document.getElementById('calentReloj');
-  if (!R) { R = document.createElement('div'); R.id = 'calentReloj'; R.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;background:rgba(17,22,29,.92);border:1px solid #f0883e;border-radius:10px;padding:8px 18px;color:#fff;font:700 22px system-ui,sans-serif;text-align:center;pointer-events:none'; document.body.appendChild(R); }
+  if (!R) { R = document.createElement('div'); R.id = 'calentReloj'; R.style.cssText = 'position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:9999;background:rgba(17,22,29,.92);border:1px solid #f0883e;border-radius:10px;padding:8px 18px;color:#fff;font:700 22px system-ui,sans-serif;text-align:center;cursor:pointer'; R.onclick = () => { if (calent.activa) saltarBloque(); }; document.body.appendChild(R); }
   if (txt == null) { R.style.display = 'none'; return; } R.innerHTML = txt; R.style.display = 'block'; }
 function iniciarCalent(){ const min = calentMin();
   Object.assign(calent, { activa: true, cuenta: false, fin: Date.now() + min * 60000, min, dichos: {} });
@@ -11923,8 +11923,10 @@ function iniciarCalent(){ const min = calentMin();
   aviso3d('🔥 Calentamiento: ' + min + ' minutos. Rueda a tu aire; la carrera sale sola al acabar el reloj', 6000);
   narrar('alta', 'Calentamiento de ' + min + ' minutos en la línea de salida. Rueda a tu aire: la carrera sale sola cuando acabe el reloj', 'calent0'); }
 function pasoCalent(ahora){ const resta = Math.max(0, (calent.fin - ahora) / 1000), r = Math.ceil(resta);
-  relojCalent('🔥 CALENTAMIENTO · faltan ' + Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0') + '<div style="font:400 13px system-ui,sans-serif;color:#c5ccd3;margin-top:2px">la salida es automática · «Saltar» = salir en 10 s</div>');
+  relojCalent('🔥 CALENTAMIENTO · faltan ' + Math.floor(r / 60) + ':' + String(r % 60).padStart(2, '0') + '<div style="font:400 13px system-ui,sans-serif;color:#c5ccd3;margin-top:2px">la salida es automática · para salir ya: pincha aquí o mantén 2 s el botón de grabar de la bici</div>');
   const AV = [[60, '¡Un minuto para la salida! Todos a la línea'], [30, 'Treinta segundos para la salida'], [10, '¡Diez segundos!']];
+  { const m = Math.ceil(resta / 60); if (m >= 2 && m < calent.min && resta <= m * 60 - 1 && resta > (m - 1) * 60 + 50 && !calent.dichos['m' + m]) { calent.dichos['m' + m] = true;   /* v400c: respaldo cada minuto, por el aviso central y el narrador */
+      aviso3d('🔥 Calentamiento · faltan ' + m + ' minutos para la salida', 5000); narrar('alta', 'Faltan ' + m + ' minutos para la salida', 'calentm' + m); } }
   for (const [m, txt] of AV) if (resta <= m && resta > 5 && !calent.dichos[m]) { calent.dichos[m] = true; if (calent.min * 60 > m + 2) { narrar('alta', txt, 'calent' + m); aviso3d('⏱ ' + txt, 4000); } }
   if (resta <= 5) { calent.activa = false; calent.cuenta = true; relojCalent(null); log('Calentamiento terminado: cuenta atrás.'); iniciarCuenta(); return; }
   enviarPendiente(false); }
@@ -11940,7 +11942,7 @@ function pitido(f, dur){ try { const A = pitido.ctx || (pitido.ctx = new (window
   o.connect(g).connect(A.destination); o.start(); o.stop(A.currentTime + dur + 0.05); } catch(e) {} }
 function iniciarCuenta(){ if (cuenta.activa) return; cuenta.activa = true;
   const carreraB = enCarreraBots(), N = carreraB ? 5 : 3, C = $('cuentaAtras'); if (C.parentNode !== document.body) document.body.appendChild(C);
-  if (carreraB) { colocarParrilla(); if (v3 && v3.activo) { cuenta.camPrev = $('camara3d').value; $('camara3d').value = 'dron'; } }
+  if (carreraB) { if (!calent.cuenta) colocarParrilla(); /* v400c: tras el calentamiento ya estáis en parrilla */ if (v3 && v3.activo) { cuenta.camPrev = $('camara3d').value; $('camara3d').value = 'dron'; } }
   let k = N; const mostrar = t => { C.textContent = t; C.hidden = false; C.classList.remove('late'); void C.offsetWidth; C.classList.add('late'); };
   mostrar(k); pitido(880, 0.15); hablar(String(k));
   const iv = setInterval(() => { k--; if (k > 0) { mostrar(k); pitido(880, 0.15); hablar(String(k)); return; }
@@ -11960,7 +11962,7 @@ function empezar(){
   if (!sesion.corriendo && !sesion.espect && !cuenta.activa && !cuenta.hecha && ruta.activa && carreraConf().activa && carreraConf().espectador && carreraConf().tipo !== 'grupeta') { empezarEspectador(); return; }   // v162: «👀 Solo miro»
   if (cuenta.activa) return;
   if (!controlBici && !sesion.demo && !cuenta.hecha && !window.SIN_BICI && !confirm('La bici no está conectada: la sesión correrá pero sin poner vatios. ¿Seguir?')) return;
-  if (ruta.activa && !sesion.tTotal && !sesion.corriendo && !cuenta.hecha && !sesion.demo && !sesion.zwoRuta && enCarreraBots() && calentMin() > 0) { iniciarCalent(); return; }   // v400
+  if (ruta.activa && !sesion.tTotal && !sesion.corriendo && !cuenta.hecha && (!sesion.demo || demo.manual) && !sesion.espect && !sesion.zwoRuta && enCarreraBots() && calentMin() > 0) { iniciarCalent(); return; }   /* v400b: también con teclado */   // v400
   if (ruta.activa && !sesion.tTotal && !sesion.corriendo && !cuenta.hecha) { iniciarCuenta(); return; }
   cuenta.hecha = false;
   sesion.corriendo = true; sesion.pausa = false; sesion.inicio = sesion.inicio || new Date();
