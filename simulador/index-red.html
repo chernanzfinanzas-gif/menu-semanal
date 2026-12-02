@@ -1559,7 +1559,10 @@ function formaPeloton(d, v){ const g = pendAplicada(d), an = typeof anchoEn === 
 /* v235 (Carlos: «si voy fuera y quiero ir dentro le doy al botón que me lleva al centro y se cambia cuando encuentra un hueco; si veo un hueco delante igual tengo que apretar para ocuparlo»):
    el botón marca la fila a la que quieres ir (una más a cada toque); entras en cuanto a tu altura no hay nadie en esa fila; si el hueco está delante, aprietas y al llegar entras */
 function colocarmeEnGrupo(s){ if (!sesion.corriendo || sesion.espect) return;
-  if (!rivales.lista.some(r => r.tipo === 'bot')) { aviso3d('↔ Colocarte en el grupo: solo cuando ruedas con bots'); return; }
+  if (!rivales.lista.some(r => r.tipo === 'bot')) {   /* R20i (Carlos: «solo me mueve un poco hacia derecha o izquierda sin rebasar límites y una cantidad no muy grande»): yendo solo, cada toque te mueve 0,5 m dentro de tu carril */
+    const an = anchoEn(ruta.dist), base = v3 && v3.c5 ? an * 0.5 : Math.max(0.4, an - 1.0), lo = 0.5 - base, hi = an - 0.5 - base;
+    const dsp = Math.max(lo, Math.min(hi, (carrera.soloDesp || 0) + 0.5 * s)); const tope = Math.abs(dsp - (carrera.soloDesp || 0)) < 0.01; carrera.soloDesp = dsp;
+    aviso3d(tope ? (s > 0 ? '➡ Ya vas todo lo a la derecha que se puede' : '⬅ Ya vas junto al centro de la carretera') : (s > 0 ? '➡ Un poco a la derecha' : '⬅ Un poco a la izquierda'), 1500); return; }
   const an = anchoEn(ruta.dist), lim = Math.max(0.5, an - 0.6), base = carrera.manual ? carrera.manual.lat : (carrera.yoLatObj ?? carrera.yoLat ?? 0);
   const lat = Math.max(-lim, Math.min(lim, Math.round((base + s * CARRIL) / CARRIL) * CARRIL)); carrera.manual = { lat, puesto: false, hasta: Infinity, tAviso: sesion.tTotal };
   aviso3d((s > 0 ? '➡ ' : '⬅ ') + 'Quieres ir ' + (Math.abs(lat) < 0.3 ? 'al centro' : (lat > 0 ? 'más a la derecha' : 'más a la izquierda')) + ': te metes en cuanto haya hueco', 2500); }
@@ -2303,7 +2306,7 @@ function neutralizada(){ if (sesion.zwoRuta) return false; if (libreSinCarrera()
   const dentro = (ruta.dist - (carrera.dSalida || 0)) < M_NEUTRA || (sesion.tTotal || 0) < 5;
   if (!dentro && !carrera.salidaReal && sesion.corriendo) { carrera.salidaReal = true; aviso3d('🏁 ¡Salida real!'); narrar('alta', rivales.lista.some(r => r.grupeta) ? 'Fin de la neutralizada: la grupeta se pone a su ritmo' : '¡Bajan la bandera! Salida real: empieza la carrera', 'salidaReal'); }
   return dentro; }
-function prepararCarrera(){ Object.assign(carrera, { grupeta: null, turnoYo: 0, cuentaRel: 0, ajuste: 1, lento: 0, tFuera: 0, wYo: null, tAvPulso: 0, dSalida: ruta.dist || 0, salidaReal: false, avNeutra: false, yoLat: 0, yoLatObj: 0, tCarrilYo: 0, metas: [], yoPrev: ruta.dist || 0, pasosYo: [], fuerte: 0, cd: 0, montYo: 0, reguYo: 0 });
+function prepararCarrera(){ Object.assign(carrera, { soloDesp: 0, grupeta: null, turnoYo: 0, cuentaRel: 0, ajuste: 1, lento: 0, tFuera: 0, wYo: null, tAvPulso: 0, dSalida: ruta.dist || 0, salidaReal: false, avNeutra: false, yoLat: 0, yoLatObj: 0, tCarrilYo: 0, metas: [], yoPrev: ruta.dist || 0, pasosYo: [], fuerte: 0, cd: 0, montYo: 0, reguYo: 0 });
   const bots = rivales.lista.filter(r => r.tipo === 'bot'); if (!bots.length || bots[0].grupeta) return;
   const T = ruta.total;
   const segsC = (tramos.lista || []).filter(t => t.tipo === 'segmento');
@@ -11948,7 +11951,7 @@ function bucle3D(t){
     const hayBots = rivales.lista.some(r => r.tipo === 'bot'), grupetaC = hayBots && rivales.lista.some(r => r.grupeta) && supEn(d) === 'carretera';
     /* v235 (Carlos: «aumentar las filas todo lo que permita la carretera»): la grupeta ocupa toda la carretera; si se acerca un coche (220 m), se cierra a su carril para dejarle pasar */
     const anG = anchoEn(d), cocheCerca = grupetaC && (v3.coches || []).some(c => c.vivo && Math.abs(c.d - d) < 220), CM = Math.max(...colsGrupeta(anG)) * CARRIL || 1;
-    const latObj = grupetaC ? (cocheCerca ? anG / 2 : 0.3) : hayBots ? 0 : (v3.c5 ? anG * 0.5 : Math.max(0.4, anG - 1.0));   /* PRUEBA RED (Carlos: «iremos algo menos pegado»): en el mundo C5, por el centro de tu carril */
+    const latObj = grupetaC ? (cocheCerca ? anG / 2 : 0.3) : hayBots ? 0 : (() => { const b0 = v3.c5 ? anG * 0.5 : Math.max(0.4, anG - 1.0); return Math.max(0.5, Math.min(anG - 0.5, b0 + (carrera.soloDesp || 0))); })();   /* R20i: solo, con tu desplazamiento de los botones internos, sin salir de tu carril */   /* PRUEBA RED (Carlos: «iremos algo menos pegado»): en el mundo C5, por el centro de tu carril */
     const kObj = grupetaC ? Math.min(1, (cocheCerca ? anG / 2 - 0.45 : anG - 0.6) / CM) : hayBots ? Math.min(1, Math.max(0.45, (0.7 * anG - 0.3) / (CARRIL + 0.15))) : 1;
     if (v3.latBase == null) { v3.latBase = latObj; v3.kFilas = kObj; } v3.latBase += (latObj - v3.latBase) * Math.min(1, dt * 1.5); v3.kFilas += (kObj - v3.kFilas) * Math.min(1, dt * 1.5);
     v3.latYo = v3.latBase + (hayBots ? (carrera.yoLat || 0) * v3.kFilas : 0);
