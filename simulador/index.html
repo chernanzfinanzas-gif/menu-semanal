@@ -27,6 +27,28 @@ if (!LIGERO) document.write(['modelos','vegetacion','texturas','edificios','edif
 <script src="recursos/dispositivos.js"></script>
 <script src="recursos/strava-indice.js"></script>
 <script src="recursos/peso-app.js"></script>
+<script>
+/* v400g (Carlos, 2-dic: «¿por qué no cogemos el peso de la app? móntalo»): el peso del día sale de la APP, no de la copia publicada.
+   El simulador está en la misma web que la app, así que puede leer lo que la app guarda en este navegador (su estado y su clave del almacén privado).
+   1) la última pesada que la app tenga en este navegador; 2) la del almacén privado al día (solo lectura, con la misma clave que usa la app);
+   3) si no hay nada de eso, la copia publicada (recursos/peso-app.js). Gana la pesada más reciente. */
+(function(){
+  function ultima(est){ const l = ((est && est.pesos) || []).filter(x => x && x.kg > 30 && x.f).sort((a, b) => a.f < b.f ? -1 : a.f > b.f ? 1 : String(a.t || '') < String(b.t || '') ? -1 : 1); return l[l.length - 1] || null; }
+  function aplicar(p, origen){ if (!p) return false; const cur = window.PESO_APP && window.PESO_APP.carlos;
+    if (cur && cur.fecha && cur.fecha > p.f) return false;
+    window.PESO_APP = Object.assign({}, window.PESO_APP || {}, { carlos: { kg: Math.round(p.kg * 10) / 10, fecha: p.f, altura: (cur && cur.altura) || null, origen } });
+    try { console.log('Peso de la app: ' + window.PESO_APP.carlos.kg + ' kg (' + p.f + ', ' + origen + ')'); } catch(e) {}
+    try { if (typeof window.alCambiarPesoApp === 'function') window.alCambiarPesoApp(); } catch(e) {}
+    return true; }
+  let est = null; try { est = JSON.parse(localStorage.getItem('asistente-alimentacion-v1') || 'null'); } catch(e) {}
+  aplicar(ultima(est), 'la app en este navegador');
+  const c = est && est.config && est.config.github;
+  if (c && c.usuario && c.repo && c.token && !c.pausada)
+    window.PESO_APP_VIVO = fetch('https://api.github.com/repos/' + encodeURIComponent(c.usuario) + '/' + encodeURIComponent(c.repo) + '/contents/datos/estado.json?ref=' + encodeURIComponent(c.rama || 'main'),
+      { cache: 'no-store', headers: { Authorization: 'Bearer ' + c.token, Accept: 'application/vnd.github.raw' } })
+      .then(r => r.ok ? r.json() : null).then(j => aplicar(ultima(j), 'la app, al día')).catch(() => false);
+})();
+</script>
 <script src="recursos/eftp-app.js"></script>   <!-- v343: los deja recoger-rodillo.py (peso de la app; FTP del plan y umbral del eFTP). El peso no se cargaba nunca -->
 <style>
   :root { --bg:#111418; --card:#1c2128; --txt:#e8eaed; --sub:#9aa4b1; --ok:#3fb950; --mal:#f85149; --aviso:#d29922; --acento:#58a6ff; }
@@ -2847,6 +2869,42 @@ async function montarVisor(){ const V = $('fiVisor');
   const caja = new THREE.Box3().setFromObject(m), tam = caja.getSize(new THREE.Vector3()), cen = caja.getCenter(new THREE.Vector3());
   const k = 1.7 / Math.max(tam.y, 0.01); m.scale.setScalar(k); m.position.set(-cen.x * k, -caja.min.y * k, -cen.z * k);
   visor.esc.add(g); visor.mod = g; $('fiCredito').textContent = U.nombre + ' · arrastra para girarlo'; $('fiCredito').title = d.credito || ''; }
+/* v400h (Carlos, 2-dic: «en un bloque el peso y el FTP con su conversión en W/kg, y la categoría en la que estoy»; «en resúmenes km, desnivel y otros dos valores
+   de la semana, mes, trimestre, año… se podría pasar a las pasadas y volver»): bloque «Hoy» y cuatro tarjetas de resumen con ‹ › */
+function fichaPeriodo(tipo, off, ref){ const d = new Date(ref || Date.now()); d.setHours(0, 0, 0, 0); let a, b, n;
+  if (tipo === 'sem') { a = new Date(d); a.setDate(a.getDate() - (a.getDay() + 6) % 7 - 7 * off); b = new Date(a); b.setDate(b.getDate() + 7);
+    const fin = new Date(b); fin.setDate(fin.getDate() - 1); n = off === 0 ? 'Esta semana' : off === 1 ? 'La semana pasada' : a.getDate() + ' ' + a.toLocaleDateString('es-ES', { month: 'short' }) + ' – ' + fin.getDate() + ' ' + fin.toLocaleDateString('es-ES', { month: 'short' }); }
+  else if (tipo === 'mes') { a = new Date(d.getFullYear(), d.getMonth() - off, 1); b = new Date(a.getFullYear(), a.getMonth() + 1, 1); n = a.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }); }
+  else if (tipo === 'tri') { a = new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3 - 3 * off, 1); b = new Date(a.getFullYear(), a.getMonth() + 3, 1); n = (Math.floor(a.getMonth() / 3) + 1) + 'º trimestre ' + a.getFullYear(); }
+  else { a = new Date(d.getFullYear() - off, 0, 1); b = new Date(a.getFullYear() + 1, 0, 1); n = String(a.getFullYear()); }
+  return { a, b, n }; }
+function fichaTotales(A, a, b){ const L = A.filter(x => { const t = new Date(x.fecha); return t >= a && t < b; });
+  return { n: L.length, km: L.reduce((s, x) => s + (x.dist != null ? x.dist / 1000 : 0), 0), desn: L.reduce((s, x) => s + (x.desn || 0), 0), seg: L.reduce((s, x) => s + (x.seg || 0), 0), tss: L.reduce((s, x) => s + (x.tss || 0), 0) }; }
+function fichaBloques(A, ftp, kg, f1, fechaC){
+  const pa = window.PESO_APP && window.PESO_APP[USUARIO], ef = (typeof EFTP !== 'undefined' && EFTP) || null, wkg = kg ? ftp / kg : null, dv = wkg ? divisionDe(wkg) : null;
+  const sig = wkg ? DIVISIONES.slice().reverse().find(([m]) => m > wkg + 1e-9) : null;
+  const falta = sig ? 'Para subir a ' + sig[1] + ' · ' + sig[2] + ' (' + f1(sig[0]) + ' W/kg) te faltan <b>' + Math.ceil(sig[0] * kg - ftp) + ' W</b> con tu peso de hoy, o bajar <b>' + f1(kg - ftp / sig[0]) + ' kg</b> con tu FTP de hoy.' : (dv ? 'Estás en la categoría más alta.' : '');
+  const celda = (t, v, s) => '<div><div style="font-size:12px;letter-spacing:.08em;color:#9aa6b2;text-transform:uppercase">' + t + '</div><div style="font-size:26px;font-weight:700">' + v + '</div><div style="font-size:12px;color:#9aa6b2">' + (s || '&nbsp;') + '</div></div>';
+  const hoyB = '<div class="cajaTipo"><div style="display:flex;gap:34px;flex-wrap:wrap">'
+    + celda('Peso', kg ? f1(kg) + ' kg' : '–', pa && pa.fecha ? 'pesada del ' + fechaC(pa.fecha) : '')
+    + celda('FTP', ftp + ' W', ef && ef.fecha ? 'del plan · desde el ' + fechaC(ef.fecha) : '')
+    + celda('W/kg', wkg ? wkg.toFixed(2).replace('.', ',') : '–', 'FTP ÷ peso')
+    + celda('Categoría', dv ? dv.n + ' · ' + dv.t : '–', dv ? (CATEGORIAS.find(c => c.n === dv.n) || {}).rango + ' W/kg' : '')
+    + '</div><div class="sub" style="margin-top:6px">' + falta + '</div></div>';
+  const off = fichaUI.off || (fichaUI.off = { sem: 0, mes: 0, tri: 0, ano: 0 }), prim = A.length ? new Date(A[0].fecha) : new Date();
+  const hm = s => Math.floor(s / 3600) + ' h ' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
+  const dif = (x, y, u, d) => { const v = x - y; if (!y && !x) return ''; if (Math.abs(v) < (d ? 0.05 : 0.5)) return '<span class="igual"> =</span>'; const av = Math.abs(v), txt = u === ' min' && av >= 60 ? Math.floor(av / 60) + ' h ' + String(Math.round(av % 60)).padStart(2, '0') : (d ? f1(av) : Math.round(av)) + u; return ' <span class="' + (v > 0 ? 'mejora' : 'empeora') + '" style="font-size:12px">' + (v > 0 ? '▲ +' : '▼ −') + txt + '</span>'; };
+  const tarjeta = ([t, k]) => { const P = fichaPeriodo(k, off[k]), Q = fichaPeriodo(k, off[k] + 1), T = fichaTotales(A, P.a, P.b), R = fichaTotales(A, Q.a, Q.b), hayAntes = Q.b > prim;
+    const btn = (dd, txt, ok) => '<button class="sec" data-r="' + k + '" data-d="' + dd + '" ' + (ok ? '' : 'disabled') + ' style="padding:2px 10px">' + txt + '</button>';
+    const fila = (et, v, c) => '<tr><td style="color:#9aa6b2;padding:2px 10px 2px 0">' + et + '</td><td style="font-weight:700;text-align:right">' + v + '</td><td>' + c + '</td></tr>';
+    return '<div class="cajaTipo" style="flex:1;min-width:210px;margin:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px">' + btn(1, '‹', hayAntes)
+      + '<div style="text-align:center"><div style="font-size:12px;color:#9aa6b2;text-transform:uppercase;letter-spacing:.08em">' + t + '</div><b style="text-transform:capitalize">' + P.n + '</b></div>' + btn(-1, '›', off[k] > 0) + '</div>'
+      + '<table style="width:100%;margin-top:6px">' + fila('km', f1(T.km), dif(T.km, R.km, ' km', 1)) + fila('Desnivel', Math.round(T.desn) + ' m', dif(T.desn, R.desn, ' m'))
+      + fila('Horas', hm(T.seg), dif(T.seg / 60, R.seg / 60, ' min')) + fila('Carga', Math.round(T.tss), dif(T.tss, R.tss, '')) + '</table>'
+      + '<div class="sub" style="text-align:center">' + T.n + ' salida' + (T.n === 1 ? '' : 's') + ' · flechas frente al periodo anterior</div></div>'; };
+  const resB = '<h3>Resúmenes</h3><div style="display:flex;gap:10px;flex-wrap:wrap">' + [['Semana', 'sem'], ['Mes', 'mes'], ['Trimestre', 'tri'], ['Año', 'ano']].map(tarjeta).join('') + '</div>';
+  return hoyB + resB; }
+
 function pintarFicha(){
   const A = actividadesFicha(), ftp = FTP(), kg = pesoCiclista(), hoy = Date.now(), d90 = hoy - 90 * 864e5;
   const f1 = x => x == null ? '–' : x.toFixed(1).replace('.', ','), hm = s => Math.floor(s / 3600) + ' h ' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
@@ -2883,7 +2941,7 @@ function pintarFicha(){
     const tabla = '<table><tr><th>Duración</th><th>90 días</th><th>× FTP</th><th>W/kg</th><th>Fecha</th><th>¿Esfuerzo real?</th><th>Desde siempre</th></tr>'
       + DUR_FICHA.map((_, i) => { const m = B90[i], s = BS[i]; return '<tr><td>' + NOM_DUR[i] + '</td><td><b>' + (m ? m.w + ' W' : '–') + '</b></td><td>' + (m ? f1(m.w / ftp) : '–') + '</td><td>' + (m ? f1(m.w / kg) : '–')
         + '</td><td>' + (m ? fechaCorta(m.fecha) : '–') + '</td><td>' + (!m ? '–' : fiable[i] ? '<span class="mejora">✔ sí</span>' : '<span class="igual">⚠ faltan esfuerzos</span>') + '</td><td>' + (s ? s.w + ' W · ' + fechaCorta(s.fecha) : '–') + '</td></tr>'; }).join('') + '</table>';
-    h += tipo + res + '<h3>Curva de potencia</h3>' + svg + tabla;
+    h += fichaBloques(A, ftp, kg, f1, fechaCorta) + tipo + res + '<h3>Curva de potencia</h3>' + svg + tabla;   /* v400h */
   } else if (fichaUI.pest === 'act') {
     h += '<table><tr><th>Día</th><th>Salida</th><th>Tiempo</th><th>km</th><th>Desnivel</th><th>W med.</th><th>NP</th><th>FC</th><th>W/ppm</th><th>TSS</th><th>5 min</th><th>20 min</th><th>kg</th><th>VI</th><th>Deriva</th><th>Bici</th><th>Zonas</th></tr>'
       + A.slice().reverse().slice(0, 150).map(a => '<tr><td>' + fechaCorta(a.fecha) + '</td><td>' + (a.origen === 'zwift' ? '<span class="chipZ">Zwift</span> ' : '<span class="chipA">App</span> ') + (a.origen === 'zwift' ? '' : a.nombre) + '</td><td>' + hm(a.seg)
@@ -2913,6 +2971,7 @@ function pintarFicha(){
   $('fiCuerpo').innerHTML = h;
   $('fiCuerpo').querySelectorAll('.pestFicha button').forEach(b => b.onclick = () => { fichaUI.pest = b.dataset.p; pintarFicha(); montarVisor(); });
   $('bImportarFit').onclick = () => $('ficheroFit').click();
+  $('fiCuerpo').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = fichaUI.off; o[b.dataset.r] = Math.max(0, o[b.dataset.r] + (+b.dataset.d)); pintarFicha(); montarVisor(); });   /* v400h: ‹ › de los resúmenes */
 }
 $('ficheroFit').onchange = e => { const F = [...e.target.files]; e.target.value = ''; if (F.length) importarFits(F); };
 $('bCerrarFicha').onclick = () => { $('pantallaFicha').hidden = true; soltarVisor(); };
