@@ -1765,7 +1765,7 @@ function tacticaCarrera(bots, dt){
     T.tGap += 2; if (T.tGap >= 60 && T.maxGap >= 15) { T.tGap = 0; const eqs = [...new Set(cz.slice(0, 2).map(b => b.sigla || b.pais))].join(' y ');
       /* v252 (Carlos: «dice ventaja de 13:53… no cuadran las diferencias»): el narrador dividía los metros de hueco por la velocidad del pelotón en ese momento
          (subiendo a 10 km/h salía el triple); ahora dice el tiempo real, el mismo de la clasificación: cuánto hace que pasó la fuga por donde va el pelotón */
-      let gapR = null; try { const ult = delante[delante.length - 1]; gapR = difTiempo(pel[0], ult.yo ? clasificacion().find(c => c.yo) || ult : ult); } catch(e) {} if (gapR == null || !isFinite(gapR)) gapR = gapS;
+      let gapR = null; try { const ult = yoFuga ? (clasificacion().find(c => c.yo) || delante[delante.length - 1]) : delante[delante.length - 1]; gapR = difTiempo(pel[0], ult); } catch(e) {}   /* v400f (Carlos: «me dan ventajas de 11 s y llevo 1:53»): si vas escapado, TU ventaja, no la del último que va por delante del pelotón */ if (gapR == null || !isFinite(gapR)) gapR = gapS;
       let txt = (yoFuga ? 'Vuestra ventaja: ' : 'La fuga tiene ') + hms(gapR) + (m > 1 && eqs ? ' · tiran ' + eqs : ' · el pelotón la deja ir');
       if (yoFuga && T.gapAnt != null) { const r = (gapR - T.gapAnt) / 60; if (r < -0.05) { const km = gapS / -r * vPel / 1000; txt += km < resta / 1000 ? ' · a este ritmo os cogen a ' + Math.max(0, (resta / 1000 - km)).toFixed(0) + ' km de meta' : ' · a este ritmo llegáis'; } else txt += ' · la ventaja aguanta'; }
       T.gapAnt = gapR; narrar('media', txt, 'ventaja'); aviso3d('⏱ ' + txt, 5000); }
