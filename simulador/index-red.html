@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R21z · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R23 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -5879,7 +5879,12 @@ function dibujarRios(esc, TEMA, D){
         ra.push(q.x - tz * wr, hR(q.x - tz * wr, q.z + tx * wr) + 0.12, q.z + tx * wr, q.x - tz * W * 0.92, y - 0.06, q.z + tx * W * 0.92, q.x + tz * W * 0.92, y - 0.06, q.z - tx * W * 0.92, q.x + tz * wr, hR(q.x + tz * wr, q.z - tx * wr) + 0.12, q.z - tx * wr);
         if (k) { const v = base + (k - 1) * 2, r0 = baseR + (k - 1) * 4; pi.push(v, v + 1, v + 2, v + 1, v + 3, v + 2); ri.push(r0, r0 + 1, r0 + 4, r0 + 1, r0 + 5, r0 + 4, r0 + 2, r0 + 3, r0 + 6, r0 + 3, r0 + 7, r0 + 6); } });
       tramo = []; };
-    for (const q of rs) { const cq = cercana(q.x, q.z), ok = dentro(q) && cq.d > W + 3.5; if (ok) tramo.push(q); else { cerrar(); if (dentro(q) && cq.d <= W + 1) cruces.push({ i: cq.i, W }); } }   // se corta bajo la carretera (allí hay puente); v359: se apunta el cruce para la barandilla
+    /* R23: puente sólo donde el río PASA de un lado de la carretera al otro (antes, cualquier punto del río que rozara la calzada: en un río paralelo salía un «puente» cada 30 m, con su barandilla) */
+    let ladoAnt = 0, cand = null; const ladoDe = (q, cq) => { const VV = v3.via, a = VV[cq.i], b = VV[Math.min(VV.length - 1, cq.i + 1)], c0 = VV[Math.max(0, cq.i - 1)]; const tx2 = (b.x - c0.x), tz2 = (b.z - c0.z); return Math.sign(tx2 * (q.z - a.z) - tz2 * (q.x - a.x)) || 1; };
+    for (const q of rs) { const cq = cercana(q.x, q.z), ok = dentro(q) && cq.d > W + 3.5; if (ok) tramo.push(q); else cerrar();
+      if (!dentro(q)) { ladoAnt = 0; cand = null; continue; }
+      if (cq.d <= W + 1) { if (!cand) cand = { i: cq.i, W }; }
+      else { const ld = ladoDe(q, cq); if (cand && ladoAnt && ld !== ladoAnt) cruces.push(cand); cand = null; ladoAnt = ld; } }   // se corta bajo la carretera (allí hay puente); v359: se apunta el cruce para la barandilla
     cerrar();
   }
   if (!pa.length) return;
@@ -5913,7 +5918,16 @@ function barandillasPuentes(esc, cruces){ const via = v3.via; if (!via || !cruce
           for (const hh of [1.0, 0.55]) { m4.compose(new THREE.Vector3((x + prev.x) / 2, (y + prev.y) / 2 + hh, (z + prev.z) / 2), qq, new THREE.Vector3(1, 1, Math.hypot(l, dy))); barras.push(m4.clone()); } }
         prev = { x, y, z }; } } }
   const mat = new THREE.MeshLambertMaterial({ color: 0xf2c200 }), gP = new THREE.BoxGeometry(0.08, 1.0, 0.08), gB = new THREE.BoxGeometry(0.06, 0.06, 1);
-  for (const [g, L] of [[gP, postes], [gB, barras]]) if (L.length) { const im = new THREE.InstancedMesh(g, mat, L.length); L.forEach((m, k) => im.setMatrixAt(k, m)); im.computeBoundingSphere(); im.castShadow = true; esc.add(im); }
+  for (const [g, L] of [[gP, postes], [gB, barras]]) if (L.length) { const im = new THREE.InstancedMesh(g, mat, L.length); L.forEach((m, k) => im.setMatrixAt(k, m)); im.computeBoundingSphere(); im.castShadow = true; im.userData.c5v = 'queda'; esc.add(im); }   /* R22 (Carlos: «al atravesar el río Alboreca hay que poner un puente amarillo, la valla que diseñamos»): el mundo C5 escondía la pieza (abarca toda la ruta) */
+  /* R23 (Carlos: «en los puentes sobre ríos, ¿puedes simular el hueco del puente?»): bajo la calzada se baja el suelo 3 m en el cauce; tablero de hormigón, estribos de piedra en las orillas y el agua por debajo */
+  if (v3.c5 && window.C5 && C5.allanar) { const pads = [], G = new THREE.Group(), mH = new THREE.MeshLambertMaterial({ color: 0x9a968e }), mP = new THREE.MeshLambertMaterial({ color: 0x8a8072 }), mA = new THREE.MeshLambertMaterial({ color: 0x3b6e8c });
+    for (const d0 of usados) { const a = puntoVia(Math.max(0, d0 - 2)), b = puntoVia(d0 + 2), p = puntoVia(d0), tx = b.x - a.x, tz = b.z - a.z, L = Math.hypot(tx, tz) || 1, ux = tx / L, uz = tz / L, an = (typeof anchoEn === 'function' ? anchoEn(d0) : 3.5), ry = Math.atan2(ux, uz), HG = 4, PR = 3.2;
+      pads.push({ x: p.x, z: p.z, ux, uz, ha: HG + 1.5, hb: an + 4, ha0: HG, hb0: an + 1, h: p.y - PR, bancal: true, hueco: true });
+      const caja = (w, h, l, m, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, l), m); o.position.set(x, y, z); o.rotation.y = ry; o.castShadow = o.receiveShadow = true; G.add(o); };
+      caja(2 * an + 1.2, 0.55, 2 * HG + 1.2, mH, p.x, p.y - 0.33, p.z);   // tablero
+      for (const sg of [-1, 1]) caja(2 * an + 2.2, PR, 1.0, mP, p.x + ux * sg * (HG + 0.5), p.y - PR / 2 - 0.3, p.z + uz * sg * (HG + 0.5));   // estribos
+      const ag = new THREE.Mesh(new THREE.PlaneGeometry(2 * an + 10, 2 * HG), mA); ag.rotation.x = -Math.PI / 2; ag.rotation.z = -ry; ag.position.set(p.x, p.y - PR + 0.35, p.z); G.add(ag); }   // agua bajo el puente
+    if (pads.length) { try { C5.allanar(pads); } catch (e) { log('hueco de puentes: ' + e.message); } G.userData.c5v = 'queda'; esc.add(G); v3._huecos = pads.length; } }
   v3.puentesRio = usados; log('3D: barandillas amarillas en ' + n + ' puentes sobre ríos.'); }
 // ===================== luz según la hora =====================
 // Altura y dirección del sol para Madrid en la fecha de hoy y la hora elegida (o la real); de ahí salen cielo, niebla, luces y exposición.
@@ -12764,7 +12778,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R21z</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R23</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

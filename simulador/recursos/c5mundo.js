@@ -134,6 +134,7 @@ window.C5 = (function () {
     { let bq = null, bd = 1e9; for (const p of L) { if (!p.bancal) continue; const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux; if (Math.abs(a) > p.ha || Math.abs(b) > p.hb) continue;
         const dc = Math.hypot(Math.max(0, Math.abs(a) - p.ha0), Math.max(0, Math.abs(b) - p.hb0)); if (dc < bd) { bd = dc; bq = p; } }
       const cR = carreteraCerca(x, y), junto = !!(cR && cR.d < cR.w + 6);   /* R21u (Carlos: plataforma tapando la calzada): la malla va cada 5 m; un punto subido junto a la calzada tiende un triángulo por ENCIMA del asfalto. A menos de 6 m de una calzada la plataforma sólo puede BAJAR el terreno */
+      if (bq && bq.hueco) return Math.min(h, bq.h);   /* R23: hueco bajo el puente: aquí sí se baja el suelo bajo la calzada (la calzada es su propia malla y queda como tablero) */
       if (bq) { if (cR && cR.d < cR.w + 0.3) return h; if (C.protegerRuta && TRS) { const sx = TRS.ox + x * TRS.sx, sz = TRS.oz - y * TRS.sz; if (C.protegerRuta(sx, sz)) return h; } return Math.min(h, bq.h); }   /* R21u (Carlos: «en la plaza no puede haber una elevación»): la plataforma sólo REBAJA, nunca rellena; por el lado bajo asoma el zócalo de la casa */
       /* R21t-b: escalón pequeño (menos de 1,2 m): rampa suave de tierra en 6 m alrededor, sin muro; si es mayor, el terreno no se toca y lo cierra el muro de piedra */
       let rq = null, rd = 1e9; for (const p of L) { if (!p.bancal) continue; const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux, d = Math.hypot(Math.max(0, Math.abs(a) - p.ha), Math.max(0, Math.abs(b) - p.hb)); if (d < 6 && d < rd) { rd = d; rq = p; } }
@@ -153,7 +154,7 @@ window.C5 = (function () {
   C.calleInfo = (x, z) => { if (!C.aC5s || !M) return null; const [X, Y] = C.aC5s(x, z), [X1, Y1] = C.aC5s(x + 1, z), lu = Math.hypot(X1 - X, Y1 - Y) || 1, c = carreteraCerca(X, Y, true); if (!c || c.sup === 5) return null; return { dist: (c.d - c.w) / lu, z: c.z }; };
   C.allanar = L => { if (!L || !L.length || !C.aC5s) return 0; const tocados = new Map(); (C.padsHechos = C.padsHechos || []).push(...L.slice(0, 400));
     for (const q of L) { const [X, Y] = C.aC5s(q.x, q.z), [X1, Y1] = C.aC5s(q.x + q.ux, q.z + q.uz), lu = Math.hypot(X1 - X, Y1 - Y) || 1, ux = (X1 - X) / lu, uy = (Y1 - Y) / lu;
-      const p = { x: X, y: Y, ux, uy, ha: q.ha * lu, hb: q.hb * lu, h: q.h, corteSolo: !!q.corteSolo, bancal: !!q.bancal, ha0: (q.ha0 || 0) * lu, hb0: (q.hb0 || 0) * lu }, R = Math.hypot(p.ha, p.hb) + TAL_P; nPads++;
+      const p = { x: X, y: Y, ux, uy, ha: q.ha * lu, hb: q.hb * lu, h: q.h, corteSolo: !!q.corteSolo, bancal: !!q.bancal, hueco: !!q.hueco, ha0: (q.ha0 || 0) * lu, hb0: (q.hb0 || 0) * lu }, R = Math.hypot(p.ha, p.hb) + TAL_P; nPads++;
       for (let gx = Math.floor((X - R) / PADC); gx <= Math.floor((X + R) / PADC); gx++) for (let gy = Math.floor((Y - R) / PADC); gy <= Math.floor((Y + R) / PADC); gy++) { const kk = gx * 100003 + gy; let A = PADS.get(kk); if (!A) PADS.set(kk, A = []); A.push(p); }
       // lo ya dibujado (rejillas de 5 m de cerca) y la altura en memoria
       for (let ix = Math.floor((X - R) / 1000); ix <= Math.floor((X + R) / 1000); ix++) for (let iy = Math.floor((Y - R) / 1000); iy <= Math.floor((Y + R) / 1000); iy++) { const k = ix + '_' + iy, m = CER.get(k), su = SUE.get(k);
