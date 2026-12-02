@@ -1082,6 +1082,16 @@ function botonBici(dv){
   if (pulsado) { log('Botón bici → ' + accion); registrarLeva(pref); }
   pulsarAccion(accion, pulsado, 'bici');
 }
+/* R20h (Carlos: «dejándolo pulsado hasta que se cierre un círculo, como el de terminar»): el círculo de la vuelta; sale a los 0,3 s y se cierra a los 1,8 s */
+function circuloVuelta(que){ const C = circuloVuelta; let D = document.getElementById('circVuelta');
+  if (!D) { D = document.createElement('div'); D.id = 'circVuelta'; D.style.cssText = 'position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:9500;pointer-events:none;padding:26px 34px 20px;border-radius:20px;background:rgba(17,22,29,.94);border:1px solid #2a323c;text-align:center;color:#e9edf1;font-family:Inter,system-ui,sans-serif'; D.hidden = true; document.body.appendChild(D); }
+  const pinta = (fr, hecho) => { const R = 46, L = 2 * Math.PI * R;
+    D.innerHTML = '<svg width="112" height="112" viewBox="0 0 112 112" style="display:block;margin:0 auto"><circle cx="56" cy="56" r="' + R + '" stroke="#2a323c" stroke-width="9" fill="none"/><circle cx="56" cy="56" r="' + R + '" stroke="' + (hecho ? '#3ddc6b' : '#c6f432') + '" stroke-width="9" fill="none" stroke-linecap="round" stroke-dasharray="' + L + '" stroke-dashoffset="' + (L * (1 - fr)) + '" transform="rotate(-90 56 56)"/><text x="56" y="70" text-anchor="middle" font-size="42" font-weight="800" fill="' + (hecho ? '#3ddc6b' : '#e9edf1') + '">↶</text></svg>'
+      + '<div style="font-weight:800;font-size:30px;margin-top:10px;letter-spacing:.03em">' + (hecho ? 'DAMOS LA VUELTA' : 'DAR LA VUELTA…') + '</div>'
+      + '<div style="font-size:14px;color:#c5ccd3;margin-top:4px">' + (hecho ? 'Volvemos por donde hemos venido' : 'Sigue apretando el botón interno · suelta para seguir') + '</div>'; };
+  if (que === 'inicio') { C.t0 = performance.now(); cancelAnimationFrame(C.raf); const paso = () => { if (!C.t0) return; const t = performance.now() - C.t0; if (t > 300) { D.hidden = false; pinta(Math.min(1, (t - 300) / 1500), false); } if (t < 1850) C.raf = requestAnimationFrame(paso); }; C.raf = requestAnimationFrame(paso); }
+  else if (que === 'fuera') { C.t0 = 0; cancelAnimationFrame(C.raf); D.hidden = true; }
+  else if (que === 'fin') { C.t0 = 0; cancelAnimationFrame(C.raf); D.hidden = false; pinta(1, true); setTimeout(() => { D.hidden = true; }, 1200); } }
 function pulsarAccion(accion, pulsado, origen){
   const clave = origen + accion;
   if (accion === 'saltar' && ruta.activa && origen === 'bici' && sesion.zwoRuta) {   // v189: en una sesión por el mundo, corto = grabar, mantener 2 s = saltar bloque
@@ -1114,6 +1124,11 @@ function pulsarAccion(accion, pulsado, origen){
       else alternarPausa(); }
     return;
   }
+  /* R20h (Carlos: «¿se puede dejar apretado el botón interno que usamos para girar para dar la vuelta?»): en el recorrido libre, un botón interno mantenido 1,5 s = dar la vuelta;
+     el toque corto hace lo de siempre (elegir salida o colocarte en el grupo), ahora al soltar */
+  if ((accion === 'dif+' || accion === 'dif-') && origen === 'bici' && typeof LIBRE !== 'undefined' && LIBRE.activo && ruta.activa && !sesion.zwoRuta && !sesion.espect) {
+    if (pulsado) { clearTimeout(pulsadoDesde.tVuelta); pulsadoDesde.vueltaLarga = false; circuloVuelta('inicio'); pulsadoDesde.tVuelta = setTimeout(() => { pulsadoDesde.vueltaLarga = true; circuloVuelta('fin'); libreDarVuelta(); }, 1800); return; }
+    clearTimeout(pulsadoDesde.tVuelta); if (pulsadoDesde.vueltaLarga) { pulsadoDesde.vueltaLarga = false; return; } circuloVuelta('fuera'); pulsado = true; }
   if (!pulsado) return;
   if (accion === 'dif+' || accion === 'dif-') { const s = accion === 'dif+' ? 1 : -1;
     if (typeof LIBRE !== 'undefined' && LIBRE.activo && LIBRE.cruce && (origen === 'bici' || origen === 'teclado')) { libreMando(s > 0 ? 'der' : 'izq'); return; }   /* v235 (Carlos: «elegimos durante los 450 m el cruce con los botones interiores de las manetas»; teclado: [ ] ) */
