@@ -13674,13 +13674,32 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
     if (!PRUEBA && !sesion.demo) try { const C = ZR.cloneNode(true), cv = $('rsGraf'), cc = C.querySelector('#rsGraf');   /* v233: la ficha guardada, con la gráfica como imagen y sin botones */
       if (cv && cc) { const im = document.createElement('img'); im.setAttribute('style', cc.getAttribute('style')); try { im.src = cv.toDataURL('image/jpeg', 0.82); } catch(e) {} cc.replaceWith(im); }
       C.querySelectorAll('[data-r]').forEach(n => n.remove());
-      FICHAS.poner(FICHAS.clave(USUARIO, R.fecha), { html: C.innerHTML, fecha: R.fecha, nombre: R.nombre }).catch(e => log('Ficha de la salida: no se ha podido guardar (' + e.message + ').')); } catch(e) { log('Ficha de la salida: ' + e.message); } }
+      FICHAS.poner(FICHAS.clave(USUARIO, R.fecha), { html: C.innerHTML, fecha: R.fecha, nombre: R.nombre, detalle: copiaDetalle(), cronica: copiaCronica() }).catch(e => log('Ficha de la salida: no se ha podido guardar (' + e.message + ').')); } catch(e) { log('Ficha de la salida: ' + e.message); } }
+  /* v400l (Carlos: «cuando acabo una carrera sale la ficha y luego pone ver todo y sale clasificación y segmentos… eso debería viajar a cada actividad»):
+     se guarda con la ficha una copia de «Todo el detalle» (la pantalla de resumen clásica: cifras, clasificación completa, tramos, progreso) y de la crónica */
+  function copiaDetalle(){ try { const P = document.querySelector('#pantallaResumen .cajaRes'); if (!P) return null; const C = P.cloneNode(true);
+      P.querySelectorAll('canvas').forEach((cv, i) => { const cc = C.querySelectorAll('canvas')[i]; if (!cc) return; const im = document.createElement('img'); try { im.src = cv.toDataURL('image/jpeg', 0.82); } catch(e) {} im.style.cssText = 'max-width:100%'; cc.replaceWith(im); });
+      C.querySelectorAll('button').forEach(b => b.remove()); return C.innerHTML; } catch(e) { log('Detalle de la salida: ' + e.message); return null; } }
+  function copiaCronica(){ try { const L = (typeof carrera !== 'undefined' && carrera.cronica) || []; if (!L.length) return null; const e = t => String(t).replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c]);
+      const cl = clasificacion().filter(x => x.llego).slice(0, 10);
+      return (cl.length ? '<div style="margin:0 0 10px;font-weight:700">' + cl.map((x, i) => (i + 1) + '. ' + e(x.yo ? 'Tú' : x.nombre) + (x.sigla ? ' (' + x.sigla + ')' : '') + ' ' + hms(x.tLlegada)).join(' · ') + '</div>' : '')
+        + '<table style="width:100%;border-collapse:collapse;font-size:15px">' + L.map(x => '<tr style="border-bottom:1px solid #1f252d"><td style="padding:3px 10px 3px 0;color:#9aa6b2;white-space:nowrap">' + hms(Math.round(x.t)) + '</td><td style="padding:3px 10px 3px 0;color:#9aa6b2;white-space:nowrap">km ' + x.km.toFixed(1).replace('.', ',') + '</td><td style="padding:3px 0' + (x.quien === 'C' ? ';color:#c5ccd3;font-style:italic' : '') + '">' + (x.quien === 'C' ? '💬 ' : '🎙 ') + e(x.texto) + '</td></tr>').join('') + '</table>'; } catch(e) { log('Crónica de la salida: ' + e.message); return null; } }
+  let fichaG = null;
+  function vistaFichaG(v){ const F = fichaG; if (!F) return; if (v === 'detalle' && !F.detalle) v = 'ficha'; if (v === 'cronica' && !F.cronica) v = 'ficha'; fichaG.vista = v;
+    const caja = h => '<div style="position:absolute;left:40px;right:40px;top:18px;bottom:96px;overflow:auto;border-radius:14px;background:#12161b;border:1px solid #1f252d;padding:16px 20px;color:#e9edf1">' + h + '</div>';
+    const bt = (k, t, kb) => '<div class="bt" data-fg="' + k + '" style="flex-direction:row;gap:10px;cursor:pointer;' + (fichaG.vista === k ? 'outline:2px solid #c6f432' : '') + '">' + t + (kb ? ' <kbd>' + kb + '</kbd>' : '') + '</div>';
+    ZR.innerHTML = (v === 'ficha' ? F.html : v === 'detalle' ? caja('<div class="et" style="margin-bottom:8px">TODO EL DETALLE · ' + esc(F.nombre || '') + '</div>' + F.detalle) : caja('<div class="et" style="margin-bottom:8px">📜 CRÓNICA · ' + esc(F.nombre || '') + '</div>' + F.cronica))
+      + '<div style="position:absolute;left:40px;top:832px;display:flex;gap:14px;align-items:center"><div class="bt" id="cerrarFichaG" style="flex-direction:row;gap:10px;cursor:pointer">‹ Cerrar <kbd>B</kbd></div>'
+      + (F.detalle || F.cronica ? bt('ficha', 'Ficha', '') + (F.detalle ? bt('detalle', 'Todo el detalle', 'A') : '') + (F.cronica ? bt('cronica', '📜 Crónica', 'Y') : '') : '')
+      + '<span style="font-size:13px;color:#9aa6b2">ficha guardada · ' + new Date(F.fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) + '</span></div>';
+    $('cerrarFichaG').onclick = () => cerrarFichaGuardada(); ZR.querySelectorAll('[data-fg]').forEach(n => n.onclick = () => vistaFichaG(n.dataset.fg)); escalar(ZR); }
+  window.vistaFichaG = vistaFichaG;
+  window.fichaGTecla = k => { if (!window.fichaVisor || !fichaG) return false; const v = k === 'A' ? 'detalle' : k === 'Y' ? 'cronica' : null; if (!v) return false; vistaFichaG(fichaG.vista === v ? 'ficha' : v); return true; };
   window.verFichaGuardada = async function(fecha){ let F = null; try { F = await FICHAS.leer(FICHAS.clave(USUARIO, fecha)); } catch(e) {}
     if (!F) { avisar('Esta salida no tiene ficha guardada (las fichas se guardan desde el 24-nov).'); return false; }
-    window.fichaVisor = true; ZR.innerHTML = F.html + '<div style="position:absolute;left:40px;top:832px;display:flex;gap:14px;align-items:center"><div class="bt" id="cerrarFichaG" style="flex-direction:row;gap:10px;cursor:pointer">‹ Cerrar <kbd>B</kbd></div><span style="font-size:13px;color:#9aa6b2">ficha guardada · ' + new Date(fecha).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }) + '</span></div>';
-    $('cerrarFichaG').onclick = () => cerrarFichaGuardada(); RS.hidden = false; escalar(ZR); return true; };
+    window.fichaVisor = true; fichaG = Object.assign({ fecha }, F); RS.hidden = false; vistaFichaG('ficha'); return true; };
   window.cerrarFichaGuardada = function(){ if (!window.fichaVisor) return false; window.fichaVisor = false; RS.hidden = true; ZR.innerHTML = ''; return true; };
-  document.addEventListener('keydown', e => { if (!window.fichaVisor) return; if (['b', 'B', 'z', 'Z', 'Escape', 'Enter'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); cerrarFichaGuardada(); } }, true);
+  document.addEventListener('keydown', e => { if (!window.fichaVisor) return; if (['a', 'A', 'y', 'Y'].includes(e.key) && window.fichaGTecla(e.key.toUpperCase())) { e.preventDefault(); e.stopImmediatePropagation(); return; } if (['b', 'B', 'z', 'Z', 'Escape', 'Enter'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); cerrarFichaGuardada(); } }, true);
   function grafico(reg, R){ const cv = $('rsGraf'); if (!cv || reg.length < 2) return; const W = cv.width = cv.clientWidth * 2, Hh = cv.height = cv.clientHeight * 2, x = cv.getContext('2d'), N = reg.length;
     const suav = (k, a) => { const o = []; let s = null; reg.forEach(r => { const v = r[k]; if (v != null) s = s == null ? v : s + (v - s) * a; o.push(s); }); return o; };
     if (R.ruta) { const A = reg.map(r => r.alt).filter(v => v != null); if (A.length > 1) { const lo = Math.min(...A), hi = Math.max(...A), rr = Math.max(20, hi - lo);
@@ -14053,7 +14072,7 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
   function cerrar(){ R.hidden = true; fi.abierta = false; if (typeof soltarVisor === 'function') soltarVisor(); }
   window.fiNueva = fi;
   window.abrirFichaNueva = function(vuelta){ if (typeof soltarVisor === 'function') soltarVisor(); fi.vuelta = vuelta || null; fi.abierta = true; fi.tab = 0; R.hidden = false; pintar(); };
-  window.fichaMando = function(b){ if (window.fichaVisor) { if (b === 'B' || b === 'Z') cerrarFichaGuardada(); return true; } if (!fi.abierta) return false;
+  window.fichaMando = function(b){ if (window.fichaVisor) { if (b === 'B' || b === 'Z') cerrarFichaGuardada(); else if (window.fichaGTecla) window.fichaGTecla(b); return true; } if (!fi.abierta) return false;
     if (b === 'izq') fi.tab = (fi.tab + TABS.length - 1) % TABS.length; else if (b === 'der') fi.tab = (fi.tab + 1) % TABS.length;
     else if (b === 'arr' || b === 'ab') { const d = b === 'ab' ? 1 : -1; if (fi.tab === 0) { fi.per = (fi.per + d + 4) % 4; fi.off = 0; } else if (fi.tab === 1) fi.iAct += d; else if (fi.tab === 2) fi.cur = (fi.cur + d + 3) % 3; else if (fi.tab === 4) fi.iEvo = Math.max(0, fi.iEvo + d); }
     else if (b === 'B' && fi.tab === 0) fi.off = Math.max(0, (fi.off || 0) - 1);   /* v400i: B vuelve hacia el periodo actual */
