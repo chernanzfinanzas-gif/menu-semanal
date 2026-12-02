@@ -934,6 +934,105 @@
   Object.assign(M2.MONU, nuevos); const cat = EG.CATEGORIAS.find(c => c.id === 'monumentos');
   for (const [k, v] of Object.entries(nuevos)) { cat.zonas.push([k, v[0]]); cat.unica.push(k); }
 })(window.EdificiosGen);
+/* Plantas reales (OSM, edificio «stadium»): radio exterior y del hueco del graderío cada 5°, desde el centro; ángulo 0 = este, en sentido de x→z (z = sur). campo: [x, z, ángulo del lado largo] */
+window.PLANTAS_ESTADIOS = {"metropolitano": {"ext": [128.8, 130.1, 131.8, 134.6, 136.8, 139.0, 141.1, 142.8, 143.3, 144.3, 145.3, 145.9, 146.2, 145.4, 143.6, 142.6, 141.8, 141.7, 141.8, 141.7, 141.5, 140.0, 138.5, 137.2, 135.2, 133.5, 131.6, 129.5, 127.4, 125.4, 124.2, 123.0, 121.9, 121.0, 120.9, 121.3, 121.6, 121.9, 123.0, 124.6, 126.5, 129.0, 131.6, 134.0, 135.8, 137.5, 139.2, 140.5, 141.8, 142.8, 143.5, 143.4, 143.5, 144.4, 145.3, 145.1, 146.1, 145.8, 144.8, 144.3, 143.1, 141.8, 140.4, 138.8, 136.8, 134.0, 131.6, 130.0, 128.7, 128.1, 127.5, 127.8], "inn": [56.4, 57.0, 58.1, 59.3, 60.5, 61.9, 63.2, 65.0, 66.8, 68.5, 69.5, 70.3, 71.3, 71.7, 72.2, 71.8, 71.1, 70.1, 68.9, 67.4, 65.8, 64.0, 61.7, 59.7, 57.2, 55.2, 52.5, 50.5, 48.9, 47.6, 46.3, 45.5, 45.1, 44.9, 44.5, 44.5, 44.8, 45.4, 45.9, 46.7, 47.8, 49.5, 51.2, 52.9, 55.2, 57.0, 59.0, 61.3, 63.3, 64.6, 66.4, 67.0, 68.0, 68.6, 68.5, 68.9, 68.2, 67.9, 67.2, 66.3, 65.2, 63.6, 62.1, 60.7, 59.4, 58.3, 57.6, 56.8, 56.1, 55.9, 56.0, 56.2], "campo": [5.4, -0.3, -1.735]}, "bernabeu": {"ext": [125.7, 122.9, 119.3, 111.8, 110.2, 110.7, 112.4, 116.1, 120.8, 126.0, 128.3, 127.2, 122.6, 116.5, 111.6, 107.8, 105.1, 103.2, 102.2, 101.8, 102.2, 103.4, 105.4, 108.3, 112.2, 117.2, 123.3, 129.6, 133.9, 135.6, 134.6, 130.3, 125.3, 121.3, 118.4, 116.5, 115.5, 115.4, 116.2, 117.8, 120.5, 124.1, 128.6, 134.1, 139.5, 142.5, 143.1, 141.0, 136.9, 131.3, 126.7, 123.1, 120.3, 118.5, 117.5, 117.1, 117.7, 119.0, 121.4, 124.7, 129.2, 134.8, 138.9, 135.7, 131.4, 128.3, 126.1, 124.9, 124.7, 125.4, 126.8, 127.5], "inn": [27.2, 27.2, 27.3, 27.6, 28.2, 29.0, 30.1, 31.6, 33.5, 35.8, 38.9, 42.9, 47.5, 49.2, 48.2, 46.7, 45.6, 44.9, 44.6, 44.5, 44.9, 45.6, 46.6, 48.1, 50.1, 52.7, 56.0, 58.1, 58.5, 55.6, 52.1, 49.4, 47.3, 45.6, 44.5, 43.7, 43.2, 43.1, 43.3, 43.9, 44.8, 46.1, 47.9, 50.2, 53.2, 57.0, 61.8, 68.2, 69.9, 67.7, 64.8, 62.6, 61.0, 59.9, 59.3, 59.1, 59.4, 60.2, 61.5, 62.7, 60.9, 53.1, 46.5, 41.6, 37.9, 35.1, 32.9, 31.1, 29.8, 28.8, 28.0, 27.5], "campo": [-7.1, -7.8, -1.497]}};
+/* Estadios con su planta real de OSM (Carlos, 2-dic: «Estadio Metropolitano y Santiago Bernabéu ¿está hecho?»).
+   Un mismo constructor: graderío escalonado entre el hueco y el borde exterior (radio por ángulo), anillos de palcos, campo orientado como el de verdad,
+   fachada con su piel y cubierta. Cada estadio pone su altura por ángulo, sus colores y su piel. */
+(function () {
+  'use strict';
+  const EG = window.EdificiosGen; if (!EG || !EG.monumentos) return;
+  const PL = window.PLANTAS_ESTADIOS, MONU = EG.monumentos.MONU;
+  const L = (c, o) => new THREE.MeshLambertMaterial(Object.assign({ color: c }, o || {}));
+
+  function lienzo(w, h, pinta) { const c = document.createElement('canvas'); c.width = w; c.height = h; pinta(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
+  const radio = (A, th) => { const n = A.length, f = ((th / (2 * Math.PI)) % 1 + 1) % 1 * n, i = Math.floor(f) % n, k = f - Math.floor(f); return A[i] * (1 - k) + A[(i + 1) % n] * k; };
+
+  /* geometría a mano: lista de cuadriláteros con color por vértice y uv */
+  function malla() { const P = [], Cc = [], U = []; return { P, Cc, U,
+    quad(a, b, c, d, col, uv) { for (const [v, t] of [[a, 0], [b, 1], [c, 2], [a, 0], [c, 2], [d, 3]]) { P.push(v[0], v[1], v[2]); Cc.push(col.r, col.g, col.b); const q = uv ? uv[t] : [0, 0]; U.push(q[0], q[1]); } },
+    geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); return g; } }; }
+
+  /* o: { ext, inn, campo, alto(th), asientos:[c1,c2], palco, hueco: margen interior, cubierta(G, ext, alto), piel(G, ext, alto) } */
+  function estadio(o) {
+    const G = new THREE.Group(), N = 120, PASOS = 26, ext = th => radio(o.ext, th) - 5, inn = th => radio(o.inn, th) + 1.5, y0 = 1.6;
+    // altura de la grada en la fracción f (0 = abajo, junto al campo; 1 = arriba): pendiente con dos anillos de palcos
+    const yEn = (f, th) => { const H = o.alto(th) - 7; return y0 + f * H * 0.9 + (f > 0.34 ? H * 0.05 : 0) + (f > 0.68 ? H * 0.05 : 0); };
+    const M = malla(), c1 = new THREE.Color(o.asientos[0]), c2 = new THREE.Color(o.asientos[1]), cP = new THREE.Color(o.palco), cH = new THREE.Color(0x8d8f91), cS = new THREE.Color(0x6f7174);
+    const pt = (th, r, y) => [Math.cos(th) * r, y, Math.sin(th) * r];
+    for (let i = 0; i < N; i++) { const a = i / N * 2 * Math.PI, b = (i + 1) / N * 2 * Math.PI, vom = i % 10 === 0;   // cada 10 sectores, un vomitorio (escalera) más claro
+      for (let k = 0; k < PASOS; k++) { const f0 = k / PASOS, f1 = (k + 1) / PASOS, ra0 = inn(a) + (ext(a) - inn(a)) * f0, ra1 = inn(a) + (ext(a) - inn(a)) * f1, rb0 = inn(b) + (ext(b) - inn(b)) * f0, rb1 = inn(b) + (ext(b) - inn(b)) * f1;
+        const ya0 = yEn(f0, a), ya1 = yEn(f1, a), yb0 = yEn(f0, b), yb1 = yEn(f1, b), palco = (f0 <= 0.34 && f1 > 0.34) || (f0 <= 0.68 && f1 > 0.68);
+        const col = vom ? cH : (o.dibujo ? o.dibujo(a, f0) : (k % 2 ? c1 : c2));
+        M.quad(pt(a, ra0, ya0), pt(a, ra0, ya1), pt(b, rb0, yb1), pt(b, rb0, yb0), palco ? cP : cS);   // contrahuella (en los palcos, cristal oscuro)
+        M.quad(pt(a, ra0, ya1), pt(a, ra1, ya1), pt(b, rb1, yb1), pt(b, rb0, yb1), col); }               // huella con asientos
+      // pretil junto al campo y cerramiento interior del graderío
+      M.quad(pt(a, inn(a), 0), pt(a, inn(a), y0), pt(b, inn(b), y0), pt(b, inn(b), 0), cS);
+      // corona: de lo alto de la grada al borde exterior
+      const ya = yEn(1, a), yb = yEn(1, b); M.quad(pt(a, ext(a), ya), pt(a, ext(a) + 5, ya), pt(b, ext(b) + 5, yb), pt(b, ext(b), yb), cS); }
+    const gr = new THREE.Mesh(M.geo(), L(0xffffff, { vertexColors: true, side: THREE.DoubleSide })); gr.castShadow = gr.receiveShadow = true; G.add(gr);
+    // el campo: césped a rayas con sus líneas, orientado como el de OSM
+    { const tx = lienzo(1050, 680, (g, w, h) => { for (let i = 0; i < 14; i++) { g.fillStyle = i % 2 ? '#3f8f3c' : '#4a9a45'; g.fillRect(i * w / 14, 0, w / 14 + 1, h); }
+        g.strokeStyle = '#f4f4ee'; g.lineWidth = 3; g.strokeRect(10, 10, w - 20, h - 20); g.beginPath(); g.moveTo(w / 2, 10); g.lineTo(w / 2, h - 10); g.stroke(); g.beginPath(); g.arc(w / 2, h / 2, 91, 0, Math.PI * 2); g.stroke();
+        for (const s of [0, 1]) { const x = s ? w - 10 : 10, d = s ? -1 : 1; g.strokeRect(Math.min(x, x + d * 165), h / 2 - 201, 165, 402); g.strokeRect(Math.min(x, x + d * 55), h / 2 - 92, 55, 184); g.beginPath(); g.arc(x + d * 110, h / 2, 91, s ? Math.PI * 0.7 : -Math.PI * 0.3, s ? Math.PI * 1.3 : Math.PI * 0.3); g.stroke(); } });
+      const [cx, cz, an] = o.campo, alr = new THREE.Mesh(new THREE.PlaneGeometry(124, 84), L(0x3a7f37)); alr.rotation.x = -Math.PI / 2; alr.rotation.z = -an; alr.position.set(cx, 0.08, cz); alr.receiveShadow = true; G.add(alr);
+      const c = new THREE.Mesh(new THREE.PlaneGeometry(105, 68), L(0xffffff, { map: tx })); c.rotation.x = -Math.PI / 2; c.rotation.z = -an; c.position.set(cx, 0.12, cz); c.receiveShadow = true; G.add(c);
+      for (const s of [-1, 1]) { const px = cx + Math.cos(an) * s * 52.5, pz = cz + Math.sin(an) * s * 52.5; for (const q of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.44, 6), L(0xffffff)); p.position.set(px - Math.sin(an) * q * 3.66, 1.34, pz + Math.cos(an) * q * 3.66); G.add(p); } } }
+    if (o.piel) o.piel(G, th => radio(o.ext, th), o.alto);
+    if (o.cubierta) o.cubierta(G, th => radio(o.ext, th), th => radio(o.inn, th), o.alto);
+    G.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } });
+    return G; }
+
+  /* una piel vertical alrededor de la planta: perfil(y01) = cuánto sale hacia fuera; tex con u = metros de contorno / ancho del dibujo */
+  function anilloVertical(G, R, alto, tex, perfil, anchoDibujo, mat) { const N = 180, F = 8, P = [], U = [], I = []; let s = 0;
+    for (let i = 0; i <= N; i++) { const th = i / N * 2 * Math.PI; if (i) { const tp = (i - 1) / N * 2 * Math.PI; s += Math.hypot(Math.cos(th) * R(th) - Math.cos(tp) * R(tp), Math.sin(th) * R(th) - Math.sin(tp) * R(tp)); }
+      for (let j = 0; j <= F; j++) { const v = j / F, r = R(th) + perfil(v), y = alto(th) * v; P.push(Math.cos(th) * r, y, Math.sin(th) * r); U.push(s / anchoDibujo, v); } }
+    for (let i = 0; i < N; i++) for (let j = 0; j < F; j++) { const a = i * (F + 1) + j, b = a + F + 1; I.push(a, b, a + 1, b, b + 1, a + 1); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, mat || L(0xffffff, { map: tex, side: THREE.DoubleSide })); G.add(m); return m; }
+  /* anillo horizontal (cubierta) entre dos radios por ángulo, con altura por ángulo */
+  function anilloCubierta(G, Rf, Ri, y, mat, caidaDentro) { const N = 120, P = [], I = [];
+    for (let i = 0; i <= N; i++) { const th = i / N * 2 * Math.PI; P.push(Math.cos(th) * Rf(th), y(th), Math.sin(th) * Rf(th), Math.cos(th) * Ri(th), y(th) - (caidaDentro || 0), Math.sin(th) * Ri(th)); }
+    for (let i = 0; i < N; i++) { const a = i * 2; I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); G.add(m); return m; }
+
+  /* ===== Estadio Metropolitano (Atlético de Madrid, 2017): la grada oeste es la vieja Peineta, más alta; cubierta de membrana blanca colgada de un anillo de cables,
+     que se ve casi traslúcida; fachada de vidrio y lamas blancas; asientos rojos con franjas blancas ===== */
+  function metropolitano() {
+    const P = PL.metropolitano, alto = th => { const w = Math.max(0, -Math.cos(th)); return 34 + 20 * Math.pow(w, 2.2); };   // oeste (la Peineta) hasta ~54 m
+    const piel = lienzo(256, 256, (g, w, h) => { g.fillStyle = '#e9ecee'; g.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#d5dadd' : '#f6f7f8'; g.fillRect(i * w / 8, 0, w / 8, h); }
+      g.fillStyle = '#2c3a46'; for (const y of [0.18, 0.5]) g.fillRect(0, h * (1 - y) - h * 0.08, w, h * 0.08); g.fillStyle = 'rgba(40,50,60,0.6)'; for (let i = 0; i < 8; i++) g.fillRect(i * w / 8, 0, 2, h); });
+    return estadio({ ext: P.ext, inn: P.inn, campo: P.campo, alto, asientos: [0xb72430, 0xa51f2a], palco: 0x2a3540,
+      dibujo: (th, f) => { const s = Math.floor(((th / (2 * Math.PI)) * 120)) % 12; return new THREE.Color(s < 2 && f > 0.4 ? 0xeeeeee : (f > 0.68 ? 0xb72430 : 0xa51f2a)); },
+      piel: (G, R, al) => { anilloVertical(G, R, th => al(th) - 2, piel, v => -1.5 + 1.5 * Math.sin(v * Math.PI * 0.5), 24);
+        // la Peineta: el lomo curvo de hormigón de la grada oeste, que asoma por encima de la piel
+        const lomo = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true, Math.PI * 0.62, Math.PI * 0.76), L(0xd8d3c8, { side: THREE.DoubleSide })); lomo.scale.set(R(Math.PI) - 4, 12, R(Math.PI) - 4); lomo.position.y = al(Math.PI) - 4; G.add(lomo); },
+      cubierta: (G, R, Ri, al) => { const memb = L(0xf3f4f2, { transparent: true, opacity: 0.82, side: THREE.DoubleSide }), y = th => al(th) + 6;
+        anilloCubierta(G, th => R(th) + 1, th => Ri(th) - 4, y, memb, 4);
+        // anillo de tracción interior y costillas radiales
+        anilloCubierta(G, th => Ri(th) - 3, th => Ri(th) - 5, th => y(th) - 4, L(0x6c7073, { side: THREE.DoubleSide }), 0.6);
+        const cost = []; for (let i = 0; i < 60; i++) { const th = i / 60 * 2 * Math.PI, r0 = Ri(th) - 4, r1 = R(th) + 1, rm = (r0 + r1) / 2, ln = r1 - r0; cost.push([Math.cos(th) * rm, y(th) - 2 + 0.3, Math.sin(th) * rm, -th, ln, 0.5, 0.5]); }
+        EG.monumentos.util.instancias(G, new THREE.BoxGeometry(1, 1, 1), L(0xb8bcbf), cost.map(([x, yy, z, r, a, b, c]) => [x, yy, z, r, a, b, c])); } }); }
+
+  /* ===== Estadio Santiago Bernabéu (reforma 2024): piel continua de lamas de acero que envuelve fachada y cubierta, abombada; cubierta fija sobre las gradas
+     y la retráctil recogida en el fondo sur; asientos claros ===== */
+  function bernabeu() {
+    const P = PL.bernabeu, alto = th => 44;
+    const lamas = lienzo(512, 256, (g, w, h) => { g.fillStyle = '#c9cdd0'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 64; i++) { const x = i * w / 64, cl = 190 + ((i * 37) % 5) * 9; g.fillStyle = `rgb(${cl},${cl + 3},${cl + 6})`; g.beginPath(); g.moveTo(x, 0); for (let y = 0; y <= h; y += 8) g.lineTo(x + Math.sin(y / h * Math.PI * 2 + i * 0.4) * 3, y); for (let y = h; y >= 0; y -= 8) g.lineTo(x + w / 64 - 2 + Math.sin(y / h * Math.PI * 2 + i * 0.4) * 3, y); g.fill(); }
+      g.fillStyle = 'rgba(30,35,40,0.35)'; g.fillRect(0, h * 0.9, w, h * 0.1); });
+    return estadio({ ext: P.ext, inn: P.inn, campo: P.campo, alto, asientos: [0xd9dde1, 0xc9ced3], palco: 0x232a30,
+      piel: (G, R, al) => { anilloVertical(G, R, th => al(th) + 4, lamas, v => 2.5 * Math.sin(v * Math.PI) - 1, 30);
+        // el borde redondeado donde la piel pasa de fachada a cubierta
+        anilloCubierta(G, th => R(th) - 1, th => R(th) - 10, th => al(th) + 4, L(0xc4c8cb, { side: THREE.DoubleSide }), -1.5); },
+      cubierta: (G, R, Ri, al) => { const mat = L(0xb9bec2, { side: THREE.DoubleSide }); anilloCubierta(G, th => R(th) - 9, th => Ri(th) - 3, th => al(th) + 5.5, mat, 3);
+        // la cubierta retráctil, recogida sobre el fondo: paneles paralelos
+        const [cx, cz, an] = P.campo; for (let k = 0; k < 6; k++) { const d = 40 + k * 3.2, p = new THREE.Mesh(new THREE.BoxGeometry(3, 0.6, 80), L(k % 2 ? 0xaeb3b7 : 0xc3c8cb)); p.position.set(cx + Math.cos(an) * d, al(0) + 3.5 - k * 0.15, cz + Math.sin(an) * d); p.rotation.y = -an; G.add(p); } } }); }
+
+  MONU.metropolitano = ['Estadio Metropolitano', () => { const G = metropolitano(); G.userData = { params: { tipo: 'Estadio Metropolitano', planta: 'OSM, 252 × 287 m', partes: 'grada oeste de la Peineta (54 m), cubierta de membrana, asientos rojos' } }; return G; }];
+  MONU.bernabeu = ['Estadio Santiago Bernabéu', () => { const G = bernabeu(); G.userData = { params: { tipo: 'Estadio Santiago Bernabéu (reforma)', planta: 'OSM, 246 × 225 m', partes: 'piel de lamas abombada, cubierta fija y la retráctil recogida en el fondo' } }; return G; }];
+  { const c = EG.CATEGORIAS.find(x => x.id === 'monumentos'); if (c && !c.zonas.some(z => z[0] === 'metropolitano')) { c.zonas.push(['metropolitano', MONU.metropolitano[0]]); c.unica.push('metropolitano'); } }
+})();
 /* Piezas fijas para el simulador (PRUEBA RED, 2-dic): los monumentos de la galería en su sitio de OSM y la finca de Carlos en su parcela catastral.
    az = rumbo (grados desde el norte, en el sentido del reloj) hacia el que apunta el eje +x del modelo. r = radio en el que no se ponen edificios de OSM/IGN.
    sonda = media anchura para buscar el suelo más bajo. tab: el modelo se apoya por el tablero (puentes). */
@@ -953,7 +1052,8 @@
     { k: 'almudena', nombre: 'Catedral de la Almudena', lat: 40.415607, lon: -3.714572, az: 180, r: 65, sonda: 55 },
     { k: 'prado', nombre: 'Museo del Prado', lat: 40.413914, lon: -3.692156, az: 180, r: 110, sonda: 100 },
     { k: 'bancoEspana', nombre: 'Banco de España', lat: 40.418085, lon: -3.695176, az: 0, r: 80, sonda: 75 },
-    { k: 'bernabeu', nombre: 'Estadio Santiago Bernabéu', lat: 40.453054, lon: -3.688344, az: 0, r: 120, sonda: 110 },
+    { k: 'bernabeu', nombre: 'Estadio Santiago Bernabéu', lat: 40.4529856, lon: -3.6882665, az: 90, r: 135, sonda: 115 },
+    { k: 'metropolitano', nombre: 'Estadio Metropolitano', lat: 40.4362013, lon: -3.5995413, az: 90, r: 150, sonda: 130 },
     { k: 'debod', nombre: 'Templo de Debod', lat: 40.424022, lon: -3.71775, az: 0, r: 40, sonda: 30 },
     { k: 'cibeles', nombre: 'Fuente de Cibeles', lat: 40.419335, lon: -3.6930953, az: 90, r: 0, sonda: 12 },
     { k: 'neptuno', nombre: 'Fuente de Neptuno', lat: 40.4152552, lon: -3.6941579, az: 0, r: 0, sonda: 10 },
@@ -976,8 +1076,10 @@
   const AGUAS = new Set([0x4f8fa8, 0x5f8fa8, 0x5e9fb8, 0x5fc3e4, 0x4f8fa8]);
   /* el modelo de la galería sin sus explanadas (las pone el terreno), salvo el agua de estanques y fuentes; en los puentes, también sin río (lo pone la C5) */
   function fabricar(k, puente) { const M = window.EdificiosGen && EdificiosGen.monumentos && EdificiosGen.monumentos.MONU[k]; if (!M) return null; const G = M[1](), quitar = [];
-    G.traverse(o => { if (!o.isMesh || !o.geometry || !o.geometry.parameters) return; const p = o.geometry.parameters, c = o.material && o.material.color ? o.material.color.getHex() : 0;
-      if (o.geometry.type === 'BoxGeometry' && p.height <= 0.13 && Math.max(p.width, p.depth) > 25 && o.position.y < 0.3 && (puente || k === 'alfonsoXII' || !AGUAS.has(c))) quitar.push(o); });
+    /* R20c (Carlos: «se ve enterrada la bici», en Torija): fuera TODAS las losas finas y anchas a ras de suelo (explanadas, céspedes, agua de río), midiendo su caja real
+       —están hechas con cajas de 1 m escaladas, así que el tamaño de la geometría no sirve—. El terreno y las calles las pone el simulador. Se queda el agua de fuentes y estanques propios. */
+    G.updateMatrixWorld(true); G.traverse(o => { if (!o.isMesh || !o.geometry || o.geometry.type === 'PlaneGeometry') return; const bb = new THREE.Box3().setFromObject(o), s = bb.getSize(new THREE.Vector3()), c = o.material && o.material.color ? o.material.color.getHex() : 0;
+      if (s.y <= 0.15 && Math.max(s.x, s.z) > 18 && bb.min.y < 0.3 && (puente || k === 'alfonsoXII' || !AGUAS.has(c))) quitar.push(o); });
     for (const o of quitar) o.parent.remove(o); G.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return G; }
 
   /* ===== la finca de Carlos en Ventosilla, en su parcela catastral 1901401 (887 m²), con su casa en su sitio y su garaje ===== */
