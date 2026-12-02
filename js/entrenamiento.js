@@ -6112,12 +6112,17 @@
      que dejó la revisión de hoy. Carlos, 29-sep: «los hoy toca de mañana y
      días siguientes no se ven».
      29-oct-2026 (Carlos): semana nueva —
-       lunes:    peso (subida) · músculo/agua/hueso · ECG
+       lunes:    peso (subida) · ECG
        martes:   tensión
-       miércoles: peso (recuperación) · músculo/agua/hueso · prueba ortostática (con su ECG sentado al final)
+       miércoles: peso (recuperación) · prueba ortostática (con su ECG sentado al final)
      25-nov-2026 (Carlos, v689): sin ortostática; ECG los lunes y un viernes de cada dos (tocaEcgDia).
        jueves:   tensión
-       viernes:  peso (limpio) · cintura/cuello/tobillo/muslo/brazo/gemelo · músculo/agua/hueso · ECG
+       viernes:  peso (limpio) · cintura/cuello/tobillo/muslo/brazo/gemelo · ECG
+     2-dic-2026: MÚSCULO, AGUA Y MASA ÓSEA YA NO SE PIDEN NINGÚN DÍA, ni aquí ni en
+       «Esta mañana». Lo decidió Carlos el 6-nov («no voy a actualizar masa muscular,
+       ósea ni agua») y esta lista no se enteró: seguía contándolas como pendientes
+       los lunes, miércoles y viernes, y encima no había dónde teclearlas. Las
+       casillas están en Mis medidas, bajo «Anótalas aquí», para el día que quiera.
   */
   function tocaDe(dia) {
     var dSem = new Date(dia + "T12:00:00").getDay();
@@ -6126,7 +6131,6 @@
     if (dSem === 1 || dSem === 3 || dSem === 5) toca.push("Báscula");
     if (tocaOrto(dia)) toca.push("Prueba ortostática (tumbado + de pie + sentado; el sentado cuenta como el ECG)");
     if (tocaEcgDia(dia)) toca.push(dia >= ECG_SIM_DESDE ? "ECG sentado (simulador)" : dia >= ECG_CUPO_DESDE ? "ECG sentado (ECG Analysis)" : "ECG (Sensor Logger sentado)");
-    if (dSem === 1 || dSem === 3 || dSem === 5) toca.push("Músculo, agua y masa ósea");
     if (dSem === 5) toca.push("Medidas del viernes (cintura, cuello, tobillo, muslo, brazo y gemelo)");
     return toca;
   }
@@ -6175,7 +6179,6 @@
         else if (hoy >= ECG_CUPO_DESDE) items.push({ n: "ECG sentado (ECG Analysis)", ok: false });
         else if (hoy >= ECG_PROPIO_DESDE) items.push({ n: "ECG (Sensor Logger sentado)", ok: false });
         else items.push({ n: "ECG", ok: false }, { n: "Sensor Logger", ok: false });
-      if (dSem === 1 || dSem === 3 || dSem === 5) items.push({ n: "Músculo, agua y masa ósea", ok: false });
     }
     if (dSem === 5) {
       var camposV = ["cintura", "cuello", "tobillo", "muslo", "brazo", "gemelo"];
@@ -15617,6 +15620,49 @@
         u ? "lo anotas tú desde la app de Garmin" : m.vacio,
         m.k, null, u ? u.v : null, u ? u.f : null);
     });
+
+    /* Y AQUÍ SE TECLEAN  ·  2-dic-2026
+       Carlos: «hoy me pide recoger músculo, agua y hueso de la pesada de Garmin
+       pero no me ofrece dónde anotar las cifras». Tenía razón y el agujero lo
+       abrieron dos decisiones suyas al juntarse: el 29-oct quitó «Las demás»
+       (sólo se pintan las casillas que tocan hoy) y el 6-nov estas tres
+       perdieron su día. Desde entonces las fichas de arriba las ENSEÑAN pero no
+       había ninguna casilla donde escribirlas en toda la app.
+       Las casillas van aquí, pegadas a las tres fichas que las piden, y no en
+       «Hoy toca medir»: él quitó esa petición a propósito y no se le vuelve a
+       pedir nada. Se guardan por el camino de siempre (`data-medida`, que ya
+       escucha `anotarMedida`), así que lo tecleado manda sobre lo de intervals
+       igual que el resto. */
+    var aMano = ["musculo", "agua", "hueso"].map(function (k) {
+      var def = null;
+      (P.medidas || []).forEach(function (x) { if (x.id === k) def = x; });
+      return def;
+    }).filter(function (x) { return !!x; });
+    if (aMano.length) {
+      h += '<h3 class="ent-subt">An\u00f3talas aqu\u00ed</h3>' +
+        '<p class="nota-peque">Las tres salen en la app de Garmin despu\u00e9s de pesarte y no ' +
+        'bajan de intervals. No se te piden ning\u00fan d\u00eda: ap\u00fantalas cuando quieras y ' +
+        'se guardan en el d\u00eda abierto.</p><div class="ent-medidas">';
+      aMano.forEach(function (m) {
+        var hoyV = ultimaMedida(dia, m.id);
+        var puesto = !!(hoyV && hoyV.f === dia);
+        var ref = puesto ? null : (hoyV || ultimoDeSalud(m.id, dia));
+        h += '<label class="ent-medida amano' + (puesto ? " puesta" : "") + '">' +
+          "<span>" + U.esc(m.nombre) + " (" + m.unidad + ")" +
+            (defHistoria(m.id) ? '<button type="button" class="ent-ver" tabindex="-1" data-historia="' + m.id +
+              '" title="Ver hist\u00f3rico" aria-label="Ver hist\u00f3rico de ' + U.esc(m.nombre) + '">' +
+              ICONO_GRAF + "</button>" : "") +
+          "</span>" +
+          '<input type="number" step="' + m.paso + '" min="' + m.min + '" max="' + m.max + '"' +
+            (ref ? ' placeholder="' + num(ref.v, 1) + '"' : "") +
+            ' data-medida="' + m.id + '" value="' + (puesto ? hoyV.v : "") + '">' +
+          "<small>" + (puesto ? "anotado en este d\u00eda"
+                     : ref ? "\u00faltimo " + num(ref.v, 1) + " \u00b7 " + U.etiquetaFecha(ref.f)
+                           : "sin anotar todav\u00eda") + "</small>" +
+          "</label>";
+      });
+      h += "</div>";
+    }
 
     /* Las dos grasas van juntas y en este orden, porque solo sirven una al
        lado de la otra: la cinta no depende del agua del cuerpo y la báscula
