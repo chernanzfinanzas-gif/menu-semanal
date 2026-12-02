@@ -123,7 +123,29 @@ window.C5 = (function () {
   function carreteraCerca(x, y, sinPuente) { const k = Math.floor(x / PZ) + '_' + Math.floor(y / PZ); const L = hashPieza(k).get(Math.floor(x / HC) * 100003 + Math.floor(y / HC)); if (!L) return null; let best = null, bd = 1e9;
     for (const s of L) { if (sinPuente && (s[7] === 3 || s[7] === 5)) continue; const dx = s[3] - s[0], dy = s[4] - s[1], l2 = dx * dx + dy * dy || 1; let t = ((x - s[0]) * dx + (y - s[1]) * dy) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
       const d = Math.hypot(x - s[0] - dx * t, y - s[1] - dy * t); if (d < bd) { bd = d; best = { d, z: s[2] + (s[5] - s[2]) * t, w: s[6], sup: s[7] }; } } return best; }
-  function plegar(x, y, h) { h = plegarAgua(x, y, h); let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
+  /* R20j (Carlos: «las escaleras cuando la casa queda elevada quedan fatal, ¿se puede hacer en el terreno una explanada en el punto más bajo para que la casa encaje sin escaleras?»):
+     explanadas bajo las casas. Cada una: rectángulo (centro, eje, medias medidas) a una altura; dentro, el suelo a esa altura; alrededor, talud de 45° que sólo REBAJA (no rellena) en 6 m. Nunca bajo la carretera */
+  const PADS = new Map(), PADC = 40, TAL_P = 8; let nPads = 0;
+  function padAltura(x, y, h) { if (!nPads) return h; const L = PADS.get(Math.floor(x / PADC) * 100003 + Math.floor(y / PADC)); if (!L) return h;
+    let dentro = null, lim = Infinity; for (const p of L) { const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux, ea = Math.max(0, Math.abs(a) - p.ha), eb = Math.max(0, Math.abs(b) - p.hb), d = Math.hypot(ea, eb);
+      if (d === 0) dentro = dentro == null ? p.h : Math.min(dentro, p.h); else if (d < TAL_P) lim = Math.min(lim, p.h + d * 0.6); }
+    if (dentro == null && lim === Infinity) return h; const c = carreteraCerca(x, y); if (c && c.d < c.w + 2.5) return h;
+    return dentro != null ? dentro : Math.min(h, lim); }
+  C.allanar = L => { if (!L || !L.length || !C.aC5s) return 0; const tocados = new Map(); (C.padsHechos = C.padsHechos || []).push(...L.slice(0, 400));
+    for (const q of L) { const [X, Y] = C.aC5s(q.x, q.z), [X1, Y1] = C.aC5s(q.x + q.ux, q.z + q.uz), lu = Math.hypot(X1 - X, Y1 - Y) || 1, ux = (X1 - X) / lu, uy = (Y1 - Y) / lu;
+      const p = { x: X, y: Y, ux, uy, ha: q.ha * lu, hb: q.hb * lu, h: q.h }, R = Math.hypot(p.ha, p.hb) + TAL_P; nPads++;
+      for (let gx = Math.floor((X - R) / PADC); gx <= Math.floor((X + R) / PADC); gx++) for (let gy = Math.floor((Y - R) / PADC); gy <= Math.floor((Y + R) / PADC); gy++) { const kk = gx * 100003 + gy; let A = PADS.get(kk); if (!A) PADS.set(kk, A = []); A.push(p); }
+      // lo ya dibujado (rejillas de 5 m de cerca) y la altura en memoria
+      for (let ix = Math.floor((X - R) / 1000); ix <= Math.floor((X + R) / 1000); ix++) for (let iy = Math.floor((Y - R) / 1000); iy <= Math.floor((Y + R) / 1000); iy++) { const k = ix + '_' + iy, m = CER.get(k), su = SUE.get(k);
+        const i0 = Math.max(0, Math.floor((X - R - ix * 1000) / 5)), i1 = Math.min(200, Math.ceil((X + R - ix * 1000) / 5)), j0 = Math.max(0, Math.floor((Y - R - iy * 1000) / 5)), j1 = Math.min(200, Math.ceil((Y + R - iy * 1000) / 5));
+        if (su && su.p) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) su.p.delete(j * 201 + i);
+        if (m && m.isMesh) { const pa = m.geometry.attributes.position, A = pa.array; let n = 0;
+          for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = (j * 201 + i) * 3, h0 = A[o + 1], h1 = padAltura(ix * 1000 + i * 5, iy * 1000 + j * 5, h0); if (Math.abs(h1 - h0) > 0.01) { A[o + 1] = h1; n++; } }
+          if (n) tocados.set(m, (tocados.get(m) || 0) + n); } } }
+    for (const m of tocados.keys()) { m.geometry.attributes.position.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); }
+    let t = 0; for (const n of tocados.values()) t += n; return t; };
+  function plegar(x, y, h) { return padAltura(x, y, plegar0(x, y, h)); }
+  function plegar0(x, y, h) { h = plegarAgua(x, y, h); let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
     if (c.sup === 3) { const n = carreteraCerca(x, y, true); if (n && n.d < n.w + 1.2 + TALUD) c = n; else return Math.min(h, c.z - 4 + Math.max(0, c.d - c.w - 6) * 0.7); }
     const nucleo = c.w + 1.2; if (c.d <= nucleo) return c.z - 0.12;   /* carretera manda sobre el agua */ if (c.d >= nucleo + TALUD) return h; let t = (c.d - nucleo) / TALUD; t = t * t * (3 - 2 * t); return (c.z - 0.12) * (1 - t) + h * t; }
   function plegarGrueso(x, y, h) { h = plegarAgua(x, y, h); let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
