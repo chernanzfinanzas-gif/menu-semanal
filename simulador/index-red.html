@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R21u · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R21v · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -3777,7 +3777,7 @@ function allanarPasosInferiores(V, desde){ let i = Math.max(1, desde || 0), n = 
 function hitoEdificios(c){ const C = v3.trozos, hVis = (x, z) => (v3.suelo || C.hTile)(x, z);
   const ed = c.l.filter(e => e[0] !== 'iglesia' && !kioscoEnCalle(e) && !pisaCalzada(e) && !(e[2] && pisaAcueducto(e[2])) && !(e[2] && enFincaSingular(e[2].reduce((s, p) => s + p[0], 0) / e[2].length, e[2].reduce((s, p) => s + p[1], 0) / e[2].length))).map(([t, lv, P]) => [t, lv, P.map(([x, z]) => [x - c.x, z - c.z])]);
   if (!ed.length) return null;
-  return { k: 'edificios', x: c.x, z: c.z, r: 470, nombre: null, hacer: () => { const base = hVis(c.x, c.z), hEd = (X, Z) => { const h = hVis(X, Z); return v3.sobreAcera ? v3.sobreAcera(X, Z, h) : h; }, B0 = { x: c.x, z: c.z, y: base }, G = geoEdificios(ed, (x, z) => hEd(c.x + x, c.z + z) - base, B0); G.position.set(c.x, base, c.z); if (B0.pads && B0.pads.length && window.C5 && C5.allanar) { try { const n = C5.allanar(B0.pads); v3._explanadas = (v3._explanadas || 0) + B0.pads.length; } catch(e) { log('explanadas: ' + e.message); } } return G; } }; }
+  return { k: 'edificios', x: c.x, z: c.z, r: 470, nombre: null, hacer: () => { const base = hVis(c.x, c.z), hEd = (X, Z) => { const h = hVis(X, Z); return v3.sobreAcera ? v3.sobreAcera(X, Z, h) : h; }, B0 = { x: c.x, z: c.z, y: base }, G = geoEdificios(ed, (x, z) => hEd(c.x + x, c.z + z) - base, B0); G.position.set(c.x, base, c.z); if (B0.pads && B0.pads.length && window.C5 && C5.allanar) { try { const n = C5.allanar(B0.pads); v3._explanadas = (v3._explanadas || 0) + B0.pads.length; murosBancal(B0.pads, G, c.x, base, c.z, hVis); } catch(e) { log('explanadas: ' + e.message); } } return G; } }; }
 async function libreCargarZona(V, desde){ const t0 = performance.now();
   try { const C = v3.trozos; if (!C || !v3.edifCel || !v3.aXZ) return; const H = listaHitos();
     if (!(window.RECURSOS_SIM && RECURSOS_SIM.edifIndice)) await cargarScript('recursos/decorado/indice-edificios.js');
@@ -12723,7 +12723,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R21u</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R21v</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }
