@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R21l · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R21o · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -3857,7 +3857,10 @@ function libreSalidas(p, u){
   return ady[u].filter(e => e[0] !== p).map(([v]) => {
     let a = libreRumbo(u, libreLejos(u, v, 300)) - rIn; a = Math.atan2(Math.sin(a), Math.cos(a));   /* v386: el giro se mide a 300 m (a 45 m, en glorietas y avenidas que se separan poco a poco, todas salían «Derecha») */
     const sup = claseEn(u, v)[0], fin = libreLejos(u, v, 6000), q = nodos[fin].p; let dest = '', bd = 2500;
-    for (const x of PU) { const d = distM([x[1], x[2]], q); if (d < bd) { bd = d; dest = x[0]; } }
+    /* R21o (Carlos: «el cruce parece raro: las dos salidas van a Sigüenza»): el pueblo donde está el cruce no se nombra si la carretera sigue a otro (se mira 12 km); si se queda en él, sí */
+    let local = '', bl = 1800; { const c0 = nodos[u].p; for (const x of PU) { const d = distM([x[1], x[2]], c0); if (d < bl) { bl = d; local = x[0]; } } }
+    for (const x of PU) { if (x[0] === local) continue; const d = distM([x[1], x[2]], q); if (d < bd) { bd = d; dest = x[0]; } }
+    if (!dest && local) { const q2 = nodos[libreLejos(u, v, 12000)].p; let b2 = 3000; for (const x of PU) { if (x[0] === local) continue; const d = distM([x[1], x[2]], q2); if (d < b2) { b2 = d; dest = x[0]; } } if (!dest || distM(q2, nodos[u].p) < 2500) dest = local; }
     { const c0 = nodos[u].p; if (c0[0] > MADRID_CIUDAD.s && c0[0] < MADRID_CIUDAD.n && c0[1] > MADRID_CIUDAD.o && c0[1] < MADRID_CIUDAD.e) dest = destinoMadrid(u, v);   /* v386: en Madrid, la calle y adónde lleva */ }
     const tr = M.tramos[nodos[v].t], lazo = tr && tr.lazo && tr.a === tr.b ? tr.lazo : false;
     return { v, a, sup, firme: RUTAS_SIM.SUP[sup] || '', dest, lazo, t: nodos[v].t, otraVuelta: !!lazo && nodos[p].t === nodos[v].t, natural: (lazo ? 1000 : 0) + Math.abs(a) * 180 / Math.PI + (sup !== supIn ? 25 : 0) + (RUTAS_SIM.SUP[sup] === 'tierra' && RUTAS_SIM.SUP[supIn] !== 'tierra' ? 15 : 0) };
@@ -3865,7 +3868,8 @@ function libreSalidas(p, u){
     if (!s.lazo) return true; const otra = A.find(x => x !== s && x.lazo && x.t === s.t); if (!otra) return true;
     const sig = LIBRE.cam ? LIBRE.cam.findIndex((x, k) => x === u && LIBRE.cam[k - 1] === p) : -1, ruta_ = sig >= 0 ? LIBRE.cam[sig + 1] : null;
     if (ruta_ === s.v) return true; if (ruta_ === otra.v) return false; return A.indexOf(s) < A.indexOf(otra); }).map((s, i, A) => { const cat = x => { const g = Math.abs(x.a * 180 / Math.PI); return (x.a < 0 ? '-' : '+') + (g < 20 ? 0 : g < 55 ? 1 : g < 125 ? 2 : g < 160 ? 3 : 4); }, mismos = A.filter(x => !x.lazo && cat(x) === cat(s));
-    if (!s.lazo && mismos.length > 1) s.ord = mismos.slice().sort((x, y) => Math.abs(x.a) - Math.abs(y.a)).indexOf(s) + 1; return s; }); }   /* v386: si dos salidas giran igual, se numeran (1.ª, 2.ª…) */
+    if (!s.lazo && mismos.length > 1) s.ord = mismos.slice().sort((x, y) => Math.abs(x.a) - Math.abs(y.a)).indexOf(s) + 1; return s; })
+    .map((s, i, A) => { if (s.dest && A.filter(x => x.dest === s.dest).length > 1) { const tr = M.tramos[s.t]; if (tr && tr.n) s.dest = s.dest + ' por ' + tr.n; } return s; }); }   /* R21o: si dos salidas llevan al mismo pueblo, la calle o carretera (si el mapa la tiene) */   /* v386: si dos salidas giran igual, se numeran (1.ª, 2.ª…) */
 // alarga el camino siguiendo las elecciones (o la salida natural) hasta tener «metros» por delante del índice k
 function libreAlargar(cam, desde, metros){
   const { nodos } = MUNDO.red; let acc = 0;
@@ -3960,7 +3964,7 @@ function libreAplicar(){ const c = LIBRE.cruce; LIBRE.pendiente = false; if (!c)
 function libreDarVuelta(){ if (typeof LIBRE === 'undefined' || !LIBRE.activo || !ruta.activa || sesion.espect) return;
   if (LIBRE.girando && Date.now() - LIBRE.girando < 4000) return; LIBRE.girando = Date.now();
   const cam = LIBRE.cum ? LIBRE.cam : null; if (!cam || cam.length < 3) return; const d = ruta.dist * (LIBRE.fac || 1);
-  let k = LIBRE.cum.findIndex(x => x > Math.max(d + 120, 400));   /* a 400 m del principio como poco: si no, el lector de rutas toma el giro por un «ida y vuelta al principio» y lo quita */ if (k < 1 || k >= cam.length - 1) { aviso3d('↶ Aquí no puedo dar la vuelta', 2500); return; }
+  let k = LIBRE.cum.findIndex(x => x > Math.max(d + 60, 400));   /* R21o (Carlos: «el botón Vuelta tarda en dar la vuelta»): 60 m por delante (antes 120) */   /* a 400 m del principio como poco: si no, el lector de rutas toma el giro por un «ida y vuelta al principio» y lo quita */ if (k < 1 || k >= cam.length - 1) { aviso3d('↶ Aquí no puedo dar la vuelta', 2500); return; }
   if (LIBRE.plan) { aviso3d('⚠ Has dejado la ruta «' + LIBRE.plan.nombre + '»: ahora ruedas libre', 4000); LIBRE.nombre = 'Libre (dejaste ' + LIBRE.plan.nombre + ')'; LIBRE.plan = null; window.CAT_ACTUAL = null; }
   const c = { p: cam[k - 1], u: cam[k], k, d: LIBRE.cum[k] }, atras = cam[k - 1];
   LIBRE.cam = cam.slice(0, k + 1).concat([atras]); LIBRE.cum = libreCumul(LIBRE.cam); LIBRE.cruce = null; LIBRE.pendiente = false; try { librePanel(null); } catch(e) {}
@@ -6097,6 +6101,10 @@ function dibujarVias(esc, TEMA, D){
       for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); v.setFromMatrixPosition(m); if (m.elements[0] === 0 && m.elements[5] === 0) continue; const kk = ka(v.x, v.z); A.set(kk, (A.get(kk) || 0) + 1); } });
     for (const V of v3.vias) for (const p of V.P) { const cx = Math.floor(p.x / CA), cz = Math.floor(p.z / CA); let c = 0; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) c += A.get((cx + i) + ',' + (cz + j)) || 0; p.bosque = c; } }
   // balasto con traviesas y raíles (textura), sin dibujar en los túneles
+  /* R21m (Carlos: «en el minimapa sale el ferrocarril pegado a la ruta, pero en 3D no se ve ni la vía»): las piezas de la vía miden kilómetros y el mundo C5 las escondía como relieve viejo; se marcan para que se queden.
+     Y en el mundo C5 la vía se apoya en el suelo que se ve (antes, en el de la v399, y podía quedar enterrada o colgando) */
+  const escQ = (...os) => { for (const o of os) if (o) o.userData.c5v = 'queda'; esc.add(...os); };
+  if (v3.c5 && v3.suelo) for (const V of v3.vias) for (const p of V.P) { if (p.tun || p.pte) continue; const h = v3.suelo(p.x, p.z); if (h != null && isFinite(h)) p.y = h + 0.35; }
   const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
   g.fillStyle = '#7d766c'; g.fillRect(0, 0, 64, 128); for (let i = 0; i < 700; i++) { g.fillStyle = 'rgba(' + (60 + Math.random() * 90 | 0) + ',' + (55 + Math.random() * 80 | 0) + ',' + (50 + Math.random() * 70 | 0) + ',0.7)'; g.fillRect(Math.random() * 64, Math.random() * 128, 2, 2); }
   g.fillStyle = '#4a3b2c'; for (let y = 4; y < 128; y += 21) g.fillRect(6, y, 52, 7);   // traviesas cada 0,6 m
@@ -6110,7 +6118,7 @@ function dibujarVias(esc, TEMA, D){
       if (p.ele && !p.tun && Math.round(p.s) % 50 < 5 && (i === 0 || Math.round(P[i - 1].s) % 50 >= Math.round(p.s) % 50)) poste.push(p);
       if (p.ele && !p.tun && i && !P[i - 1].tun) { const q = P[i - 1]; cable.push(q.x, q.y + 5.6, q.z, p.x, p.y + 5.6, p.z); } } }
   const gb = new THREE.BufferGeometry(); gb.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); gb.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); gb.setIndex(ix); gb.computeVertexNormals();
-  const balasto = new THREE.Mesh(gb, new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 })); balasto.receiveShadow = true; esc.add(balasto);
+  const balasto = new THREE.Mesh(gb, new THREE.MeshLambertMaterial({ map: tx, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 })); balasto.receiveShadow = true; escQ(balasto);
   /* v331: terraplén bajo la vía donde va más alta que el terreno (rampas de los puentes del tren y vaguadas): taludes de grava hasta el suelo, sin dibujar en puentes ni túneles */
   { const tp = [], tc = [], ti = []; const colT = [0.40, 0.40, 0.27];
     for (const V of v3.vias) { const P = V.P; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i]; if (a.tun || b.tun || a.pte || b.pte) continue;
@@ -6119,19 +6127,19 @@ function dibujarVias(esc, TEMA, D){
       for (const s of [-1, 1]) { const o = (p, h) => { const w = AN + 0.4 + Math.max(0, h) * 1.5; return [p.x - p.tz * s * (AN + 0.4), p.y - 0.05, p.z + p.tx * s * (AN + 0.4), p.x - p.tz * s * w, hT(p.x - p.tz * s * w, p.z + p.tx * s * w) - 0.3, p.z + p.tx * s * w]; };
         const A = o(a, ha), Bq = o(b, hb), n = tp.length / 3; tp.push(...A, ...Bq); for (let k = 0; k < 4; k++) tc.push(...colT); ti.push(n, n + 1, n + 3, n, n + 3, n + 2); } } }
     if (ti.length) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(tp, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(tc, 3)); g.setIndex(ti); g.computeVertexNormals();
-      const me = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); me.receiveShadow = true; esc.add(me); } }
+      const me = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); me.receiveShadow = true; escQ(me); } }
   if (poste.length && ($('calidad3d') ? $('calidad3d').value : 'media') !== 'baja') {
     const gp = new THREE.BoxGeometry(0.22, 6.4, 0.22); gp.translate(0, 3.2, 0); const ga = new THREE.BoxGeometry(2.2, 0.12, 0.12); ga.translate(-1.0, 6.0, 0);
     const mp = new THREE.MeshLambertMaterial({ color: 0x8a8f94 }), ip = new THREE.InstancedMesh(gp, mp, poste.length), ia = new THREE.InstancedMesh(ga, mp, poste.length), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(1, 1, 1);
     poste.forEach((p, i) => { e.set(0, Math.atan2(p.tx, p.tz), 0); q.setFromEuler(e); m.compose(new THREE.Vector3(p.x + p.tz * 2.6, p.y - 0.3, p.z - p.tx * 2.6), q, sc); ip.setMatrixAt(i, m); ia.setMatrixAt(i, m); });
-    ip.castShadow = true; esc.add(ip, ia); }
-  if (cable.length) { const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(cable, 3)); esc.add(new THREE.LineSegments(gc, new THREE.LineBasicMaterial({ color: 0x3a3d40 }))); }
+    ip.castShadow = true; escQ(ip, ia); }
+  if (cable.length) { const gc = new THREE.BufferGeometry(); gc.setAttribute('position', new THREE.Float32BufferAttribute(cable, 3)); escQ(new THREE.LineSegments(gc, new THREE.LineBasicMaterial({ color: 0x3a3d40 }))); }
   // el tren: Cercanías blanco con franja roja, 4 coches de 20 m
   /* v359 (Carlos: «el tren, con zoom cercano quedaba demasiado poligonal, y en las ventanas podría insinuarse gente mirando la carrera»): caja de techo redondeado,
      ventanas una a una con cristal y gente sentada detrás, puertas, bogies con ruedas, cabinas con morro inclinado y parabrisas, pantógrafo y climatización */
   const T = new THREE.Group(), coches = [], M = trenMateriales();
   for (let k = 0; k < 4; k++) { const cc = cocheTren(k, M); cc.visible = false; T.add(cc); coches.push(cc); }
-  esc.add(T); v3.trenCoches = coches;
+  escQ(T); v3.trenCoches = coches;
 }
 function trenMateriales(){ if (trenMateriales.m) return trenMateriales.m;
   const gente = []; for (let v = 0; v < 8; v++) gente.push(textura(256, 128, (g, w, hh) => { const gr = g.createLinearGradient(0, 0, 0, hh); gr.addColorStop(0, '#4a5058'); gr.addColorStop(1, '#2a2e33'); g.fillStyle = gr; g.fillRect(0, 0, w, hh);
@@ -10557,6 +10565,9 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
 /* v279 (prueba con Carlos: en el critérium se cargaba todo porque el circuito cabe entero en el radio de 4,5 km): en circuitos de ciudad, sitios fijos hasta 1,2 km y árboles hasta 1,5 km */
 function radiosCiudad(){ const r = typeof ruta !== 'undefined' && ruta.tramos && ruta.tramos.ruta; return r && r.crit ? { sitios: 1200, arboles: 1500 } : null; }
 /* R21f (Carlos: «al elegir el cruce se borran las casas pero aparecen rápidamente»): lo que se rehace junto a la calle nueva no se quita hasta que está hecho lo nuevo (relevo); como mucho 10 s */
+/* R21n: para C5.allanar, ¿cae este punto sobre la calzada de tu ruta (con 2,5 m de margen)? */
+function protegerRutaC5(x, z){ if (!v3.cercana || !v3.via) return false; const k = v3.cercana(x, z); if (!k) return false; const q = v3.via[k.i], W = (q && q.fr && q.fr.W2) || 4; return k.d < W + 2.5; }
+if (window.C5) C5.protegerRuta = protegerRutaC5;
 function relevarHito(H, i, viejo){ (H.viejos = H.viejos || new Map()); const prev = H.viejos.get(i); if (prev) quitarViejoHito(prev.o); H.viejos.set(i, { o: viejo, t: performance.now() }); }
 function quitarViejoHito(o){ if (!o) return; v3.escena.remove(o); o.traverse(q => { if (q.geometry) q.geometry.dispose(); }); }
 function actualizarHitos(cx, cz, presupuestoMs){ const C = v3.trozos; if (!C || !v3.escena) return; const RC = radiosCiudad(), H = listaHitos(), R = RC ? Math.min(C.radio, RC.sitios) : C.radio, t0 = performance.now(), capaDe = k => k === 'edificios' || k === 'barrio' || k === 'acera' ? 'edificios' : k === 'senales' ? 'senales' : 'monumentos';
@@ -12691,7 +12702,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R21l</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R21o</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

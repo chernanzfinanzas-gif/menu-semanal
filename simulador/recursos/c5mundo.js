@@ -132,7 +132,10 @@ window.C5 = (function () {
     let dentro = null, sube = -Infinity, baja = Infinity; for (const p of L) { const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux, ea = Math.max(0, Math.abs(a) - p.ha), eb = Math.max(0, Math.abs(b) - p.hb), d = Math.hypot(ea, eb);
       if (d === 0) dentro = dentro == null ? p.h : Math.max(dentro, p.h); else if (d < TAL_P) { sube = Math.max(sube, p.h - d * 0.6); baja = Math.min(baja, p.h + d * 0.6); } }
     if (dentro == null && sube === -Infinity) return h; const c = carreteraCerca(x, y); if (c && c.d < c.w + 2.5) return h;
-    if (dentro != null) return dentro; return Math.min(Math.max(h, sube), Math.max(baja, sube)); }
+    /* R21n (Carlos: «la carretera se rompe… una losa gris lisa tapa la carretera y al ciclista»): la calzada de TU ruta se respeta siempre, aunque esa carretera del mundo aún no esté cargada */
+    if (C.protegerRuta && TRS) { const sx = TRS.ox + x * TRS.sx, sz = TRS.oz - y * TRS.sz; if (C.protegerRuta(sx, sz)) return h; }
+    const r = dentro != null ? dentro : Math.min(Math.max(h, sube), Math.max(baja, sube));
+    return Math.max(h - 3.5, Math.min(h + 3.5, r)); }   /* R21n: como mucho 3,5 m arriba o abajo (los taludes enormes de las naves en cuesta daban triángulos negros) */
   /* R21e (Carlos: «atravesando edificio»): ¿cae este punto de la escena sobre una carretera del mundo C5 (no sólo la de tu ruta)? Los túneles no cuentan */
   C.enCarretera = (x, z, holg) => { if (!C.aC5s || !M) return false; const [X, Y] = C.aC5s(x, z), c = carreteraCerca(X, Y); return !!c && c.sup !== 5 && c.d < c.w + (holg || 0); };
   C.allanar = L => { if (!L || !L.length || !C.aC5s) return 0; const tocados = new Map(); (C.padsHechos = C.padsHechos || []).push(...L.slice(0, 400));
