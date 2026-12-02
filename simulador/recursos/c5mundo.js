@@ -129,18 +129,30 @@ window.C5 = (function () {
   function padAltura(x, y, h) { if (!nPads) return h; const L = PADS.get(Math.floor(x / PADC) * 100003 + Math.floor(y / PADC)); if (!L) return h;
     /* R21k (Carlos: «o hacemos rebajes mayores o cambiamos de criterio y lo que hay que hacer es rellenar el terreno desde el punto más alto»): la explanada está a la altura de la casa;
        alrededor, terraplén que RELLENA lo que queda más bajo y talud que rebaja lo que queda más alto, los dos con pendiente 0,6 en 8 m */
-    let dentro = null, sube = -Infinity, baja = Infinity; for (const p of L) { const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux, ea = Math.max(0, Math.abs(a) - p.ha), eb = Math.max(0, Math.abs(b) - p.hb), d = Math.hypot(ea, eb);
+    /* R21t (Carlos: «plataformas paralelas a la carretera: primera fila a la altura de la carretera; en ladera, segunda fila en otra plataforma; entre ellas muro de piedra»):
+       las plataformas «bancal» dejan el suelo PLANO a su altura; si un punto cae en varias, manda la casa más cercana; fuera de ellas el terreno no se toca (el escalón lo tapa el muro) */
+    { let bq = null, bd = 1e9; for (const p of L) { if (!p.bancal) continue; const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux; if (Math.abs(a) > p.ha || Math.abs(b) > p.hb) continue;
+        const dc = Math.hypot(Math.max(0, Math.abs(a) - p.ha0), Math.max(0, Math.abs(b) - p.hb0)); if (dc < bd) { bd = dc; bq = p; } }
+      if (bq) { const c = carreteraCerca(x, y); if (c && c.d < c.w + 0.3) return h; if (C.protegerRuta && TRS) { const sx = TRS.ox + x * TRS.sx, sz = TRS.oz - y * TRS.sz; if (C.protegerRuta(sx, sz)) return h; } return bq.h; }
+      /* R21t-b: escalón pequeño (menos de 1,2 m): rampa suave de tierra en 6 m alrededor, sin muro; si es mayor, el terreno no se toca y lo cierra el muro de piedra */
+      let rq = null, rd = 1e9; for (const p of L) { if (!p.bancal) continue; const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux, d = Math.hypot(Math.max(0, Math.abs(a) - p.ha), Math.max(0, Math.abs(b) - p.hb)); if (d < 6 && d < rd) { rd = d; rq = p; } }
+      if (rq && (Math.abs(h - rq.h) < 1.2 || L.some(q => q !== rq && q.bancal && Math.abs(q.h - rq.h) < 2.5 && Math.hypot(q.x - rq.x, q.y - rq.y) < Math.max(rq.ha, rq.hb) + Math.max(q.ha, q.hb) + 8 && Math.abs(h - q.h) < Math.abs(h - rq.h) + 2.5))) {   /* R21t-d: entre casas de la misma manzana, rampa aunque el escalón con el monte sea mayor */ const c = carreteraCerca(x, y); if (!(c && c.d < c.w + 0.3)) return rq.h + (h - rq.h) * rd / 6; } }
+    let dentro = null, sube = -Infinity, baja = Infinity, corte = Infinity; for (const p of L) { const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux, ea = Math.max(0, Math.abs(a) - p.ha), eb = Math.max(0, Math.abs(b) - p.hb), d = Math.hypot(ea, eb);
+      if (p.corteSolo) { if (d < 3) corte = Math.min(corte, p.h + d * 1.0); continue; }   /* R21s (Carlos: «quitar monte a los lados de la casa para no dejar ventanas tapadas»): sólo se REBAJA lo que queda más alto que la casa, en 3 m alrededor con talud 1:1; nunca se rellena */
       if (d === 0) dentro = dentro == null ? p.h : Math.max(dentro, p.h); else if (d < TAL_P) { sube = Math.max(sube, p.h - d * 0.6); baja = Math.min(baja, p.h + d * 0.6); } }
-    if (dentro == null && sube === -Infinity) return h; const c = carreteraCerca(x, y); if (c && c.d < c.w + 6) return h;   /* R21q (Carlos: «no puede haber este muro en una calle de pueblo»): junto a las calles (6 m) el terreno no se toca: si no, salían dientes junto al asfalto */
+    if (dentro == null && sube === -Infinity && corte === Infinity) return h; const c = carreteraCerca(x, y); if (c && c.d < c.w + 6) return h;   /* R21q (Carlos: «no puede haber este muro en una calle de pueblo»): junto a las calles (6 m) el terreno no se toca: si no, salían dientes junto al asfalto */
     /* R21n (Carlos: «la carretera se rompe… una losa gris lisa tapa la carretera y al ciclista»): la calzada de TU ruta se respeta siempre, aunque esa carretera del mundo aún no esté cargada */
     if (C.protegerRuta && TRS) { const sx = TRS.ox + x * TRS.sx, sz = TRS.oz - y * TRS.sz; if (C.protegerRuta(sx, sz)) return h; }
+    if (dentro == null && sube === -Infinity) return corte < h ? Math.max(h - 3, corte) : h;   /* R21s: rebaje de como mucho 3 m */
     const r = dentro != null ? dentro : Math.min(Math.max(h, sube), Math.max(baja, sube));
     return Math.max(h - 1, Math.min(h + 1, r)); }   /* R21q (pueblo real): el terreno se retoca como mucho 1 m (lo demás lo tapa el zócalo o queda metido en la cuesta) */   /* R21n: como mucho 3,5 m arriba o abajo (los taludes enormes de las naves en cuesta daban triángulos negros) */
   /* R21e (Carlos: «atravesando edificio»): ¿cae este punto de la escena sobre una carretera del mundo C5 (no sólo la de tu ruta)? Los túneles no cuentan */
   C.enCarretera = (x, z, holg) => { if (!C.aC5s || !M) return false; const [X, Y] = C.aC5s(x, z), c = carreteraCerca(X, Y); return !!c && c.sup !== 5 && c.d < c.w + (holg || 0); };
+  /* R21t: la calle más cercana a un punto de la escena: cuánto falta hasta su borde (m) y su altura */
+  C.calleInfo = (x, z) => { if (!C.aC5s || !M) return null; const [X, Y] = C.aC5s(x, z), [X1, Y1] = C.aC5s(x + 1, z), lu = Math.hypot(X1 - X, Y1 - Y) || 1, c = carreteraCerca(X, Y, true); if (!c || c.sup === 5) return null; return { dist: (c.d - c.w) / lu, z: c.z }; };
   C.allanar = L => { if (!L || !L.length || !C.aC5s) return 0; const tocados = new Map(); (C.padsHechos = C.padsHechos || []).push(...L.slice(0, 400));
     for (const q of L) { const [X, Y] = C.aC5s(q.x, q.z), [X1, Y1] = C.aC5s(q.x + q.ux, q.z + q.uz), lu = Math.hypot(X1 - X, Y1 - Y) || 1, ux = (X1 - X) / lu, uy = (Y1 - Y) / lu;
-      const p = { x: X, y: Y, ux, uy, ha: q.ha * lu, hb: q.hb * lu, h: q.h }, R = Math.hypot(p.ha, p.hb) + TAL_P; nPads++;
+      const p = { x: X, y: Y, ux, uy, ha: q.ha * lu, hb: q.hb * lu, h: q.h, corteSolo: !!q.corteSolo, bancal: !!q.bancal, ha0: (q.ha0 || 0) * lu, hb0: (q.hb0 || 0) * lu }, R = Math.hypot(p.ha, p.hb) + TAL_P; nPads++;
       for (let gx = Math.floor((X - R) / PADC); gx <= Math.floor((X + R) / PADC); gx++) for (let gy = Math.floor((Y - R) / PADC); gy <= Math.floor((Y + R) / PADC); gy++) { const kk = gx * 100003 + gy; let A = PADS.get(kk); if (!A) PADS.set(kk, A = []); A.push(p); }
       // lo ya dibujado (rejillas de 5 m de cerca) y la altura en memoria
       for (let ix = Math.floor((X - R) / 1000); ix <= Math.floor((X + R) / 1000); ix++) for (let iy = Math.floor((Y - R) / 1000); iy <= Math.floor((Y + R) / 1000); iy++) { const k = ix + '_' + iy, m = CER.get(k), su = SUE.get(k);
