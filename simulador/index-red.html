@@ -1244,7 +1244,7 @@ function mando(b){ if (RITMO.abierta) return ritmoMando(b);   // v232
   if (b === 'Z' && enHud && !en3d) { pantallaLimpia(); return true; }
   if (b === 'Y') { if (enHud && window.abrirMenuNuevo) { abrirMenuNuevo(); return true; } if (!en3d) return false; if (enHud && window.abrirMenuNuevo) { abrirMenuNuevo(); return true; } ponerMenu(!menu3d.abierto); return true; }
   if (menu3d.abierto || !en3d) return false;      // con el menú abierto manda el menú (parte 2: recorrerlo con las flechas)
-  if ((b === 'izq' || b === 'der') && typeof LIBRE !== 'undefined' && LIBRE.activo && LIBRE.cruce && libreMando(b)) return true;   /* v390 (Carlos, recorrido libre con teclado): con un cruce en pantalla, ← → eligen salida, como dice el panel */
+  if ((b === 'izq' || b === 'der') && !window.__mandoPlay && typeof LIBRE !== 'undefined' && LIBRE.activo && LIBRE.cruce && libreMando(b)) return true;   /* R21c (Carlos: «las flechas de Zwift Play no deben servir para elegir cruce, deben seguir cambiando la cámara»): solo el teclado; en la bici, los botones internos */   /* v390 (Carlos, recorrido libre con teclado): con un cruce en pantalla, ← → eligen salida, como dice el panel */
   if (b === 'izq' || b === 'der') { girarCam(b === 'der' ? 15 : -15); return true; }
   if (b === 'arr' || b === 'ab') { inclinarCam(b === 'arr' ? 10 : -10); return true; }
   if (b === 'A') { if (sesion.espect) alternarPausa(); else if (puedeRitmo() || (puedeDifVivo() && !rivales.lista.some(r => r.tipo === 'bot'))) abrirRitmo(); else abrirOrdenes(); return true; }   // v232: en grupeta y con liebres, A abre el ritmo
@@ -1320,7 +1320,7 @@ async function conectarPlay(L, recordado){
       for (const [accion, bit] of Object.entries(MAPA_PLAY[L])) {
         const antes = (previo.mapa & bit) === 0, ahora = (mapa & bit) === 0;   // 0 = pulsado
         if (antes !== ahora && ahora) { const tq = performance.now(); if (tq - (ULT_PLAY[accion] || -1e9) < 120) continue; ULT_PLAY[accion] = tq;   // v221: si llega por los dos mandos, cuenta una vez
-          log('Botón Play ' + L + ' → ' + accion); dev._ultBoton = Date.now(); mando(accion === 'encD2' ? 'encD' : accion); }
+          log('Botón Play ' + L + ' → ' + accion); dev._ultBoton = Date.now(); window.__mandoPlay = true; try { mando(accion === 'encD2' ? 'encD' : accion); } finally { window.__mandoPlay = false; } }
       }
       { const conocidos = Object.values(MAPA_PLAY[L]).reduce((s, x) => s | x, 0), nuevos = (~mapa & previo.mapa) & ~conocidos & 0x3ffff; if (nuevos) { log('Play ' + L + ': bit sin asignar pulsado ' + nuevos + ' (mapa ' + mapa + ')'); aviso3d('🎮 Play ' + (L === 'I' ? 'izquierdo' : 'derecho') + ': botón sin asignar (código ' + nuevos + ')', 2500); } }   // v216: para saber qué manda
       previo.mapa = mapa;
@@ -3994,7 +3994,7 @@ function libreTexto(falta){ const c = LIBRE.cruce; if (!c) return; if (falta != 
   const ico = { 'carretera': '🛣️', 'tierra': '🟫', 'carril bici': '🚲', 'paseo': '🚶', 'puente': '🌉', 'paso inferior': '🚇' };
   const iR = LIBRE.plan ? c.S.findIndex(s => s.v === LIBRE.cam[c.k + 1]) : -1;   /* v239: la salida de la ruta fija */
   const ops = c.S.map((s, i) => '<span data-o="' + i + '" style="display:inline-block;margin:4px;padding:7px 12px;border-radius:10px;cursor:pointer;border:2px solid ' + (i === LIBRE.iOp ? '#c6f432' : '#2a323c') + ';background:' + (i === LIBRE.iOp ? '#1f2a12' : '#151a20') + '">' + libreNombre(s) + ' <span style="color:#9aa6b2;font-weight:500">' + (ico[s.firme] || '') + ' ' + s.firme + '</span>' + (i === iR ? ' <b style="color:#c6f432">· ruta</b>' : '') + '</span>').join('');
-  librePanel('<div style="font-size:13px;color:#9aa6b2;margin-bottom:2px">🧭 Cruce en ' + Math.max(0, Math.round((LIBRE.falta || 0) / 10) * 10) + ' m · elige con ← → o [ ]' + (LIBRE.pendiente ? ' · <b style="color:#c6f432">se aplica en un momento</b>' : '') + '</div>' + ops + (iR >= 0 && LIBRE.iOp !== iR ? '<div style="margin-top:6px;color:#ff7b72;font-size:14px">⚠ Por aquí abandonas la ruta fijada «' + LIBRE.plan.nombre + '» y sigues en libre</div>' : '')); }
+  librePanel('<div style="font-size:13px;color:#9aa6b2;margin-bottom:2px">🧭 Cruce en ' + Math.max(0, Math.round((LIBRE.falta || 0) / 10) * 10) + ' m · elige con los botones internos (teclado ← →)' + (LIBRE.pendiente ? ' · <b style="color:#c6f432">se aplica en un momento</b>' : '') + '</div>' + ops + (iR >= 0 && LIBRE.iOp !== iR ? '<div style="margin-top:6px;color:#ff7b72;font-size:14px">⚠ Por aquí abandonas la ruta fijada «' + LIBRE.plan.nombre + '» y sigues en libre</div>' : '')); }
 function cerrarPantallaRutas(){ $('pantallaRutas').hidden = true; document.body.style.overflow = ''; }
 function vistaElegida(){ const b = document.querySelector('#pantallaRutas .vistaElegir button.activo'); const v = b ? b.dataset.v : (window.LIGERO ? 'dos' : 'carretera'); if (window.LIGERO && v === 'carretera') { setTimeout(mostrarDemo, 300); return 'dos'; } return v; }
 function elegirRuta(id, sentido){
@@ -9837,13 +9837,36 @@ const TEX_M = { revoco: 1.5, ladrillo: 2, piedra: 2.5, chapa: 2, horm: 2, teja: 
 /* v272 (Carlos, 26-nov: «mejoramos edificios?… el catálogo de casas de pueblo»): cada planta real de OSM se «viste» con el modelo del catálogo (v246) que mejor le encaja,
    estirado a su medida real y con la fachada hacia la carretera. Las plantas que no son rectangulares siguen levantadas, pero con tejado a cuatro aguas si son casas. */
 function modeloGen(k, d){ const c = cacheModelos['e:' + k]; if (c) return c;
-  const M = d.gen === 'nave' ? geoNave(d.seed, d) : d.gen === 'casa' ? geoCasa(d.seed, d.estilo) : d.gen === 'publico' ? geoPublico(d.clase, d.seed) : geoBloque(d.seed, d.min, d.max, d.senorial ? { senorial: d.senorial } : undefined);   /* v339: públicos y gasolineras salían como bloques sin medidas (NaN) y hacían desaparecer techos y paredes de los vecinos */
+  const M = d.gen === 'galeria' ? { partes: galeriaPartes(galeriaGrupo(d.cat, d.zona, d.seed)) } : d.gen === 'nave' ? geoNave(d.seed, d) : d.gen === 'casa' ? geoCasa(d.seed, d.estilo) : d.gen === 'publico' ? geoPublico(d.clase, d.seed) : geoBloque(d.seed, d.min, d.max, d.senorial ? { senorial: d.senorial } : undefined);   /* v339: públicos y gasolineras salían como bloques sin medidas (NaN) y hacían desaparecer techos y paredes de los vecinos */
   const bb = new THREE.Box3(); for (const pt of M.partes) { if (pt.geo.index) pt.geo = pt.geo.toNonIndexed(); pt.geo.computeBoundingBox(); bb.union(pt.geo.boundingBox); }
   const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2; for (const pt of M.partes) { pt.geo.translate(-cx, 0, -cz); pt.geo.computeBoundingSphere(); }
   if (M.patio) { for (const pt of [...M.patio.suelo, ...M.patio.cosas.flatMap(c => c.partes)]) { pt.geo.translate(-cx, 0, -cz); pt.geo.computeBoundingSphere(); } M.patio.zF -= cz; for (const c of M.patio.cosas) c.x -= cx; }
   M.ancho = bb.max.x - bb.min.x; M.fondo = bb.max.z - bb.min.z; M.alto = bb.max.y; return cacheModelos['e:' + k] = M; }
+/* R21 (Carlos, 2-dic: «vamos con el 2»: el catálogo de la galería en el simulador). Primer paso: las CASAS DE PUEBLO de la galería (recursos/monumentos.js lleva los generadores),
+   con su estilo por zona (las reglas de asignar.py: pizarra, caliza, granito junto a la cresta, ladrillo al sur, campiña el resto). Cada zona tiene ~14 modelos que se fabrican una vez
+   y se reutilizan estirados a la planta de cada casa, como los de la v399 (así cientos de casas comparten texturas y piezas). En la galería pueden ir en hilera o con corral; aquí sueltas o de dos, sin corral */
+const CRESTA_GAL = [[-4.40, 40.52], [-4.15, 40.66], [-4.00, 40.76], [-3.85, 40.83], [-3.70, 40.93], [-3.55, 41.05], [-3.42, 41.12], [-3.30, 41.18]];
+function zonaCasaGal(la, lo){ if (la >= 40.95 && la <= 41.22 && lo >= -3.52 && lo <= -3.12) return 'negra'; if (lo > -3.05 && la > 40.85) return 'caliza';
+  const kx = 111.32 * Math.cos(la * Math.PI / 180), X = lo * kx, Y = la * 110.57; let d = Infinity;
+  for (let i = 0; i < CRESTA_GAL.length - 1; i++) { const [a, b] = CRESTA_GAL[i], [c, e] = CRESTA_GAL[i + 1], ax = a * kx, ay = b * 110.57, bx = c * kx, by = e * 110.57, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy; let t = ((X - ax) * dx + (Y - ay) * dy) / l2; t = Math.max(0, Math.min(1, t)); d = Math.min(d, Math.hypot(X - ax - dx * t, Y - ay - dy * t)); }
+  if (d <= 12) return 'sierra'; if (la < 40.50) return 'ladrillo'; return 'campina'; }
+function galeriaOn(){ try { return localStorage.getItem('sim-galeria') !== 'no'; } catch(e) { return true; } }
+const GAL_G = new Map();   // grupos ya fabricados por la galería (para no fabricarlos dos veces)
+function galeriaGrupo(cat, zona, seed){ const k = cat + ':' + zona + ':' + seed; if (GAL_G.has(k)) return GAL_G.get(k); const C = window.EdificiosGen && EdificiosGen.CATEGORIAS.find(c => c.id === cat); let G = null; try { G = C ? C.crear(seed, zona) : null; } catch(e) { G = null; } GAL_G.set(k, G); return G; }
+/* una pieza de la galería → las «partes» de la v399: cada malla horneada en su sitio y juntadas las que comparten material (mismo tipo, color, textura y transparencia) */
+function galeriaPartes(G){ G.updateMatrixWorld(true); const B = new Map();
+  G.traverse(o => { if (!o.isMesh || !o.geometry || Array.isArray(o.material)) return; const m = o.material, firma = [m.type, m.color ? m.color.getHex() : 0, m.map ? m.map.uuid : '', m.transparent ? 1 : 0, m.opacity, m.side, m.alphaTest || 0].join('|');
+    const meter = M4 => { let g = o.geometry.clone(); if (g.index) g = g.toNonIndexed(); g.applyMatrix4(M4); if (!g.getAttribute('normal')) g.computeVertexNormals(); if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+      for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') g.deleteAttribute(n); let A = B.get(firma); if (!A) B.set(firma, A = { mat: m, g: [] }); A.g.push(g); };
+    if (o.isInstancedMesh) { const t = new THREE.Matrix4(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, t); meter(o.matrixWorld.clone().multiply(t)); } } else meter(o.matrixWorld); });
+  return [...B.values()].map(A => ({ geo: juntarGeos(A.g), mat: A.mat })); }
+const GAL_SEM = new Map();   // semillas válidas por zona (casas sueltas o de dos, sin corral)
+function semillasCasaGal(zona){ if (GAL_SEM.has(zona)) return GAL_SEM.get(zona); const L = [];
+  for (let s = 1; s < 80 && L.length < 14; s++) { const G = galeriaGrupo('casas', zona, s * 101 + 7), p = G && G.userData && G.userData.params; if (p && p.hilera <= 2 && !p.corral) L.push(s * 101 + 7); }
+  GAL_SEM.set(zona, L); return L; }
 const FAMILIAS_EDIF = {
-  casa: () => Array.from({ length: 28 }, (_, i) => ['casa_pue_' + (i + 1), { gen: 'casa', seed: i + 1, estilo: 'pueblo' }]),
+  casa: () => { const z = window.__zonaEdif; if (z && galeriaOn() && window.EdificiosGen) { const L = semillasCasaGal(z); if (L.length >= 4) return L.map(sd => ['gal_casa_' + z + '_' + sd, { gen: 'galeria', cat: 'casas', zona: z, seed: sd }]); }   /* R21 */
+    return Array.from({ length: 28 }, (_, i) => ['casa_pue_' + (i + 1), { gen: 'casa', seed: i + 1, estilo: 'pueblo' }]); },
   chale: () => Array.from({ length: 21 }, (_, i) => ['casa_cha_' + (i + 1), { gen: 'casa', seed: i + 1, estilo: 'chalé' }]),   /* v325: 18, tres de cada tipo */
   comercio: () => Array.from({ length: 8 }, (_, i) => ['comercio_cod_' + (i + 1), { gen: 'bloque', seed: i + 51, min: 2, max: 4 }]),
   nave: () => Array.from({ length: 16 }, (_, i) => ['nave_cod_' + (i + 1), { gen: 'nave', seed: i + 1 }]),
@@ -9904,6 +9927,7 @@ function vestirEdificio(tipo, lv, P, hR, acum, prof = 0){
   // v272: las hileras largas (casas pegadas, bloques en línea) se parten en tramos y cada tramo es un modelo distinto
   /* v373 (Carlos: «muchos edificios repetidos, como pabellón municipal, hogar del jubilado; quizá una serie tenga que ser clásicos»): en ciudad grande los públicos se visten de bloque clásico; los modelos de pueblo (pabellón, centro social, cuartel) y sus mástiles, coches y verjas delante se quedan para los pueblos */
   /* v374 (Carlos: «en toda la Castellana quitar edificios públicos y sustituirlos por pisos señoriales»): también las casas y chalés de más de 120 m² en ciudad grande */
+  try { const g = v3.aLatLon(X, Z); window.__zonaEdif = zonaCasaGal(g.lat, g.lon); } catch(e) { window.__zonaEdif = null; }   /* R21 */
   let lista = (fam === 'bloque' || ((fam === 'publico' || ((fam === 'casa' || fam === 'chale') && area > 120)) && ciudadGrandeEn(X, Z))) ? (ciudadGrandeEn(X, Z) ? Array.from({ length: 10 }, (_, i) => { const pl = plantasBloque(lv, h0, X, Z), st = (i % 5) + 1, sd = Math.floor(i / 5) + 1; return ['bloqueS_' + st + '_' + sd + '_' + pl, { gen: 'bloque', seed: st * 7 + sd, min: pl, max: pl, senorial: st }]; })   /* v375: en ciudad grande, los cinco señoriales, dos de cada */
       : Array.from({ length: 8 }, (_, i) => { const pl = plantasBloque(lv, h0, X, Z); return ['bloque_' + (i + 1) + '_' + pl, { gen: 'bloque', seed: i + 1, min: pl, max: pl }]; })) : FAMILIAS_EDIF[fam]();
   /* v329 (Carlos: «vamos con ello» — que los modelos que hay se pongan donde fallaban): las medidas típicas son la media de la familia (no la del primero),
@@ -10726,7 +10750,7 @@ async function construir3D(){
   try {
     const P = ruta.pts, lat0 = P[0].lat, lon0 = P[0].lon, cosL = Math.cos(lat0 * Math.PI / 180);
     const aXZ = v3.aXZ = (lat, lon) => ({ x: (lon - lon0) * cosL * 111320, z: -(lat - lat0) * 110574 });
-    const aLatLon = (x, z) => ({ lat: lat0 - z / 110574, lon: lon0 + x / (cosL * 111320) });
+    const aLatLon = v3.aLatLon = (x, z) => ({ lat: lat0 - z / 110574, lon: lon0 + x / (cosL * 111320) });   /* R21: también fuera (estilo de casa por zona) */
     const lats = P.map(p => p.lat), lons = P.map(p => p.lon);
     const extension = Math.max((Math.max(...lats) - Math.min(...lats)) * 110574, (Math.max(...lons) - Math.min(...lons)) * cosL * 111320), MARGEN = extension > 8000 ? 1500 : 2500;
     /* v393 (Carlos: «¿cargar por cuadrantes más grandes?»): en Madrid el terreno cubre la ciudad entera (los cruces del libre empalman sin salirse) */

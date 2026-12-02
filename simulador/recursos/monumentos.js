@@ -268,6 +268,56 @@
   function chimenea(x, z, h, mat, tapa) { const g = new THREE.Group(); g.add(U.caja(0.6, h, 0.6, mat, x, h / 2, z)); g.add(U.caja(0.8, 0.12, 0.8, tapa || mat, x, h + 0.06, z)); return g; }
   Object.assign(U, { texCubierta, geoTejado, tejado, hastiales, chimenea });
 })(window.EdificiosGen);
+/* Casas de pueblo: sierra (granito), campiña (encalada), arquitectura negra (pizarra), ladrillo. Sueltas, en hilera o con corral. */
+(function (EG) {
+  'use strict';
+  const U = EG.util, { rng, elige, entre, caja } = U;
+  const ZONAS = {
+    sierra: { fach: ['granito', 'granito', 'granitoDorado', 'revocoBlanco', 'revocoCrema'], cub: ['teja', 'tejaVieja', 'tejaVieja'], rec: [0xb9b3a6, 0xa9a397], zoc: ['granito', 'ninguno'], plantas: [1, 2, 2] },
+    campina: { fach: ['encalado', 'encalado', 'revocoOcre', 'revocoCrema', 'adobe', 'calizaTosca'], cub: ['teja', 'tejaVieja'], rec: [0xd6c9a8, null, null], zoc: ['gris', 'azulete', 'ocre', 'ninguno'], plantas: [1, 1, 2] },
+    negra: { fach: ['pizarraMamp', 'pizarraMamp', 'cuarcita'], cub: ['pizarra'], rec: [0x8c8678, null], zoc: ['ninguno'], plantas: [1, 2] },
+    caliza: { fach: ['calizaTosca', 'calizaTosca', 'sillarCaliza', 'sillarOcre', 'revocoCrema', 'revocoOcre'], cub: ['teja', 'tejaVieja', 'tejaVieja'], rec: [0xd8c9a2, 0xcbb68a, null], zoc: ['ninguno', 'ninguno'], plantas: [1, 2, 2, 3] },
+    ladrillo: { fach: ['ladrilloVisto', 'ladrilloRojo', 'revocoBlanco', 'revocoSalmon', 'ladrilloOcre'], cub: ['teja', 'teja', 'tejaVieja'], rec: [0xe6e0d4, null], zoc: ['granito', 'ninguno'], plantas: [2, 2, 3] }
+  };
+  const ZOC = { gris: 0x7a7872, azulete: 0x5d7fa6, ocre: 0xb88a4a };
+  const MADERA = [0x5b3a22, 0x6b4a2e, 0x3d5a3a, 0x7a2f2a, 0x2f4f6b, 0x4a3426];
+
+  function params(seed, zona) { const r = rng(seed * 7919 + 3), Z = ZONAS[zona];
+    const fach = elige(r, Z.fach), piedra = U.FACHADAS[fach].tipo === 'piedra';
+    return { seed, zona, hilera: r() < 0.35 ? 2 + Math.floor(r() * 3) : 1, plantas: elige(r, Z.plantas), ancho: Math.round(entre(r, 6, 12)), fondo: Math.round(entre(r, 7, 11)),
+      fachada: fach, cubierta: elige(r, Z.cub), forma: r() < 0.22 ? 'cuatro' : 'dos', pendiente: entre(r, 0.32, 0.5), vuelo: entre(r, 0.25, 0.6),
+      recercado: piedra ? null : elige(r, Z.rec), zocalo: elige(r, Z.zoc), carpinteria: elige(r, [0xf2f2ee, 0x6b4a2e, 0x6b4a2e, 0x3d3f42]), persiana: elige(r, MADERA), contra: r() < 0.55, puertaCol: elige(r, MADERA),
+      ventana: elige(r, ['pequeña', 'pequeña', 'vertical', 'cuadrada']), balcon: r() < 0.4 ? 'sueltos' : 'ninguno', barandilla: 'forja', macetas: r() < 0.7, porton: r() < 0.35,
+      chimeneas: 1 + Math.floor(r() * 2), corral: zona !== 'ladrillo' && r() < 0.35, caliza: zona === 'caliza', desgaste: elige(r, ['limpia', 'manchas', 'desconchada', 'limpia']), aire: r() < 0.15,
+      semillaFachada: Math.floor(r() * 1e9) }; }
+
+  function unaCasa(p, ancho, plantas, semilla, r) {
+    const q = Object.assign({}, p, { hp: 2.8, hBajo: 2.9, bajo: 'casa', conBajo: true, modulo: entre(r, 2.6, 3.4), cornisa: false, azotea: null, zocalo: ZOC[p.zocalo] ? 'ninguno' : p.zocalo });
+    const alto = 2.9 + 2.8 * (plantas - 1), mats = U.materiales(q), G = new THREE.Group();
+    G.add(U.cuerpo(q, ancho, p.fondo, alto, semilla, mats, r, false));
+    if (p.zocalo && ZOC[p.zocalo]) for (const [w, x, z, ry] of [[ancho, 0, p.fondo / 2 + 0.03, 0], [ancho, 0, -p.fondo / 2 - 0.03, 0], [p.fondo, ancho / 2 + 0.03, 0, 1], [p.fondo, -ancho / 2 - 0.03, 0, 1]]) { const z1 = caja(w, 0.85, 0.03, new THREE.MeshLambertMaterial({ color: ZOC[p.zocalo] }), x, 0.42, z); if (ry) z1.rotation.y = Math.PI / 2; G.add(z1); }
+    const h = p.pendiente * p.fondo / 2, tj = U.tejado({ w: ancho, d: p.fondo, h, forma: p.forma, vuelo: p.vuelo, tipo: p.cubierta, semilla: p.seed, muro: mats.muro }); tj.position.y = alto; G.add(tj);
+    for (let k = 0; k < p.chimeneas; k++) { const ch = U.chimenea(entre(r, -ancho / 2 + 1, ancho / 2 - 1), entre(r, -p.fondo / 5, p.fondo / 5), h * 0.7 + 1.0, mats.muro, p.cubierta === 'pizarra' ? mats.forja : mats.losa); ch.position.y = alto + h * 0.3; G.add(ch); }
+    return { G, alto }; }
+
+  function casa(seed, zona) {
+    const p = params(seed, zona || 'sierra'), r = rng(p.semillaFachada), G = new THREE.Group();
+    let x = 0; const partes = [];
+    for (let i = 0; i < p.hilera; i++) { const w = i === 0 ? p.ancho : Math.round(entre(r, 5, 10)), pl = i === 0 ? p.plantas : Math.max(1, p.plantas + (r() < 0.4 ? (r() < 0.5 ? -1 : 1) : 0));
+      const q = i === 0 ? p : Object.assign({}, p, { fachada: r() < 0.5 ? p.fachada : elige(r, ZONAS[p.zona].fach), persiana: elige(r, MADERA), puertaCol: elige(r, MADERA), contra: r() < 0.55, recercado: p.recercado, porton: r() < 0.3, balcon: r() < 0.4 ? 'sueltos' : 'ninguno' });
+      const c = unaCasa(q, w, pl, p.semillaFachada + i * 17, r); c.G.position.x = x + w / 2; c.G.position.z = (r() - 0.5) * 0.4; partes.push(c.G); x += w; }
+    partes.forEach(c => { c.position.x -= x / 2; G.add(c); });
+    if (p.corral) { const mat = U.materiales(Object.assign({}, p, { fachada: p.zona === 'negra' ? 'pizarraMamp' : 'granito' })).muro, tex = U.texturaFachada(Object.assign({}, p, { fachada: p.zona === 'negra' ? 'pizarraMamp' : 'granito', desgaste: 'limpia' }), 4, 1.6, false, p.seed, false).t;
+      tex.wrapS = THREE.RepeatWrapping; const mm = new THREE.MeshLambertMaterial({ map: tex }), fz = p.fondo / 2, cd = entre(r, 6, 10);
+      for (const [w, cx, cz, ry] of [[x, 0, -fz - cd, 0], [cd, -x / 2, -fz - cd / 2, 1], [cd, x / 2, -fz - cd / 2, 1]]) { const m = caja(w, 1.6, 0.5, mm, cx, 0.8, cz); if (ry) m.rotation.y = Math.PI / 2; G.add(m); }
+      if (r() < 0.6) { const ap = U.tejado({ w: Math.min(5, x * 0.5), d: 3, h: 0.9, forma: 'una', vuelo: 0.2, tipo: p.cubierta, semilla: p.seed + 3 }); const cob = new THREE.Group(); cob.add(caja(Math.min(5, x * 0.5), 2.2, 3, mat, 0, 1.1, 0)); ap.position.y = 2.2; cob.add(ap); cob.position.set(x / 2 - Math.min(5, x * 0.5) / 2 - 0.3, 0, -fz - cd + 1.8); cob.rotation.y = Math.PI; G.add(cob); } }
+    G.userData = { params: p }; return G; }
+
+  EG.CATEGORIAS.push({ id: 'casas', nombre: 'Casas de pueblo', desc: 'Casas de 1 a 3 plantas, sueltas o en hilera, con tejado de teja o pizarra, corrales, portones y contraventanas.',
+    zonas: [['sierra', 'Sierra (granito)'], ['campina', 'Campiña (encalada)'], ['negra', 'Arquitectura negra (pizarra)'], ['caliza', 'Caliza (Sigüenza, Atienza, Medinaceli)'], ['ladrillo', 'Ladrillo (sur y vegas)']], separacion: 34, crear: casa,
+    etiquetas: { zona: 'Zona', hilera: 'Casas en la hilera', plantas: 'Plantas', ancho: 'Fachada (m)', fondo: 'Fondo (m)', fachada: 'Fachada', cubierta: 'Cubierta', forma: 'Tejado', pendiente: null, vuelo: 'Alero (m)', recercado: null, zocalo: 'Zócalo', carpinteria: null, persiana: null, contra: 'Contraventanas', puertaCol: null, ventana: 'Ventanas', balcon: 'Balcones', barandilla: null, macetas: 'Macetas', porton: 'Portón de cochera', chimeneas: 'Chimeneas', corral: 'Corral', desgaste: 'Estado', aire: 'Aire acondicionado' },
+    textos: { forma: { dos: 'a dos aguas', cuatro: 'a cuatro aguas' }, cubierta: { teja: 'teja árabe', tejaVieja: 'teja vieja', pizarra: 'pizarra' }, contra: { true: 'sí', false: 'no' }, macetas: { true: 'sí', false: 'no' }, porton: { true: 'sí', false: 'no' }, corral: { true: 'sí', false: 'no' }, aire: { true: 'sí', false: 'no' } } });
+})(window.EdificiosGen);
 /* Monumentos hechos a mano, al nivel de la catedral de Sigüenza (2-dic). Cada uno con su planta de OSM (medidas y giro) para encajarlo en su sitio.
    Piezas comunes: textura de sillería en coordenadas del mundo, bolas y almenas instanciadas (miles de piezas sin coste), arquerías, torres con matacanes. */
 (function (EG) {

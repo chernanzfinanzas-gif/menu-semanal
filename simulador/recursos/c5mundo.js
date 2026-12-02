@@ -140,7 +140,9 @@ window.C5 = (function () {
         const i0 = Math.max(0, Math.floor((X - R - ix * 1000) / 5)), i1 = Math.min(200, Math.ceil((X + R - ix * 1000) / 5)), j0 = Math.max(0, Math.floor((Y - R - iy * 1000) / 5)), j1 = Math.min(200, Math.ceil((Y + R - iy * 1000) / 5));
         if (su && su.p) for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) su.p.delete(j * 201 + i);
         if (m && m.isMesh) { const pa = m.geometry.attributes.position, A = pa.array; let n = 0;
-          for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const o = (j * 201 + i) * 3, h0 = A[o + 1], h1 = padAltura(ix * 1000 + i * 5, iy * 1000 + j * 5, h0); if (Math.abs(h1 - h0) > 0.01) { A[o + 1] = h1; n++; } }
+          let BI = m.userData.bordeIdx; if (!BI) { BI = m.userData.bordeIdx = new Map(); const nx = 201, ny = 201, L = []; for (let i = 0; i < nx; i++) L.push(i); for (let j = 1; j < ny; j++) L.push(j * nx + nx - 1); for (let i = nx - 2; i >= 0; i--) L.push((ny - 1) * nx + i); for (let j = ny - 2; j > 0; j--) L.push(j * nx); L.forEach((v, k) => BI.set(v, k)); BI.nb = L.length; }
+          for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const v = j * 201 + i, o = v * 3, h0 = A[o + 1], h1 = padAltura(ix * 1000 + i * 5, iy * 1000 + j * 5, h0); if (Math.abs(h1 - h0) > 0.01) { A[o + 1] = h1; n++;
+              const k = BI.get(v); if (k !== undefined) { const b0 = (201 * 201 + k) * 3, b1 = (201 * 201 + BI.nb + k) * 3; A[b1 + 1] += h1 - A[b0 + 1]; A[b0 + 1] = h1; } } }   /* R21b (Carlos: «hay una raya ahí»): la faldilla del borde baja con su vértice; si no, asomaba como una raya */
           if (n) tocados.set(m, (tocados.get(m) || 0) + n); } } }
     for (const m of tocados.keys()) { m.geometry.attributes.position.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); }
     let t = 0; for (const n of tocados.values()) t += n; return t; };
