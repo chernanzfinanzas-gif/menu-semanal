@@ -2869,42 +2869,6 @@ async function montarVisor(){ const V = $('fiVisor');
   const caja = new THREE.Box3().setFromObject(m), tam = caja.getSize(new THREE.Vector3()), cen = caja.getCenter(new THREE.Vector3());
   const k = 1.7 / Math.max(tam.y, 0.01); m.scale.setScalar(k); m.position.set(-cen.x * k, -caja.min.y * k, -cen.z * k);
   visor.esc.add(g); visor.mod = g; $('fiCredito').textContent = U.nombre + ' · arrastra para girarlo'; $('fiCredito').title = d.credito || ''; }
-/* v400h (Carlos, 2-dic: «en un bloque el peso y el FTP con su conversión en W/kg, y la categoría en la que estoy»; «en resúmenes km, desnivel y otros dos valores
-   de la semana, mes, trimestre, año… se podría pasar a las pasadas y volver»): bloque «Hoy» y cuatro tarjetas de resumen con ‹ › */
-function fichaPeriodo(tipo, off, ref){ const d = new Date(ref || Date.now()); d.setHours(0, 0, 0, 0); let a, b, n;
-  if (tipo === 'sem') { a = new Date(d); a.setDate(a.getDate() - (a.getDay() + 6) % 7 - 7 * off); b = new Date(a); b.setDate(b.getDate() + 7);
-    const fin = new Date(b); fin.setDate(fin.getDate() - 1); n = off === 0 ? 'Esta semana' : off === 1 ? 'La semana pasada' : a.getDate() + ' ' + a.toLocaleDateString('es-ES', { month: 'short' }) + ' – ' + fin.getDate() + ' ' + fin.toLocaleDateString('es-ES', { month: 'short' }); }
-  else if (tipo === 'mes') { a = new Date(d.getFullYear(), d.getMonth() - off, 1); b = new Date(a.getFullYear(), a.getMonth() + 1, 1); n = a.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }); }
-  else if (tipo === 'tri') { a = new Date(d.getFullYear(), Math.floor(d.getMonth() / 3) * 3 - 3 * off, 1); b = new Date(a.getFullYear(), a.getMonth() + 3, 1); n = (Math.floor(a.getMonth() / 3) + 1) + 'º trimestre ' + a.getFullYear(); }
-  else { a = new Date(d.getFullYear() - off, 0, 1); b = new Date(a.getFullYear() + 1, 0, 1); n = String(a.getFullYear()); }
-  return { a, b, n }; }
-function fichaTotales(A, a, b){ const L = A.filter(x => { const t = new Date(x.fecha); return t >= a && t < b; });
-  return { n: L.length, km: L.reduce((s, x) => s + (x.dist != null ? x.dist / 1000 : 0), 0), desn: L.reduce((s, x) => s + (x.desn || 0), 0), seg: L.reduce((s, x) => s + (x.seg || 0), 0), tss: L.reduce((s, x) => s + (x.tss || 0), 0) }; }
-function fichaBloques(A, ftp, kg, f1, fechaC){
-  const pa = window.PESO_APP && window.PESO_APP[USUARIO], ef = (typeof EFTP !== 'undefined' && EFTP) || null, wkg = kg ? ftp / kg : null, dv = wkg ? divisionDe(wkg) : null;
-  const sig = wkg ? DIVISIONES.slice().reverse().find(([m]) => m > wkg + 1e-9) : null;
-  const falta = sig ? 'Para subir a ' + sig[1] + ' · ' + sig[2] + ' (' + f1(sig[0]) + ' W/kg) te faltan <b>' + Math.ceil(sig[0] * kg - ftp) + ' W</b> con tu peso de hoy, o bajar <b>' + f1(kg - ftp / sig[0]) + ' kg</b> con tu FTP de hoy.' : (dv ? 'Estás en la categoría más alta.' : '');
-  const celda = (t, v, s) => '<div><div style="font-size:12px;letter-spacing:.08em;color:#9aa6b2;text-transform:uppercase">' + t + '</div><div style="font-size:26px;font-weight:700">' + v + '</div><div style="font-size:12px;color:#9aa6b2">' + (s || '&nbsp;') + '</div></div>';
-  const hoyB = '<div class="cajaTipo"><div style="display:flex;gap:34px;flex-wrap:wrap">'
-    + celda('Peso', kg ? f1(kg) + ' kg' : '–', pa && pa.fecha ? 'pesada del ' + fechaC(pa.fecha) : '')
-    + celda('FTP', ftp + ' W', ef && ef.fecha ? 'del plan · desde el ' + fechaC(ef.fecha) : '')
-    + celda('W/kg', wkg ? wkg.toFixed(2).replace('.', ',') : '–', 'FTP ÷ peso')
-    + celda('Categoría', dv ? dv.n + ' · ' + dv.t : '–', dv ? (CATEGORIAS.find(c => c.n === dv.n) || {}).rango + ' W/kg' : '')
-    + '</div><div class="sub" style="margin-top:6px">' + falta + '</div></div>';
-  const off = fichaUI.off || (fichaUI.off = { sem: 0, mes: 0, tri: 0, ano: 0 }), prim = A.length ? new Date(A[0].fecha) : new Date();
-  const hm = s => Math.floor(s / 3600) + ' h ' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
-  const dif = (x, y, u, d) => { const v = x - y; if (!y && !x) return ''; if (Math.abs(v) < (d ? 0.05 : 0.5)) return '<span class="igual"> =</span>'; const av = Math.abs(v), txt = u === ' min' && av >= 60 ? Math.floor(av / 60) + ' h ' + String(Math.round(av % 60)).padStart(2, '0') : (d ? f1(av) : Math.round(av)) + u; return ' <span class="' + (v > 0 ? 'mejora' : 'empeora') + '" style="font-size:12px">' + (v > 0 ? '▲ +' : '▼ −') + txt + '</span>'; };
-  const tarjeta = ([t, k]) => { const P = fichaPeriodo(k, off[k]), Q = fichaPeriodo(k, off[k] + 1), T = fichaTotales(A, P.a, P.b), R = fichaTotales(A, Q.a, Q.b), hayAntes = Q.b > prim;
-    const btn = (dd, txt, ok) => '<button class="sec" data-r="' + k + '" data-d="' + dd + '" ' + (ok ? '' : 'disabled') + ' style="padding:2px 10px">' + txt + '</button>';
-    const fila = (et, v, c) => '<tr><td style="color:#9aa6b2;padding:2px 10px 2px 0">' + et + '</td><td style="font-weight:700;text-align:right">' + v + '</td><td>' + c + '</td></tr>';
-    return '<div class="cajaTipo" style="flex:1;min-width:210px;margin:0"><div style="display:flex;align-items:center;justify-content:space-between;gap:6px">' + btn(1, '‹', hayAntes)
-      + '<div style="text-align:center"><div style="font-size:12px;color:#9aa6b2;text-transform:uppercase;letter-spacing:.08em">' + t + '</div><b style="text-transform:capitalize">' + P.n + '</b></div>' + btn(-1, '›', off[k] > 0) + '</div>'
-      + '<table style="width:100%;margin-top:6px">' + fila('km', f1(T.km), dif(T.km, R.km, ' km', 1)) + fila('Desnivel', Math.round(T.desn) + ' m', dif(T.desn, R.desn, ' m'))
-      + fila('Horas', hm(T.seg), dif(T.seg / 60, R.seg / 60, ' min')) + fila('Carga', Math.round(T.tss), dif(T.tss, R.tss, '')) + '</table>'
-      + '<div class="sub" style="text-align:center">' + T.n + ' salida' + (T.n === 1 ? '' : 's') + ' · flechas frente al periodo anterior</div></div>'; };
-  const resB = '<h3>Resúmenes</h3><div style="display:flex;gap:10px;flex-wrap:wrap">' + [['Semana', 'sem'], ['Mes', 'mes'], ['Trimestre', 'tri'], ['Año', 'ano']].map(tarjeta).join('') + '</div>';
-  return hoyB + resB; }
-
 function pintarFicha(){
   const A = actividadesFicha(), ftp = FTP(), kg = pesoCiclista(), hoy = Date.now(), d90 = hoy - 90 * 864e5;
   const f1 = x => x == null ? '–' : x.toFixed(1).replace('.', ','), hm = s => Math.floor(s / 3600) + ' h ' + String(Math.round(s % 3600 / 60)).padStart(2, '0');
@@ -2941,7 +2905,7 @@ function pintarFicha(){
     const tabla = '<table><tr><th>Duración</th><th>90 días</th><th>× FTP</th><th>W/kg</th><th>Fecha</th><th>¿Esfuerzo real?</th><th>Desde siempre</th></tr>'
       + DUR_FICHA.map((_, i) => { const m = B90[i], s = BS[i]; return '<tr><td>' + NOM_DUR[i] + '</td><td><b>' + (m ? m.w + ' W' : '–') + '</b></td><td>' + (m ? f1(m.w / ftp) : '–') + '</td><td>' + (m ? f1(m.w / kg) : '–')
         + '</td><td>' + (m ? fechaCorta(m.fecha) : '–') + '</td><td>' + (!m ? '–' : fiable[i] ? '<span class="mejora">✔ sí</span>' : '<span class="igual">⚠ faltan esfuerzos</span>') + '</td><td>' + (s ? s.w + ' W · ' + fechaCorta(s.fecha) : '–') + '</td></tr>'; }).join('') + '</table>';
-    h += fichaBloques(A, ftp, kg, f1, fechaCorta) + tipo + res + '<h3>Curva de potencia</h3>' + svg + tabla;   /* v400h */
+    h += tipo + res + '<h3>Curva de potencia</h3>' + svg + tabla;
   } else if (fichaUI.pest === 'act') {
     h += '<table><tr><th>Día</th><th>Salida</th><th>Tiempo</th><th>km</th><th>Desnivel</th><th>W med.</th><th>NP</th><th>FC</th><th>W/ppm</th><th>TSS</th><th>5 min</th><th>20 min</th><th>kg</th><th>VI</th><th>Deriva</th><th>Bici</th><th>Zonas</th></tr>'
       + A.slice().reverse().slice(0, 150).map(a => '<tr><td>' + fechaCorta(a.fecha) + '</td><td>' + (a.origen === 'zwift' ? '<span class="chipZ">Zwift</span> ' : '<span class="chipA">App</span> ') + (a.origen === 'zwift' ? '' : a.nombre) + '</td><td>' + hm(a.seg)
@@ -2971,7 +2935,6 @@ function pintarFicha(){
   $('fiCuerpo').innerHTML = h;
   $('fiCuerpo').querySelectorAll('.pestFicha button').forEach(b => b.onclick = () => { fichaUI.pest = b.dataset.p; pintarFicha(); montarVisor(); });
   $('bImportarFit').onclick = () => $('ficheroFit').click();
-  $('fiCuerpo').querySelectorAll('[data-r]').forEach(b => b.onclick = () => { const o = fichaUI.off; o[b.dataset.r] = Math.max(0, o[b.dataset.r] + (+b.dataset.d)); pintarFicha(); montarVisor(); });   /* v400h: ‹ › de los resúmenes */
 }
 $('ficheroFit').onchange = e => { const F = [...e.target.files]; e.target.value = ''; if (F.length) importarFits(F); };
 $('bCerrarFicha').onclick = () => { $('pantallaFicha').hidden = true; soltarVisor(); };
@@ -14005,18 +13968,24 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
   function resumenPer(A){ const lunes = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
     const ini = k => { const d = new Date(); if (fi.per === 0) return lunes(d).getTime() - k * 7 * 864e5; if (fi.per === 1) return new Date(d.getFullYear(), d.getMonth() - k, 1).getTime(); if (fi.per === 2) { const q = Math.floor(d.getMonth() / 3) * 3; return new Date(d.getFullYear(), q - 3 * k, 1).getTime(); } return new Date(d.getFullYear() - k, 0, 1).getTime(); };
     const de = k => { const a = ini(k), b = k ? ini(k - 1) : Infinity; return A.filter(x => { const t = new Date(x.fecha).getTime(); return t >= a && t < b; }); };
-    const res = L => ({ n: L.length, h: L.reduce((s, a) => s + (a.seg || 0), 0) / 3600, tss: L.reduce((s, a) => s + (a.tss || 0), 0), w: L.length ? L.reduce((s, a) => s + (a.wMed || 0), 0) / L.length : null });
-    return [res(de(0)), res(de(1))]; }
+    const med = (L, f) => { const v = L.map(f).filter(x => x != null && x > 0); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+    const res = L => ({ n: L.length, h: L.reduce((s, a) => s + (a.seg || 0), 0) / 3600, tss: L.reduce((s, a) => s + (a.tss || 0), 0), w: L.length ? L.reduce((s, a) => s + (a.wMed || 0), 0) / L.length : null,
+      km: L.reduce((s, a) => s + (a.dist != null ? a.dist / 1000 : 0), 0), desn: L.reduce((s, a) => s + (a.desn || 0), 0), ef: med(L, a => a.efic), b20: Math.max(0, ...L.map(a => (a.b && a.b[5]) || 0)) || null });
+    /* v400i (Carlos: «no has puesto aquí los km, el desnivel y dos valores más»; «se podría pasar a las pasadas y volver»): fi.off = cuántos periodos atrás */
+    const o = fi.off || 0, d0 = new Date(ini(o)), nom = fi.per === 0 ? (o === 0 ? 'Esta semana' : o === 1 ? 'La semana pasada' : 'Semana del ' + d0.getDate() + ' ' + d0.toLocaleDateString('es-ES', { month: 'short' }) + ' ' + d0.getFullYear())
+      : fi.per === 1 ? d0.toLocaleDateString('es-ES', { month: 'long', year: 'numeric' }) : fi.per === 2 ? (Math.floor(d0.getMonth() / 3) + 1) + 'º trimestre ' + d0.getFullYear() : String(d0.getFullYear());
+    return [res(de(o)), res(de(o + 1)), { nom, antes: A.some(x => new Date(x.fecha).getTime() < ini(o)) }]; }
   const flecha = (a, b) => a == null || b == null || Math.abs(a - b) < 0.05 ? '' : a > b ? ' <span style="color:#3ddc6b;font-size:20px">▲</span>' : ' <span style="color:#ff6b6b;font-size:20px">▼</span>';
   function pintar(){ const D = datos(), A = D.A, ftp = D.ftp, kg = pesoCiclista();
     const nomTipo = D.tipo ? D.tipo.pf.nom : '—', col = USUARIO === 'susana' ? '#b07ad8' : '#3b82f6';
     let h = '<header style="display:flex;align-items:center;gap:20px;padding:16px 40px;border-bottom:1px solid #1f252d;height:82px;box-sizing:border-box"><span data-x="volver" style="color:#c5ccd3;font-size:15px;font-weight:600;cursor:pointer">‹ Volver <kbd>Z</kbd></span>'
       + '<span style="width:46px;height:46px;border-radius:50%;border:3px solid ' + col + ';display:flex;align-items:center;justify-content:center;font:800 24px Barlow Condensed, sans-serif;background:#1d2a44">' + esc(U.nombre[0]) + '</span>'
-      + '<div><div class="bc" style="font-weight:800;font-size:30px;line-height:1;text-transform:uppercase">' + esc(U.nombre) + '</div><div style="font-size:13px;color:#9aa6b2">' + esc(nomTipo === '—' ? 'Tipo por afinar' : nomTipo[0].toUpperCase() + nomTipo.slice(1)) + ' · FTP ' + ftp + ' W · ' + (kg ? f1(kg) + ' kg' : '— kg') + '</div></div><div style="flex:1"></div>'
+      + '<div><div class="bc" style="font-weight:800;font-size:30px;line-height:1;text-transform:uppercase">' + esc(U.nombre) + '</div><div style="font-size:13px;color:#9aa6b2">' + esc(nomTipo === '—' ? 'Tipo por afinar' : nomTipo[0].toUpperCase() + nomTipo.slice(1)) + ' · FTP ' + ftp + ' W · ' + (kg ? f1(kg) + ' kg · ' + (ftp / kg).toFixed(2).replace('.', ',') + ' W/kg · categoría ' + (d => d.n + ' ' + d.t)(divisionDe(ftp / kg))
+        + (s => s ? ' · <b style="color:#c5ccd3">a ' + s[2] + ' (' + f1(s[0]) + '): +' + Math.ceil(s[0] * kg - ftp) + ' W o −' + f1(kg - ftp / s[0]) + ' kg</b>' : '')(DIVISIONES.slice().reverse().find(([m]) => m > ftp / kg + 1e-9)) : '— kg')   /* v400i (Carlos: «la categoría y lo que falta para pasar a la siguiente») */ + '</div></div><div style="flex:1"></div>'
       + '<div style="display:flex;gap:4px;padding:5px;border-radius:12px;background:#151a20">' + TABS.map((t, i) => '<span class="tab' + (i === fi.tab ? ' on' : '') + '" data-t="' + i + '">' + t + '</span>').join('') + '</div><span style="font-size:14px;color:#9aa6b2">← → pestañas</span>'
       + '</header>';
     if (fi.tab === 0) {
-      const [p0, p1] = resumenPer(A), ult = A.slice().reverse().slice(0, 6), R0 = leerLogReserva(), uR = R0[R0.length - 1];
+      const [p0, p1, pq] = resumenPer(A), ult = A.slice().reverse().slice(0, 6), R0 = leerLogReserva(), uR = R0[R0.length - 1];
       h += '<div class="caja" style="left:40px;top:108px;width:786px;height:298px"><div style="display:flex;justify-content:space-between"><span class="et">CURVA DE POTENCIA</span><span style="font-size:13px;color:#9aa6b2"><b style="color:' + AC + '">━</b> 90 días · <b>╌</b> desde siempre</span></div>'
         + '<canvas id="fiCurva" style="width:100%;height:140px;display:block;margin-top:10px"></canvas><div style="border-top:1px solid #2a323c;margin-top:8px;padding-top:10px;display:grid;grid-template-columns:repeat(5,1fr)">'
         + MARCAS.map(i => '<div><div style="font-size:12px;color:#9aa6b2">' + NOM_DUR[i] + '</div><div class="bc" style="font-size:30px;font-weight:700">' + (D.B90[i] ? D.B90[i].w : '—') + '</div><div style="font-size:11px;color:#8b96a1">siempre ' + (D.BS[i] ? D.BS[i].w : '—') + '</div></div>').join('') + '</div></div>'
@@ -14026,9 +13995,14 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
         + '<div class="caja" style="left:845px;top:267px;width:300px;height:140px"><div style="display:flex;justify-content:space-between"><span class="et">RESERVA (W′)</span><span style="font-size:13px;color:#9aa6b2">' + (uR ? 'último cambio ' + fechaCorta(uR.fecha) : 'aún sin cambios') + '</span></div>'
         + '<div><b class="bc" style="font-size:50px;font-weight:700">' + f1(wPrimaYo() / 1000) + '</b> <span style="font-size:20px;color:#9aa6b2;font-weight:700">kJ</span></div><div style="height:10px;border-radius:5px;background:#3ddc6b"></div></div>'
         + '<div class="caja" style="left:40px;top:426px;width:556px;height:408px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="et">RESÚMENES</span><div style="display:flex;gap:4px">' + PERS.map((t, i) => '<span class="st' + (i === fi.per ? ' on' : '') + '" data-per="' + i + '">' + t + '</span>').join('') + '</div></div>'
-        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px">' + [['Salidas', p0.n, '', p0.n, p1.n], ['Tiempo', f1(p0.h), 'h', p0.h, p1.h], ['Carga', Math.round(p0.tss), '', p0.tss, p1.tss], ['Potencia media', p0.w ? Math.round(p0.w) : '—', 'W', p0.w, p1.w]]
-          .map(([e, v, u, a, b]) => '<div class="tl" style="height:82px;box-sizing:border-box"><span style="font-size:13px;color:#c5ccd3">' + e + '</span><b>' + v + (u ? ' ' + u : '') + flecha(a, b) + '</b></div>').join('') + '</div>'
-        + '<div style="font-size:13px;color:#9aa6b2;margin-top:14px">Flechas: frente a ' + ['la semana', 'el mes', 'el trimestre', 'el año'][fi.per] + ' anterior · ↑ ↓ cambia el periodo</div></div>'
+        + '<div style="display:flex;align-items:center;justify-content:center;gap:14px;margin-top:10px">'
+          + '<span data-off="1" style="padding:2px 12px;border-radius:8px;background:#1a2128;cursor:pointer;font-weight:800;' + (pq.antes ? '' : 'opacity:.25;pointer-events:none') + '">‹ <kbd>A</kbd></span>'
+          + '<b style="font-size:16px;min-width:190px;text-align:center;text-transform:capitalize">' + esc(pq.nom) + '</b>'
+          + '<span data-off="-1" style="padding:2px 12px;border-radius:8px;background:#1a2128;cursor:pointer;font-weight:800;' + ((fi.off || 0) > 0 ? '' : 'opacity:.25;pointer-events:none') + '"><kbd>B</kbd> ›</span></div>'
+        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">' + [['Salidas', p0.n, '', p0.n, p1.n], ['Tiempo', f1(p0.h), 'h', p0.h, p1.h], ['Kilómetros', f1(p0.km), 'km', p0.km, p1.km], ['Desnivel', Math.round(p0.desn), 'm', p0.desn, p1.desn],
+            ['Carga', Math.round(p0.tss), '', p0.tss, p1.tss], ['Potencia media', p0.w ? Math.round(p0.w) : '—', 'W', p0.w, p1.w], ['Vatios por pulsación', p0.ef ? p0.ef.toFixed(2).replace('.', ',') : '—', 'W/ppm', p0.ef, p1.ef], ['Mejor 20 min', p0.b20 || '—', p0.b20 ? 'W' : '', p0.b20, p1.b20]]
+          .map(([e, v, u, a, b]) => '<div class="tl" style="height:62px;box-sizing:border-box;padding:7px 14px"><span style="font-size:12.5px;color:#c5ccd3">' + e + '</span><b style="font-size:26px;margin-top:1px">' + v + (u ? ' <span style="font-size:15px;color:#9aa6b2">' + u + '</span>' : '') + flecha(a, b) + '</b></div>').join('') + '</div>'
+        + '<div style="font-size:12.5px;color:#9aa6b2;margin-top:8px">Flechas: frente a ' + ['la semana', 'el mes', 'el trimestre', 'el año'][fi.per] + ' anterior · ↑ ↓ semana, mes… · A anterior · B siguiente</div></div>'
         + '<div class="caja" style="left:614px;top:426px;width:786px;height:408px"><div style="display:flex;justify-content:space-between;align-items:center"><span class="et">ACTIVIDADES</span><span data-x="fit" style="border:1px solid #39434e;border-radius:9px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer">Importar .fit de Zwift <span style="font-size:12px;color:#9aa6b2">(con ratón)</span></span></div>'
         + '<table style="margin-top:10px"><tr><th>FECHA</th><th>SALIDA</th><th class="n">MIN</th><th class="n">W MEDIA</th><th class="n">PULSO</th></tr>'
         + (ult.length ? ult.map((a, i) => '<tr><td>' + fechaCorta(a.fecha) + '</td><td' + (i ? '' : ' style="font-weight:700"') + '>' + esc(a.origen === 'zwift' ? 'Zwift' : (a.nombre || '').replace(/^KHB\s*/, '').slice(0, 42)) + '</td><td class="n">' + Math.round((a.seg || 0) / 60) + '</td><td class="n" style="font-weight:700">' + (a.wMed || '—') + '</td><td class="n">' + (a.fcMed || '—') + '</td></tr>').join('')
@@ -14058,7 +14032,8 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
     Z.innerHTML = h; escalar();
     Z.querySelectorAll('[data-t]').forEach(n => n.onclick = () => { fi.tab = +n.dataset.t; pintar(); });
     Z.querySelectorAll('[data-act]').forEach(n => n.onclick = () => { fi.iAct = +n.dataset.act; pintar(); const a = (fi.listaAct || [])[fi.iAct]; if (a && a.fecha) verFichaGuardada(a.fecha); });
-    Z.querySelectorAll('[data-per]').forEach(n => n.onclick = () => { fi.per = +n.dataset.per; pintar(); });
+    Z.querySelectorAll('[data-per]').forEach(n => n.onclick = () => { fi.per = +n.dataset.per; fi.off = 0; pintar(); });
+    Z.querySelectorAll('[data-off]').forEach(n => n.onclick = () => { fi.off = Math.max(0, (fi.off || 0) + (+n.dataset.off)); pintar(); });   /* v400i */
     Z.querySelectorAll('[data-x]').forEach(n => n.onclick = () => accion(n.dataset.x));
     const cv = $('fiCurva'); if (cv) curva(cv, D, fi.tab === 2 ? D.BP : D.B90); if ($('fiEvo')) dibujarEvo($('fiEvo')); fotoFicha();   // v219
     const FF = $('fiFoto'), L = $('fiLienzo'); if (FF && L) { L.style.cssText = 'width:236px;height:283px;cursor:grab;display:block;margin-top:auto'; FF.insertBefore(L, $('fiFotoT')); if (typeof montarVisor === 'function') montarVisor().catch(() => {}); }   // v195: tu muñeco, como en la ficha antigua
@@ -14072,8 +14047,10 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
   window.abrirFichaNueva = function(vuelta){ if (typeof soltarVisor === 'function') soltarVisor(); fi.vuelta = vuelta || null; fi.abierta = true; fi.tab = 0; R.hidden = false; pintar(); };
   window.fichaMando = function(b){ if (window.fichaVisor) { if (b === 'B' || b === 'Z') cerrarFichaGuardada(); return true; } if (!fi.abierta) return false;
     if (b === 'izq') fi.tab = (fi.tab + TABS.length - 1) % TABS.length; else if (b === 'der') fi.tab = (fi.tab + 1) % TABS.length;
-    else if (b === 'arr' || b === 'ab') { const d = b === 'ab' ? 1 : -1; if (fi.tab === 0) fi.per = (fi.per + d + 4) % 4; else if (fi.tab === 1) fi.iAct += d; else if (fi.tab === 2) fi.cur = (fi.cur + d + 3) % 3; else if (fi.tab === 4) fi.iEvo = Math.max(0, fi.iEvo + d); }
+    else if (b === 'arr' || b === 'ab') { const d = b === 'ab' ? 1 : -1; if (fi.tab === 0) { fi.per = (fi.per + d + 4) % 4; fi.off = 0; } else if (fi.tab === 1) fi.iAct += d; else if (fi.tab === 2) fi.cur = (fi.cur + d + 3) % 3; else if (fi.tab === 4) fi.iEvo = Math.max(0, fi.iEvo + d); }
+    else if (b === 'B' && fi.tab === 0) fi.off = Math.max(0, (fi.off || 0) - 1);   /* v400i: B vuelve hacia el periodo actual */
     else if (b === 'B') { if (fi.tab === 1) { const a = (fi.listaAct || [])[fi.iAct]; if (a && a.fecha) verFichaGuardada(a.fecha); return true; } }   /* v233: B abre la ficha de la salida */
+    else if (b === 'A' && fi.tab === 0) { const [, , q] = resumenPer(datos().A); if (q.antes) fi.off = (fi.off || 0) + 1; }   /* v400i: A va al periodo anterior */
     else if (b === 'A') { if (fi.tab === 1) { fi.filtro = (fi.filtro + 1) % 4; fi.iAct = 0; } }
     else if (b === 'Z') { accion('volver'); return true; } else return true;
     pintar(); return true; };
