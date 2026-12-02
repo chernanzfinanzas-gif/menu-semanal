@@ -3794,9 +3794,9 @@ async function libreCargarZona(V, desde){ const t0 = performance.now();
     const cerca = (x, z) => { for (let i = desde; i < V.length; i += 5) if (Math.hypot(V[i].x - x, V[i].z - z) < 650) return true;   /* v395: un cuadrado mide ~670 m; con 420 se quedaban sin rehacer los que la calle cruza por una esquina (edificio atravesado) */ return false; }; let nR = 0;
     const porXZ = new Map(); for (const c of v3.edifCel.values()) porXZ.set(Math.round(c.x) + ',' + Math.round(c.z), c);
     /* v396 (Carlos: «el edificio Capitol invade la carretera»): las piezas fijas cercanas (Capitol, Telefónica, monumentos…) se rehacen para que miren a la calle nueva y se aparten de ella */
-    for (let i = 0; i < H.lista.length; i++) { const hh = H.lista[i]; if (hh.k === 'edificios' || hh.k === 'acera' || !cerca(hh.x, hh.z)) continue; const vivo = H.vivos.get(i); if (vivo === undefined) continue; if (vivo) { v3.escena.remove(vivo); vivo.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } H.vivos.delete(i); nR++; }
+    for (let i = 0; i < H.lista.length; i++) { const hh = H.lista[i]; if (hh.k === 'edificios' || hh.k === 'acera' || !cerca(hh.x, hh.z)) continue; const vivo = H.vivos.get(i); if (vivo === undefined) continue; if (vivo) relevarHito(H, i, vivo); H.vivos.delete(i); nR++; }
     for (let i = 0; i < H.lista.length; i++) { const hh = H.lista[i]; if (hh.k !== 'edificios' || !cerca(hh.x, hh.z)) continue; const c = porXZ.get(Math.round(hh.x) + ',' + Math.round(hh.z)); if (!c || nuevas.length && nuevas.some(k => v3.edifCel.get(k) === c)) continue;
-      const e = hitoEdificios(c); if (!e) continue; H.lista[i] = e; const vivo = H.vivos.get(i); if (vivo) { v3.escena.remove(vivo); vivo.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } H.vivos.delete(i); nR++; }
+      const e = hitoEdificios(c); if (!e) continue; H.lista[i] = e; const vivo = H.vivos.get(i); if (vivo) relevarHito(H, i, vivo); H.vivos.delete(i); nR++; }
     v3.urb = null;
     log('Empalme: ' + nN + ' cuadrados nuevos de edificios (' + nE + ' edificios) y ' + nR + ' rehechos junto a la calle nueva · ' + Math.round(performance.now() - t0) + ' ms.');
   } catch(e) { log('Empalme, edificios: ' + e.message); } }
@@ -6068,7 +6068,12 @@ function dibujarVias(esc, TEMA, D){
           const a = P[i - 6], b = P[i + 6], t1 = Math.atan2(p.x - a.x, p.z - a.z), t2 = Math.atan2(b.x - p.x, b.z - p.z); let dg = Math.abs(t2 - t1); if (dg > Math.PI) dg = 2 * Math.PI - dg; if (dg > 0.12) continue;   /* tramo recto (±30 m) */
           best = { V, i, d, p, a, b }; } }
       if (!best || v3.estaciones.some(e => Math.hypot(e.x - best.p.x, e.z - best.p.z) < 400)) continue;
-      const { p, a, b } = best, L = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / L, tz = (b.z - a.z) / L, n = [-tz, tx], s = ((c.x - p.x) * n[0] + (c.z - p.z) * n[1]) >= 0 ? 1 : -1, grande = (pob || 0) >= 1500;
+      const { p, a, b } = best, L = Math.hypot(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / L, tz = (b.z - a.z) / L, n = [-tz, tx], grande = (pob || 0) >= 1500;
+      /* R21g (Carlos: «estación de Sigüenza» con el andén encima de la carretera): en el mundo C5 se mira que la estación (andén y edificio) no pise ninguna carretera;
+         se prueba el lado del pueblo y si no, el otro; si pisa en los dos, no se pone */
+      let s = ((c.x - p.x) * n[0] + (c.z - p.z) * n[1]) >= 0 ? 1 : -1;
+      if (v3.c5 && window.C5 && C5.enCarretera) { const pisa = sg => { const Lm = grande ? 62 : 25; for (let u = -Lm; u <= Lm; u += 4) for (let w = -6; w <= 16; w += 3) { const x = p.x + tx * u + n[0] * sg * w, z = p.z + tz * u + n[1] * sg * w; if (C5.enCarretera(x, z, 1)) return true; } return false; };
+        if (pisa(s)) { if (!pisa(-s)) s = -s; else { log('3D: estación de ' + nombre + ' sin sitio libre de carreteras: no se pone.'); continue; } } }
       const M = geoEstacion(nombre, grande, Math.round(Math.abs(p.x + p.z))), G = new THREE.Group(); for (const pt of M.partes) { const me = new THREE.Mesh(pt.geo, pt.mat); me.castShadow = true; me.receiveShadow = true; G.add(me); }
       G.position.set(p.x + n[0] * s * 8, p.y - 0.3, p.z + n[1] * s * 8); G.rotation.y = Math.atan2(-tz, tx) + (s > 0 ? Math.PI : 0); esc.add(G);
       const cx = p.x + n[0] * s * 12, cz = p.z + n[1] * s * 12, r = grande ? 48 : 18; v3.estaciones.push({ nombre, x: cx, z: cz, r, grande, fx: -n[0] * s, fz: -n[1] * s, tx, tz });
@@ -10178,7 +10183,12 @@ function texGranito(){ if (texGranito.t) return texGranito.t; const c = document
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if ('colorSpace' in t) t.colorSpace = THREE.SRGBColorSpace; return (texGranito.t = t); }
 function uvMundo(geo, ox, oz, tam){ const P = geo.getAttribute('position'), uv = new Float32Array(P.count * 2); for (let i = 0; i < P.count; i++) { uv[i * 2] = (P.getX(i) + ox) / tam; uv[i * 2 + 1] = (P.getZ(i) + oz) / tam; } geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return geo; }
 /* v286 (Carlos: «salida de Riaza, atraviesa un edificio»): un edificio cuya pared se mete en la calzada no se pone (se mira la pared cada 2 m) */
-function pisaCalzada(e){ try { if (!v3.cercana || !v3.via) return false; const P = e[2];
+function pisaCalzada(e){ try { const P = e[2];
+  /* R21e (Carlos: «atravesando edificio»): en el mundo C5, fuera también los que pisan CUALQUIER carretera del mundo, no sólo la de la ruta de ahora
+     (al cambiar de salida o dar la vuelta, la ruta nueva puede ir por una calle donde ya había edificios puestos) */
+  if (v3.c5 && window.C5 && C5.enCarretera && P && P.length) { let cx = 0, cz = 0; for (const p of P) { cx += p[0]; cz += p[1]; } cx /= P.length; cz /= P.length; if (C5.enCarretera(cx, cz, 0.3)) return true;
+    for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 2.5)); for (let k = 0; k < n; k++) { const t = k / n; if (C5.enCarretera(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, -0.3)) return true; } } }
+  if (!v3.cercana || !v3.via) return false;
   /* v385: rápido para los que están lejos (antes cada 2 m de todos: 66 s del rehacer con Madrid relleno) */
   { let cx = 0, cz = 0; for (const p of P) { cx += p[0]; cz += p[1]; } cx /= P.length; cz /= P.length; let r = 0; for (const p of P) r = Math.max(r, Math.hypot(p[0] - cx, p[1] - cz)); const c = v3.cercana(cx, cz); if (c && c.d - r > 15) return false; }
   for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / 2));
@@ -10522,10 +10532,14 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
   return C.hitos; }
 /* v279 (prueba con Carlos: en el critérium se cargaba todo porque el circuito cabe entero en el radio de 4,5 km): en circuitos de ciudad, sitios fijos hasta 1,2 km y árboles hasta 1,5 km */
 function radiosCiudad(){ const r = typeof ruta !== 'undefined' && ruta.tramos && ruta.tramos.ruta; return r && r.crit ? { sitios: 1200, arboles: 1500 } : null; }
+/* R21f (Carlos: «al elegir el cruce se borran las casas pero aparecen rápidamente»): lo que se rehace junto a la calle nueva no se quita hasta que está hecho lo nuevo (relevo); como mucho 10 s */
+function relevarHito(H, i, viejo){ (H.viejos = H.viejos || new Map()); const prev = H.viejos.get(i); if (prev) quitarViejoHito(prev.o); H.viejos.set(i, { o: viejo, t: performance.now() }); }
+function quitarViejoHito(o){ if (!o) return; v3.escena.remove(o); o.traverse(q => { if (q.geometry) q.geometry.dispose(); }); }
 function actualizarHitos(cx, cz, presupuestoMs){ const C = v3.trozos; if (!C || !v3.escena) return; const RC = radiosCiudad(), H = listaHitos(), R = RC ? Math.min(C.radio, RC.sitios) : C.radio, t0 = performance.now(), capaDe = k => k === 'edificios' || k === 'barrio' || k === 'acera' ? 'edificios' : k === 'senales' ? 'senales' : 'monumentos';
+  if (H.viejos && H.viejos.size) { const ahora = performance.now(); for (const [i, v] of [...H.viejos]) if (ahora - v.t > 10000) { quitarViejoHito(v.o); H.viejos.delete(i); } }
   for (let i = 0; i < H.lista.length; i++) { const h = H.lista[i], d = Math.hypot(h.x - cx, h.z - cz) - h.r, vivo = H.vivos.get(i);
     if (vivo === undefined && d < R) { { const cp = capaDe(h.k); if (cp && !capaOn(cp)) continue; } if (performance.now() - t0 > presupuestoMs) continue; let m = null; try { m = h.hacer(); } catch(e) { log('sitio fijo ' + h.k + ': ' + e.message); }
-      H.vivos.set(i, m); if (m) { m.userData.c5v = 'queda'; v3.escena.add(m); } }   /* R20e (Carlos: «no había casas en Sigüenza», «ha salido un edificio y se ha borrado»): el mundo C5 escondía cada 0,4 s todo lo de más de 300 m de ancho creyéndolo relieve viejo, y las casas de un pueblo grande van en piezas de cientos de metros (y las naves se quedaban con el tejado flotando, sin paredes). Lo que pone el simulador en su sitio queda marcado y no se toca */
+      H.vivos.set(i, m); if (m) { m.userData.c5v = 'queda'; v3.escena.add(m); } if (H.viejos && H.viejos.has(i)) { quitarViejoHito(H.viejos.get(i).o); H.viejos.delete(i); } }   /* R20e (Carlos: «no había casas en Sigüenza», «ha salido un edificio y se ha borrado»): el mundo C5 escondía cada 0,4 s todo lo de más de 300 m de ancho creyéndolo relieve viejo, y las casas de un pueblo grande van en piezas de cientos de metros (y las naves se quedaban con el tejado flotando, sin paredes). Lo que pone el simulador en su sitio queda marcado y no se toca */
     else if (vivo !== undefined && d > R + (RC ? 300 : 800)) { if (vivo) { v3.escena.remove(vivo); vivo.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } H.vivos.delete(i); } } }
 /* v245 (Carlos: «cuando llego a un cruce no se ve el cruce, solo la pista por la que voy… que siempre estén las carreteras dibujadas»):
    las carreteras de la red (recursos/mundo.js) se dibujan en cada baldosa, sobre su mismo suelo; la de tu ruta no se repite (ya la dibuja la ruta) */

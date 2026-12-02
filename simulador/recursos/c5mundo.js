@@ -131,6 +131,8 @@ window.C5 = (function () {
       if (d === 0) dentro = dentro == null ? p.h : Math.min(dentro, p.h); else if (d < TAL_P) lim = Math.min(lim, p.h + d * 0.6); }
     if (dentro == null && lim === Infinity) return h; const c = carreteraCerca(x, y); if (c && c.d < c.w + 2.5) return h;
     return dentro != null ? dentro : Math.min(h, lim); }
+  /* R21e (Carlos: «atravesando edificio»): ¿cae este punto de la escena sobre una carretera del mundo C5 (no sólo la de tu ruta)? Los túneles no cuentan */
+  C.enCarretera = (x, z, holg) => { if (!C.aC5s || !M) return false; const [X, Y] = C.aC5s(x, z), c = carreteraCerca(X, Y); return !!c && c.sup !== 5 && c.d < c.w + (holg || 0); };
   C.allanar = L => { if (!L || !L.length || !C.aC5s) return 0; const tocados = new Map(); (C.padsHechos = C.padsHechos || []).push(...L.slice(0, 400));
     for (const q of L) { const [X, Y] = C.aC5s(q.x, q.z), [X1, Y1] = C.aC5s(q.x + q.ux, q.z + q.uz), lu = Math.hypot(X1 - X, Y1 - Y) || 1, ux = (X1 - X) / lu, uy = (Y1 - Y) / lu;
       const p = { x: X, y: Y, ux, uy, ha: q.ha * lu, hb: q.hb * lu, h: q.h }, R = Math.hypot(p.ha, p.hb) + TAL_P; nPads++;
