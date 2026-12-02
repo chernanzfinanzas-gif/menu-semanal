@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R21v · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R21z · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -3829,7 +3829,7 @@ function libreGuia(N, ahora){ if (!(window.C5 && C5.guiaCerca && v3 && v3.c5 && 
     narrar(R[1], guiaFrase(o), 'guia:' + o.id); const dt = guiaDato(o); if (dt) setTimeout(() => { try { comentar(R[1] === 'baja' ? 'media' : R[1], dt, 'guiaD:' + o.id); } catch(e) {} }, 3500);
     break; } }   // uno cada vez: el narrador no amontona
 function libreNarrar(d){ try { if (typeof narrar !== 'function' || !sesion.corriendo) return; const N = LIBRE.nar || (LIBRE.nar = { calle: '', sitios: {}, cruce: null, km: 0, t: 0 }), ahora = Date.now(); if (ahora - N.t < 1500) return; N.t = ahora;
-    const { nodos, M } = MUNDO.red, k = libreIndice(d), u = LIBRE.cam[Math.min(LIBRE.cam.length - 1, k + 1)], t = M.tramos[nodos[u].t], calle = t && t.n && !/^Critérium$/.test(t.n) ? t.n.replace(/^(Acceso al Anillo|Enlace( Anillo)?) · /, '') : '';
+    const { nodos, M } = MUNDO.red, k = libreIndice(d), u = LIBRE.cam[Math.min(LIBRE.cam.length - 1, k + 1)], t = M.tramos[nodos[u].t], calle = t && t.n && !/^Critérium$/.test(t.n) && !/GPX|↔/.test(t.n) ?   /* R21w (Carlos: «Entramos en Majaelrayo ↔ Sigüenza (GPX de Carlos)… ¿qué es eso?»): un tramo que viene de una ruta GPX lleva el nombre de la ruta; no es una calle y no se anuncia */ t.n.replace(/^(Acceso al Anillo|Enlace( Anillo)?) · /, '') : '';
     if (calle && calle !== N.calle) { if (N.calle) narrar('media', (/^[A-Z]{1,4}-\d/.test(calle) ? ['Vamos por la ', 'Seguimos por la ', 'Tomamos la '] : ['Entramos en ', 'Ahora por ', 'Giramos a '])[Math.floor(Math.random() * 3)] + calle, 'libreCalle:' + calle);   /* R14: «Entramos en GU-127» → «Vamos por la GU-127» */ N.calle = calle; }
     const q = nodos[LIBRE.cam[k]].p;
     for (const [n, la, lo] of SITIOS_MADRID) if (distM([la, lo], q) < 160 && !(N.sitios[n] && ahora - N.sitios[n] < 600000)) { N.sitios[n] = ahora; narrar('media', ['Pasamos por ', 'A nuestro lado, ', 'Estamos en '][Math.floor(Math.random() * 3)] + n, 'libreSitio:' + n); }
@@ -3869,7 +3869,7 @@ function libreSalidas(p, u){
     const sig = LIBRE.cam ? LIBRE.cam.findIndex((x, k) => x === u && LIBRE.cam[k - 1] === p) : -1, ruta_ = sig >= 0 ? LIBRE.cam[sig + 1] : null;
     if (ruta_ === s.v) return true; if (ruta_ === otra.v) return false; return A.indexOf(s) < A.indexOf(otra); }).map((s, i, A) => { const cat = x => { const g = Math.abs(x.a * 180 / Math.PI); return (x.a < 0 ? '-' : '+') + (g < 20 ? 0 : g < 55 ? 1 : g < 125 ? 2 : g < 160 ? 3 : 4); }, mismos = A.filter(x => !x.lazo && cat(x) === cat(s));
     if (!s.lazo && mismos.length > 1) s.ord = mismos.slice().sort((x, y) => Math.abs(x.a) - Math.abs(y.a)).indexOf(s) + 1; return s; })
-    .map((s, i, A) => { if (s.dest && A.filter(x => x.dest === s.dest).length > 1) { const tr = M.tramos[s.t]; if (tr && tr.n) s.dest = s.dest + ' por ' + tr.n; } return s; }); }   /* R21o: si dos salidas llevan al mismo pueblo, la calle o carretera (si el mapa la tiene) */   /* v386: si dos salidas giran igual, se numeran (1.ª, 2.ª…) */
+    .map((s, i, A) => { if (s.dest && A.filter(x => x.dest === s.dest).length > 1) { const tr = M.tramos[s.t]; if (tr && tr.n && !/GPX|↔/.test(tr.n)) s.dest = s.dest + ' por ' + tr.n; } return s; }); }   /* R21o: si dos salidas llevan al mismo pueblo, la calle o carretera (si el mapa la tiene) */   /* v386: si dos salidas giran igual, se numeran (1.ª, 2.ª…) */
 // alarga el camino siguiendo las elecciones (o la salida natural) hasta tener «metros» por delante del índice k
 function libreAlargar(cam, desde, metros){
   const { nodos } = MUNDO.red; let acc = 0;
@@ -6010,7 +6010,7 @@ function dibujarVias(esc, TEMA, D){
      · la carretera más de 4 m por encima: puente de la carretera, con pretiles y estribos hasta la vía;
      · a la misma altura: paso a nivel, con la vía ajustada a la calzada, raíles embutidos en una placa de goma, barreras rojas y blancas con luces y cruces de San Andrés antes del cruce. */
   /* R21p: en el mundo C5 la vía se apoya en el suelo que se ve ANTES de decidir cada cruce (con la altura del relieve viejo salían «puentes del tren» a ras de la carretera: la losa gris); así es paso a nivel salvo en los puentes y túneles del mapa */
-  if (v3.c5 && v3.suelo) for (const V of v3.vias) for (const p of V.P) { if (p.tun || p.pte) continue; const h = v3.suelo(p.x, p.z); if (h != null && isFinite(h)) p.y = h + 0.35; }
+  if (v3.c5 && v3.suelo) rasanteVias();
   v3.crucesVia = [];
   { const via = D.via, N = via.length, corta = (a, b, c, d) => { const r = (b.x - a.x) * (d.z - c.z) - (b.z - a.z) * (d.x - c.x); if (Math.abs(r) < 1e-9) return null;
       const t = ((c.x - a.x) * (d.z - c.z) - (c.z - a.z) * (d.x - c.x)) / r, u = ((c.x - a.x) * (b.z - a.z) - (c.z - a.z) * (b.x - a.x)) / r; return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? { t, u } : null; };
@@ -6106,7 +6106,7 @@ function dibujarVias(esc, TEMA, D){
   /* R21m (Carlos: «en el minimapa sale el ferrocarril pegado a la ruta, pero en 3D no se ve ni la vía»): las piezas de la vía miden kilómetros y el mundo C5 las escondía como relieve viejo; se marcan para que se queden.
      Y en el mundo C5 la vía se apoya en el suelo que se ve (antes, en el de la v399, y podía quedar enterrada o colgando) */
   const escQ = (...os) => { for (const o of os) if (o) o.userData.c5v = 'queda'; esc.add(...os); };
-  if (v3.c5 && v3.suelo) for (const V of v3.vias) for (const p of V.P) { if (p.tun || p.pte) continue; const h = v3.suelo(p.x, p.z); if (h != null && isFinite(h)) p.y = h + 0.35; }
+  if (v3.c5 && v3.suelo) rasanteVias();
   const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
   g.fillStyle = '#7d766c'; g.fillRect(0, 0, 64, 128); for (let i = 0; i < 700; i++) { g.fillStyle = 'rgba(' + (60 + Math.random() * 90 | 0) + ',' + (55 + Math.random() * 80 | 0) + ',' + (50 + Math.random() * 70 | 0) + ',0.7)'; g.fillRect(Math.random() * 64, Math.random() * 128, 2, 2); }
   g.fillStyle = '#4a3b2c'; for (let y = 4; y < 128; y += 21) g.fillRect(6, y, 52, 7);   // traviesas cada 0,6 m
@@ -8291,7 +8291,7 @@ async function modeloEdificio(k){
 // Animal o personaje → plantilla escalada y apoyada en el suelo
 /* v270 (Carlos, 26-nov: «puedes ir haciendo modelos de animales y gente que ande de verdad»): modelos PROPIOS hechos por código, con esqueleto y animación
    (andar, quieto, volar). Cada pieza va pegada a un hueso; las animaciones son ciclos calculados. Sin ficheros de fuera: se pueden retocar aquí. */
-const PROC_TIPOS = new Set(['gato', 'zorro', 'perro_paseo', 'persona', 'paloma', 'gorrion', 'perro', 'oveja', 'vaca', 'caballo', 'ciervo', 'cierva', 'jabali', 'lobo', 'conejo', 'cuervo', 'aguila', 'gallina', 'gallo']);
+const PROC_TIPOS = new Set(['gato', 'zorro', 'perro_paseo', 'persona', 'paloma', 'gorrion', 'perro', 'oveja', 'vaca', 'caballo', 'ciervo', 'cierva', 'jabali', 'lobo', 'conejo', 'cuervo', 'aguila', 'gallina', 'gallo', 'cabra', 'corzo', 'buitre']);
 function procModelo(tipo, variante){
   const clave = 'proc:' + tipo + ':' + (variante || 0); if (cacheModelos[clave]) return cacheModelos[clave];
   const D = PROC_DISENOS[tipo](variante || 0), huesos = {}, lista = [];
@@ -8425,6 +8425,12 @@ const PROC_DISENOS = {
   conejo: v => disenoCuadrupedo({ largo: 0.32, patas: 0.09, grosor: 0.16, cuello: 0.04, hocico: 0.03, oreja: 1.5, anchoOreja: 0.3, cola: 0.05, colaArriba: 0.8, color: [0x8a7056, 0xb59a7a][v % 2], vientre: 0xdccbb4, colorOreja: 0x7a6248, vel: 0.7, paso: 0.35,
     extras: G => [{ hueso: 'cadera', geo: pBola(G * 0.18, 0), en: [0, G * 0.25, -0.02], color: 0xf5f2ec }] }),
   cuervo: v => disenoAve({ largo: 0.42, altura: 0.2, ala: 0.5, pico: 0.2, aleteo: 0.32, color: 0x1b1d22, vientre: 0x22252b, colorCabeza: 0x15171b, colorAla: 0x1b1d22, puntaAla: 0x0f1013, colorPico: 0x111111, colorPata: 0x1a1a1a }),
+  /* R21z (Carlos: «vamos a añadir los de montaña… lobos, ciervos y otros animales salvajes»): cabra montés, corzo y buitre leonado */
+  cabra: v => disenoCuadrupedo({ largo: 1.1, patas: 0.6, grosor: 0.38, cuello: 0.26, hocico: 0.16, oreja: 0.38, cola: 0.1, colaArriba: 0.3, color: [0x8a7258, 0x7a6450, 0x968066][v % 3], vientre: 0xd6c8b2, colorPatas: 0x3a2e24, colorHocico: 0x4a3c30, vel: 0.9, paso: 0.7,
+    extras: G => [1, -1].flatMap(sg => [0, 1, 2, 3].map(k => ({ hueso: 'cabeza', geo: pCil(0.022 - k * 0.004, 0.034 - k * 0.005, 0.2, 5), en: [sg * (0.05 + k * 0.015), 0.16 + Math.sin(k * 0.5) * 0.12, -0.02 - k * 0.11], rot: [-0.7 - k * 0.45, 0, -sg * 0.15], color: 0x6b5a48 }))) }),
+  corzo: v => disenoCuadrupedo({ largo: 0.95, patas: 0.62, grosor: 0.3, cuello: 0.32, hocico: 0.14, oreja: 0.6, cola: 0.05, colaArriba: 0.2, color: [0xa0542a, 0x8a5a3a, 0x9a5a30][v % 3], vientre: 0xe8dccb, colorPatas: 0x7a4a2c, vel: 1.2, paso: 0.75,
+    extras: G => [{ hueso: 'cadera', geo: pBola(G * 0.32, 1), en: [0, G * 0.05, -G * 0.55], esc: [1, 0.9, 0.5], color: 0xf2ece2 }].concat(v % 2 ? [] : [1, -1].map(sg => ({ hueso: 'cabeza', geo: pCil(0.01, 0.016, 0.22, 4), en: [sg * 0.06, 0.24, -0.02], rot: [-0.2, 0, -sg * 0.2], color: 0xcdb998 }))) }),
+  buitre: v => disenoAve({ largo: 1.0, altura: 0.45, ala: 1.35, pico: 0.14, aleteo: 0.5, color: 0x8a6a44, vientre: 0x7a5a38, colorCabeza: 0xe8dfcf, colorAla: 0x6b4c2e, puntaAla: 0x2a1c12, colorCola: 0x3a2a1c, colorPico: 0xcfc6b4, colorPata: 0x9a9a9a }),
   aguila: v => disenoAve({ largo: 0.8, altura: 0.4, ala: 1.0, pico: 0.16, aleteo: 0.9, color: 0x5a3a1e, vientre: 0x4a2f18, colorCabeza: 0xeae6dc, colorAla: 0x5a3a1e, puntaAla: 0x2e1e10, colorCola: 0xeae6dc, colorPico: 0xe0b020, colorPata: 0xe0b020 }),
   gallina: v => disenoAve({ suelo: true, largo: 0.36, altura: 0.22, patas: 0.1, ala: 0.18, pico: 0.1, aleteo: 0.3, vel: 0.35, color: [0x9a5a2a, 0xf0ebe0, 0x3a2a22][v % 3], vientre: [0xb07040, 0xf5f1e8, 0x4a3a2e][v % 3], colorCabeza: [0x9a5a2a, 0xf0ebe0, 0x3a2a22][v % 3], colorPico: 0xe2b23a, colorPata: 0xe2b23a,
     extras: L => [{ hueso: 'cabeza', geo: pCaja(L * 0.03, L * 0.1, L * 0.12), en: [0, L * 0.14, 0.01], color: 0xd02a20 }, { hueso: 'cabeza', geo: pCaja(L * 0.03, L * 0.08, L * 0.04), en: [0, -L * 0.1, L * 0.1], color: 0xd02a20 }] }),
@@ -8813,6 +8819,24 @@ async function decorarReal(esc, D){
     /* v269 (Carlos, 26-nov: «gente y animales… prefiero que se muevan» y «al pasar por ahí… será siempre lo mismo en un sentido u otro»): cada grupo de animales tiene su sitio
        y su especie fijos por cuadrado (recursos/decorado/s_*.js, según el entorno real de la red); dentro del grupo se mueven y comen como siempre */
     const FAU = []; if (v3.senCel) for (const c of v3.senCel.values()) for (const o of c.l) if (o.t === 'fauna') FAU.push(o);
+    /* R21z (Carlos: «en montaña hay lobos, ciervos y otros animales salvajes»): en el mundo C5, además de los guardados, grupos según el uso del suelo y la altura de cada sitio.
+       Cada 120 m de ruta se mira el terreno a 20-45 m de un lado; misma posición, mismo grupo (semilla por sitio) */
+    if (v3.c5 && window.C5 && C5.claseEn && C5.aC5s) { const ix = k => ['conejo', 'perro', 'jabali', 'oveja', 'cuervo', 'cierva', 'ciervo', 'aguila', 'vaca', 'caballo', 'gallina', 'lobo', 'gallo', 'paseo', 'gato', 'zorro', 'paloma', 'gorrion', 'cabra', 'corzo', 'buitre'].indexOf(k); let puestos = 0;   /* mismo orden que ESPA, que se declara más abajo */
+      const TAB = (cl, h) => { const alto = h > 1100, cumbre = h > 1500;
+        if (cl === 11 || cl === 12) return [['corzo', 1, 3, 0.3], ['ciervo', 1, 1, 0.12], ['cierva', 1, 3, 0.18], ['jabali', 1, 3, 0.2], ['zorro', 1, 1, 0.1], ...(alto ? [['lobo', 1, 3, 0.1]] : [])];
+        if (cl >= 13 && cl <= 15) return [['corzo', 1, 2, 0.25], ['ciervo', 1, 1, 0.12], ['cierva', 1, 2, 0.15], ['jabali', 1, 3, 0.2], ['zorro', 1, 1, 0.1], ...(alto ? [['lobo', 1, 4, 0.12], ['buitre', 2, 5, 0.06]] : [])];
+        if (cl === 9) return [['jabali', 1, 3, 0.35], ['cierva', 1, 3, 0.2], ['ciervo', 1, 1, 0.1], ['zorro', 1, 1, 0.15], ['conejo', 1, 2, 0.2]];
+        if (cl === 10) return [['vaca', 3, 6, 0.3], ['jabali', 1, 2, 0.2], ['cierva', 1, 3, 0.2], ['zorro', 1, 1, 0.1], ['oveja', 4, 8, 0.2]];
+        if (cl === 8) return alto ? [['cabra', 2, 6, 0.35], ['buitre', 2, 5, 0.2], ['zorro', 1, 1, 0.15], ['jabali', 1, 2, 0.15], ['lobo', 1, 2, 0.08], ['corzo', 1, 2, 0.07]] : [['conejo', 1, 3, 0.35], ['zorro', 1, 1, 0.2], ['jabali', 1, 2, 0.2], ['oveja', 4, 8, 0.25]];
+        if (cl === 17 || cl === 18) return [['cabra', 2, 7, 0.55], ['buitre', 2, 6, 0.3], ['aguila', 1, 1, 0.15]];
+        if ((cl === 6 || cl === 7) && alto) return [['vaca', 3, 7, 0.45], ['caballo', 2, 5, 0.3], ...(cumbre ? [['cabra', 2, 5, 0.25]] : [['oveja', 5, 10, 0.25]])];
+        return null; };
+      for (let i = 20; i < via.length - 20 && puestos < 160; i += 24) { const v = via[i], w = via[i + 1], tx = w.x - v.x, tz = w.z - v.z, L = Math.hypot(tx, tz) || 1;
+        let sa = (Math.imul(Math.round(v.x), 2654435761) ^ Math.imul(Math.round(v.z), 40503)) >>> 0; const R = () => { sa = (sa + 0x6D2B79F5) | 0; let t = Math.imul(sa ^ (sa >>> 15), 1 | sa); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+        if (R() > 0.35) continue; const sg = R() < 0.5 ? -1 : 1, d = 20 + R() * 25, x = v.x - tz / L * d * sg, z = v.z + tx / L * d * sg, [X, Y] = C5.aC5s(x, z), cl = C5.claseEn(X, Y), T = TAB(cl, hT(x, z)); if (!T) continue;
+        let u = R() * T.reduce((a, t) => a + t[3], 0), e = T[0]; for (const t of T) { if ((u -= t[3]) <= 0) { e = t; break; } }
+        const n = e[1] + Math.floor(R() * (e[2] - e[1] + 1)); if (ix(e[0]) < 0) continue; FAU.push({ t: 'fauna', x, z, p: (ix(e[0]) << 4) | Math.min(15, n), la: 0, lo: 0, c5: true }); puestos++; }
+      v3._faunaUsos = puestos; }
     /* v310 (Carlos: «los animales deben estar todos al lado de la carretera, de entre 2 a 25 metros, no pongas animales fuera de esa franja»): los guardados que caen lejos (o encima) se traen a la franja por su mismo lado, a 4–21 m del borde */
     const bordeA = (x, z) => { const a = aRuta(x, z); return a.d - a.W2; };
     for (let k = 0; k < FAU.length; k++) { const o = FAU[k], e = bordeA(o.x, o.z); if (e >= 3 && e <= 22) continue;
@@ -8820,7 +8844,7 @@ async function decorarReal(esc, D){
       let nx = o.x - v.x, nz = o.z - v.z, ln = Math.hypot(nx, nz); if (ln < 0.5) { nx = -tz / L; nz = tx / L; ln = 1; } nx /= ln; nz /= ln;
       const h = ((Math.imul(Math.round(o.x * 10), 2654435761) ^ Math.imul(Math.round(o.z * 10), 40503)) >>> 0) / 4294967296, W2 = aRuta(v.x, v.z).W2, dd = W2 + 4 + h * 17;
       FAU[k] = Object.assign({}, o, { x: v.x + nx * dd, z: v.z + nz * dd }); }
-    const ESPA = ['conejo', 'perro', 'jabali', 'oveja', 'cuervo', 'cierva', 'ciervo', 'aguila', 'vaca', 'caballo', 'gallina', 'lobo', 'gallo', 'paseo', 'gato', 'zorro', 'paloma', 'gorrion'];   /* v269 (Carlos: «ciudad con perros… persona con perros de paseo, pueblos perros y animales domésticos, bosque animales salvajes: ciervos, lobo… en el cielo aves») */
+    const ESPA = ['conejo', 'perro', 'jabali', 'oveja', 'cuervo', 'cierva', 'ciervo', 'aguila', 'vaca', 'caballo', 'gallina', 'lobo', 'gallo', 'paseo', 'gato', 'zorro', 'paloma', 'gorrion', 'cabra', 'corzo', 'buitre'];   /* v269 (Carlos: «ciudad con perros… persona con perros de paseo, pueblos perros y animales domésticos, bosque animales salvajes: ciervos, lobo… en el cielo aves») */
     v3.paseos = [];
     /* v270: los que andan de verdad (modelos propios): van y vuelven por su tramo, se paran un rato en cada punta y siguen */
     const andante = (M, cx, cz, dx, dz, L, t0, lat, P, pausa, esc_, esp) => { const corto = esp === 'zorro' || esp === 'lobo'; const g2 = clonarConEsqueleto(M.g), mod = g2.children[0].children[0], mez = new THREE.AnimationMixer(mod);
@@ -8832,7 +8856,7 @@ async function decorarReal(esc, D){
     const tangente = (x, z) => { const c = cercana(x, z), a = via[Math.max(0, c.i - 2)], b = via[Math.min(via.length - 1, c.i + 2)], L = Math.hypot(b.x - a.x, b.z - a.z) || 1; return [(b.x - a.x) / L, (b.z - a.z) / L]; };
     /* v271 (Carlos, 26-nov: «hagamos nuestros animales, todos»): cada especie con su modelo propio, su tramo y su costumbre (los de pasto pacen en las paradas) */
     const COSTUMBRE = { oveja: [3, 8, 'comer', 8, 20, 3], vaca: [3, 8, 'comer', 10, 25, 4], caballo: [5, 12, 'comer', 8, 20, 4], ciervo: [8, 16, 'comer', 5, 12, 1], cierva: [8, 16, 'comer', 5, 12, 1], jabali: [8, 16, 'comer', 4, 10, 1],
-      lobo: [14, 26, 'quieto', 3, 8, 1], conejo: [2, 5, 'comer', 4, 10, 2], gallina: [2, 5, 'comer', 3, 8, 3], gallo: [2, 5, 'comer', 3, 8, 1], perro: [6, 14, 'quieto', 3, 8, 3] };   /* [L mín, L máx, pausa, P mín, P máx, variantes] */
+      lobo: [14, 26, 'quieto', 3, 8, 1], cabra: [3, 8, 'comer', 6, 14, 3], corzo: [6, 12, 'comer', 4, 10, 3], conejo: [2, 5, 'comer', 4, 10, 2], gallina: [2, 5, 'comer', 3, 8, 3], gallo: [2, 5, 'comer', 3, 8, 1], perro: [6, 14, 'quieto', 3, 8, 3] };   /* [L mín, L máx, pausa, P mín, P máx, variantes] */
     const GRANDE = { conejo: 1.4, gallina: 1.4, gallo: 1.4 }; await cargarAnimalesQ();
     for (const o of FAU) { const esp = ESPA[o.p >> 4]; if (!COSTUMBRE[esp]) continue; if (cercana(o.x, o.z).d > 250) continue;
       let sa = (Math.imul(Math.round(o.x * 10), 2246822519) ^ Math.imul(Math.round(o.z * 10), 3266489917)) >>> 0; const R = () => { sa = (sa + 0x6D2B79F5) | 0; let t = Math.imul(sa ^ (sa >>> 15), 1 | sa); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -8840,9 +8864,9 @@ async function decorarReal(esc, D){
       for (let j = 0; j < n; j++) { const a = R() * 6.28, dx = Math.cos(a), dz = Math.sin(a), L = l0 + R() * (l1 - l0), x = o.x + (R() - 0.5) * (n > 1 ? 14 : 0), z = o.z + (R() - 0.5) * (n > 1 ? 14 : 0), v = Math.floor(R() * nv), t0 = R() * 40, P = p0 + R() * (p1 - p0);
         if (!libreDe(x - dx * L / 2, z - dz * L / 2) || !libreDe(x + dx * L / 2, z + dz * L / 2) || !libreDe(x, z)) continue;
         andante(modeloQ(esp, v) || procModelo(esp, v % 3), x, z, dx, dz, L, t0, 0, P, pausa, GRANDE[esp], esp); } }
-    for (const o of FAU) { const esp = ESPA[o.p >> 4]; if (!['cuervo', 'aguila'].includes(esp)) continue; if (cercana(o.x, o.z).d > 250) continue;
+    for (const o of FAU) { const esp = ESPA[o.p >> 4]; if (!['cuervo', 'aguila', 'buitre'].includes(esp)) continue; if (cercana(o.x, o.z).d > 250) continue;
       let sa = (Math.imul(Math.round(o.x * 10), 2654435761) ^ Math.imul(Math.round(o.z * 10), 40503)) >>> 0; const R = () => { sa = (sa + 0x6D2B79F5) | 0; let t = Math.imul(sa ^ (sa >>> 15), 1 | sa); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-      const M = procModelo(esp, 0), n = o.p & 15, cx = o.x, cz = o.z, ag = esp === 'aguila';
+      const M = procModelo(esp, 0), n = o.p & 15, cx = o.x, cz = o.z, ag = esp === 'aguila' || esp === 'buitre';
       for (let j = 0; j < n; j++) { const g2 = clonarConEsqueleto(M.g), mez = new THREE.AnimationMixer(g2.children[0].children[0]), ac = mez.clipAction(M.clips.find(c => c.name === 'volar')); ac.play(); ac.time = R();
         g2.scale.setScalar(ag ? 1.3 : 1.5); esc.add(g2); v3.fauna.push({ g: g2, mez, vuela: true, frente: true, cx, cz, y0: hT(cx, cz) + (ag ? 45 + R() * 25 : 14 + R() * 12), r: ag ? 40 + R() * 30 : 8 + R() * 14, w: (ag ? 0.12 : 0.35) * (R() < 0.5 ? -1 : 1), fase: R() * 6.28 }); } }
     for (const o of FAU) { const esp = ESPA[o.p >> 4]; if (!['paseo', 'gato', 'zorro', 'paloma', 'gorrion'].includes(esp)) continue; if (cercana(o.x, o.z).d > 250) continue;
@@ -9953,6 +9977,23 @@ function murosBancal(pads, G, ox, oy, oz, hVis){ const geos = [], mp = matsCasa(
         g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(ex - ox, (y0 + y1) / 2 - oy, ez - oz), new THREE.Quaternion().setFromAxisAngle(eje, Math.atan2(tx, tz) - Math.PI / 2), new THREE.Vector3(1, 1, 1))); lado[k] = g; }
       for (let k = 0; k < K; k++) if (lado[k] && (lado[k - 1] || lado[k + 1])) { geos.push(lado[k]); n++; } } }   /* R21t-c: un trozo de muro suelto (sin vecino en su lado) no se pone: parecía una valla perdida */
   if (!geos.length) return 0; const m = new THREE.Mesh((() => { const r = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv', 'color']) { const arrs = geos.map(g => g.getAttribute(k).array), tot = arrs.reduce((t, a) => t + a.length, 0), o = new Float32Array(tot); let q = 0; for (const a of arrs) { o.set(a, q); q += a.length; } r.setAttribute(k, new THREE.BufferAttribute(o, geos[0].getAttribute(k).itemSize)); } return r; })(), mp); m.castShadow = m.receiveShadow = true; G.add(m); v3._muros = (v3._muros || 0) + n; return n; }
+/* R21y (Carlos: «tienes que allanar las vías, se adaptan al terreno y va dando saltos»): una vía no sigue los baches.
+   Rasante = altura del suelo promediada en ±125 m a lo largo de la vía, con pendiente de como mucho el 2,5 %; túneles y puentes quedan como están.
+   Donde la rasante va bajo el terreno se abre trinchera (plataforma que sólo rebaja, con muro de piedra si el corte pasa de 1,2 m); donde va alta, el terraplén de grava de la v331 */
+function rasanteVias(){ if (!v3.vias) return; const pads = [];
+  for (const V of v3.vias) { if (V.suave) continue; V.suave = true; const P = V.P, n = P.length; if (n < 3) continue;
+    const y0 = P.map(p => { const h = v3.suelo(p.x, p.z); return h != null && isFinite(h) ? h : p.y - 0.35; }), fijo = P.map(p => !!(p.tun || p.pte)), s = P.map((p, i) => p.s != null ? p.s : (i ? 0 : 0));
+    if (P[0].s == null) { s[0] = 0; for (let i = 1; i < n; i++) s[i] = s[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].z - P[i - 1].z); }
+    let y = y0.slice();
+    for (let pase = 0; pase < 2; pase++) { const z = y.slice(); let j0 = 0, j1 = 0, suma = 0;
+      for (let i = 0; i < n; i++) { while (j1 < n && s[j1] <= s[i] + 125) { suma += z[j1]; j1++; } while (s[j0] < s[i] - 125) { suma -= z[j0]; j0++; } y[i] = suma / Math.max(1, j1 - j0); } }
+    for (let i = 0; i < n; i++) if (fijo[i]) y[i] = P[i].y - 0.35;   // túneles y puentes, como venían
+    for (let i = 1; i < n; i++) { const d = Math.max(0.5, s[i] - s[i - 1]) * 0.025; if (!fijo[i]) y[i] = Math.max(y[i - 1] - d, Math.min(y[i - 1] + d, y[i])); }
+    for (let i = n - 2; i >= 0; i--) { const d = Math.max(0.5, s[i + 1] - s[i]) * 0.025; if (!fijo[i]) y[i] = Math.max(y[i + 1] - d, Math.min(y[i + 1] + d, y[i])); }
+    for (let i = 0; i < n; i++) { if (fijo[i]) continue; P[i].y = y[i] + 0.35;
+      if (y[i] < y0[i] - 0.05 && i < n - 1) { const q = P[i + 1], dx = q.x - P[i].x, dz = q.z - P[i].z, L = Math.hypot(dx, dz) || 1;   /* trinchera: el terreno baja a la plataforma de la vía */
+        pads.push({ x: (P[i].x + q.x) / 2, z: (P[i].z + q.z) / 2, ux: dx / L, uz: dz / L, ha: L / 2 + 2, hb: 4.5, ha0: L / 2, hb0: 2.5, h: Math.min(y[i], y[i + 1] != null ? y[i + 1] : y[i]) - 0.05, bancal: true }); } } }
+  if (pads.length && window.C5 && C5.allanar) { try { C5.allanar(pads); const G = new THREE.Group(); murosBancal(pads, G, 0, 0, 0, (x, z) => v3.suelo(x, z)); G.userData.c5v = 'queda'; v3.escena.add(G); v3._trincheras = pads.length; } catch (e) { log('trinchera: ' + e.message); } } }
 function vestirEdificio(tipo, lv, P, hR, acum, prof = 0){
   // rectángulo mínimo que la envuelve (probando la dirección de cada lado)
   let area = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; area += a[0] * b[1] - b[0] * a[1]; } area = Math.abs(area) / 2; if (area < 25) return false;
@@ -12723,7 +12764,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R21v</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R21z</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

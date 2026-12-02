@@ -210,12 +210,15 @@ window.C5 = (function () {
   const FLORES = new Set([6, 7, 10, 18, 20]), FLOR = [[.95, .85, .25], [.95, .95, .92], [.66, .45, .80], [.90, .60, .25]];
   function estacionN() { let m = new Date().getMonth(); try { if (typeof mesDeEstacion === 'function') m = mesDeEstacion(); } catch (e) {} return m >= 2 && m <= 4 ? 0 : m >= 5 && m <= 7 ? 1 : m >= 8 && m <= 10 ? 2 : 3; }
   const ruido = (x, y) => { const s = Math.sin(x * 0.0123 + y * 0.0457) * 43758.5453 + Math.sin(x * 0.031 - y * 0.017) * 12345.67; return s - Math.floor(s); };
-  function colorDe(cl, est) { const p = PAL[cl]; if (!p) return null; return p[Math.min(est, p.length - 1)]; }
+  /* 2-dic (Carlos: «vestir nuestros paisajes… suelo con textura»): dentro de los pueblos el suelo no es gris: entre casas hay patios de tierra, hierba, huertos y eras, en manchas */
+  const URB = [[[.56, .49, .37], [.62, .54, .40], [.58, .50, .38], [.54, .48, .37]], [[.44, .58, .28], [.70, .63, .40], [.54, .58, .32], [.46, .54, .32]], [[.36, .56, .24], [.40, .56, .26], [.48, .52, .30], [.44, .48, .32]], [[.64, .58, .46], [.70, .63, .48], [.66, .60, .47], [.62, .57, .46]]];
+  function colorDe(cl, est, x, y) { if ((cl === 1 || cl === 2) && x != null) { const q = ruido(x * 0.013 + 3.1, y * 0.013 - 1.7), q2 = ruido(x * 0.05, y * 0.05), L = cl === 2 ? URB[q < 0.6 ? 3 : 0] : URB[q < 0.38 ? 0 : q < 0.72 ? 1 : q2 < 0.5 ? 2 : 3]; return L[Math.min(est, 3)]; }
+    const p = PAL[cl]; if (!p) return null; return p[Math.min(est, p.length - 1)]; }
   function colorSuelo(x, y, h, col, k) { const est = US.est == null ? (US.est = estacionN()) : US.est;
     /* mezcla suave entre las 4 celdas de 25 m que rodean el punto: sin escalones en los bordes de las manchas */
     const a = Math.floor(x / 20000), b = Math.floor(y / 20000), o = US.p.get(a + '_' + b); let r = 0, g = 0, bl = 0, w = 0;
     if (o && o.d) { const fx = (x - a * 20000) / 25, fy = (y - b * 20000) / 25, i0 = Math.max(0, Math.min(799, Math.floor(fx))), j0 = Math.max(0, Math.min(799, Math.floor(fy))), u = Math.min(1, Math.max(0, fx - i0)), v = Math.min(1, Math.max(0, fy - j0));
-      for (const [di, dj, ww] of [[0, 0, (1 - u) * (1 - v)], [1, 0, u * (1 - v)], [0, 1, (1 - u) * v], [1, 1, u * v]]) { const c = colorDe(o.d[(j0 + dj) * 801 + i0 + di], est); if (!c || ww <= 0) continue; r += c[0] * ww; g += c[1] * ww; bl += c[2] * ww; w += ww; } }
+      for (const [di, dj, ww] of [[0, 0, (1 - u) * (1 - v)], [1, 0, u * (1 - v)], [0, 1, (1 - u) * v], [1, 1, u * v]]) { const c = colorDe(o.d[(j0 + dj) * 801 + i0 + di], est, x, y); if (!c || ww <= 0) continue; r += c[0] * ww; g += c[1] * ww; bl += c[2] * ww; w += ww; } }
     if (w < 0.05) { const t = Math.min(1, Math.max(0, (h - 500) / 1800)); r = 0.36 + 0.30 * t; g = 0.45 + 0.20 * t; bl = 0.27 + 0.33 * t; } else { r /= w; g /= w; bl /= w; }
     const n = ruido(x, y), f = 0.93 + 0.14 * n; r *= f; g *= f; bl *= f;     // un poco de variación, como el campo de verdad
     if (est === 0 && o && o.d) { const cl = o.d[Math.round((y - b * 20000) / 25) * 801 + Math.round((x - a * 20000) / 25)];   /* flores de primavera: motas de color en prados y pastos */
@@ -230,6 +233,24 @@ window.C5 = (function () {
     for (const m of todas) { const P = m.geometry.getAttribute('position'), Cc = m.geometry.getAttribute('color'); if (!P || !Cc) continue; const a = Cc.array;
       for (let q = 0; q < P.count; q++) colorSuelo(P.getX(q), -P.getZ(q), P.getY(q), a, q * 3); Cc.needsUpdate = true; } };
   setInterval(() => { try { if (US.est != null && estacionN() !== US.est) C.repintarSuelo(); } catch (e) {} }, 1500);
+  /* 2-dic (Carlos: «suelo con textura»): grano de detalle sobre el color del terreno (tierra, matas pequeñas, piedrecillas), a dos escalas;
+     fuerte de cerca y se apaga a lo lejos. Se calcula con la posición del mundo: no hace falta rehacer las mallas */
+  let TEX_DET = null;
+  function texDetalle() { if (TEX_DET) return TEX_DET; const N = 256, cv = document.createElement('canvas'); cv.width = cv.height = N; const x = cv.getContext('2d'); let sd = 7;
+    const R = () => { sd = (sd * 16807) % 2147483647; return sd / 2147483647; };
+    x.fillStyle = 'rgb(200,200,200)'; x.fillRect(0, 0, N, N);
+    const punto = (px, py, r, v, a) => { for (const ox of [-N, 0, N]) for (const oy of [-N, 0, N]) { x.globalAlpha = a; x.fillStyle = `rgb(${v},${v},${v})`; x.beginPath(); x.ellipse(px + ox, py + oy, r, r * (0.6 + R() * 0.6), R() * 3, 0, Math.PI * 2); x.fill(); } };
+    for (let i = 0; i < 90; i++) punto(R() * N, R() * N, 10 + R() * 26, 150 + R() * 100, 0.22);      // manchas
+    for (let i = 0; i < 1400; i++) punto(R() * N, R() * N, 0.8 + R() * 2.2, R() < 0.5 ? 110 + R() * 60 : 225 + R() * 30, 0.55);   // grano
+    for (let i = 0; i < 160; i++) { const px = R() * N, py = R() * N; x.globalAlpha = 0.5; x.strokeStyle = 'rgb(120,120,120)'; x.lineWidth = 1; x.beginPath(); x.moveTo(px, py); x.lineTo(px + (R() - 0.5) * 6, py - 3 - R() * 5); x.stroke(); }   // briznas
+    x.globalAlpha = 1; const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return TEX_DET = t; }
+  function conDetalle(m) { m.onBeforeCompile = sh => { sh.uniforms.detMap = { value: texDetalle() };
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPdet;').replace('#include <project_vertex>', '#include <project_vertex>\nvWPdet = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPdet;\nuniform sampler2D detMap;').replace('#include <color_fragment>', `#include <color_fragment>
+        { float dCam = length(vWPdet - cameraPosition); float k = clamp(1.0 - dCam / 260.0, 0.0, 1.0);
+          float a = texture2D(detMap, vWPdet.xz * 0.28).r, b = texture2D(detMap, vWPdet.xz * 0.045 + 0.37).r;
+          diffuseColor.rgb *= mix(1.0, 0.55 + 0.55 * a, 0.75 * k) * mix(1.0, 0.7 + 0.38 * b, 0.6); }`); };
+    m.customProgramCacheKey = () => 'sueloDet1'; return m; }
   async function malla(nx, ny, f, offset, falda) { const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), idx = []; let tt = performance.now();
     for (let j = 0; j < ny; j++) { if (performance.now() - tt > 5) { await fotograma(); tt = performance.now(); } for (let i = 0; i < nx; i++) { const [x, y, h] = f(i, j), k = (j * nx + i) * 3; pos[k] = x; pos[k + 1] = h; pos[k + 2] = -y;
       colorSuelo(x, y, h, col, k); } }
@@ -243,7 +264,7 @@ window.C5 = (function () {
     for (let k = 0; k < nb; k++) { const a = base + k, b = base + (k + 1) % nb, a2 = base + nb + k, b2 = base + nb + (k + 1) % nb; idx.push(a, a2, b, b, a2, b2, a, b, a2, b, b2, a2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P2), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(C2), 3)); g.setIndex(idx); g.computeVertexNormals();
     { const nr = g.attributes.normal.array; borde.forEach((v, k) => { for (const w of [base + k, base + nb + k]) { nr[w * 3] = nr[v * 3]; nr[w * 3 + 1] = nr[v * 3 + 1]; nr[w * 3 + 2] = nr[v * 3 + 2]; } }); }
-    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, toneMapped: false, polygonOffset: !!offset, polygonOffsetFactor: offset || 0, polygonOffsetUnits: (offset || 0) * 4 })); m.receiveShadow = true; return m; }
+    const m = new THREE.Mesh(g, conDetalle(new THREE.MeshLambertMaterial({ vertexColors: true, toneMapped: false, polygonOffset: !!offset, polygonOffsetFactor: offset || 0, polygonOffsetUnits: (offset || 0) * 4 }))); m.receiveShadow = true; return m; }
   function quitar(m) { if (!m || !m.isObject3D) return; G.remove(m); m.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   const medCargada = (x, y) => { const m = MED.get(Math.floor(x / PZ) + '_' + Math.floor(y / PZ)); return m && m !== 'cargando'; };
   async function cargarLejos(ix, iy) { const k = ix + '_' + iy; if (LEJ.has(k)) return; LEJ.set(k, 'cargando'); await usoPieza(k); const g = await rejilla('l' + k); if (!g) { LEJ.set(k, 'nada'); return; } LEJ.set(k, { g, m: null }); await hacerLejos(k); }
