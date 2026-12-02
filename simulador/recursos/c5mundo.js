@@ -125,17 +125,17 @@ window.C5 = (function () {
       const d = Math.hypot(x - s[0] - dx * t, y - s[1] - dy * t); if (d < bd) { bd = d; best = { d, z: s[2] + (s[5] - s[2]) * t, w: s[6], sup: s[7] }; } } return best; }
   /* R20j (Carlos: «las escaleras cuando la casa queda elevada quedan fatal, ¿se puede hacer en el terreno una explanada en el punto más bajo para que la casa encaje sin escaleras?»):
      explanadas bajo las casas. Cada una: rectángulo (centro, eje, medias medidas) a una altura; dentro, el suelo a esa altura; alrededor, talud de 45° que sólo REBAJA (no rellena) en 6 m. Nunca bajo la carretera */
-  const PADS = new Map(), PADC = 40, TAL_P = 8; let nPads = 0;
+  const PADS = new Map(), PADC = 40, TAL_P = 4; let nPads = 0;
   function padAltura(x, y, h) { if (!nPads) return h; const L = PADS.get(Math.floor(x / PADC) * 100003 + Math.floor(y / PADC)); if (!L) return h;
     /* R21k (Carlos: «o hacemos rebajes mayores o cambiamos de criterio y lo que hay que hacer es rellenar el terreno desde el punto más alto»): la explanada está a la altura de la casa;
        alrededor, terraplén que RELLENA lo que queda más bajo y talud que rebaja lo que queda más alto, los dos con pendiente 0,6 en 8 m */
     let dentro = null, sube = -Infinity, baja = Infinity; for (const p of L) { const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux, ea = Math.max(0, Math.abs(a) - p.ha), eb = Math.max(0, Math.abs(b) - p.hb), d = Math.hypot(ea, eb);
       if (d === 0) dentro = dentro == null ? p.h : Math.max(dentro, p.h); else if (d < TAL_P) { sube = Math.max(sube, p.h - d * 0.6); baja = Math.min(baja, p.h + d * 0.6); } }
-    if (dentro == null && sube === -Infinity) return h; const c = carreteraCerca(x, y); if (c && c.d < c.w + 2.5) return h;
+    if (dentro == null && sube === -Infinity) return h; const c = carreteraCerca(x, y); if (c && c.d < c.w + 6) return h;   /* R21q (Carlos: «no puede haber este muro en una calle de pueblo»): junto a las calles (6 m) el terreno no se toca: si no, salían dientes junto al asfalto */
     /* R21n (Carlos: «la carretera se rompe… una losa gris lisa tapa la carretera y al ciclista»): la calzada de TU ruta se respeta siempre, aunque esa carretera del mundo aún no esté cargada */
     if (C.protegerRuta && TRS) { const sx = TRS.ox + x * TRS.sx, sz = TRS.oz - y * TRS.sz; if (C.protegerRuta(sx, sz)) return h; }
     const r = dentro != null ? dentro : Math.min(Math.max(h, sube), Math.max(baja, sube));
-    return Math.max(h - 3.5, Math.min(h + 3.5, r)); }   /* R21n: como mucho 3,5 m arriba o abajo (los taludes enormes de las naves en cuesta daban triángulos negros) */
+    return Math.max(h - 1, Math.min(h + 1, r)); }   /* R21q (pueblo real): el terreno se retoca como mucho 1 m (lo demás lo tapa el zócalo o queda metido en la cuesta) */   /* R21n: como mucho 3,5 m arriba o abajo (los taludes enormes de las naves en cuesta daban triángulos negros) */
   /* R21e (Carlos: «atravesando edificio»): ¿cae este punto de la escena sobre una carretera del mundo C5 (no sólo la de tu ruta)? Los túneles no cuentan */
   C.enCarretera = (x, z, holg) => { if (!C.aC5s || !M) return false; const [X, Y] = C.aC5s(x, z), c = carreteraCerca(X, Y); return !!c && c.sup !== 5 && c.d < c.w + (holg || 0); };
   C.allanar = L => { if (!L || !L.length || !C.aC5s) return 0; const tocados = new Map(); (C.padsHechos = C.padsHechos || []).push(...L.slice(0, 400));
