@@ -1271,7 +1271,7 @@ window.PLANTAS_ESTADIOS = {"metropolitano": {"ext": [128.8, 130.1, 131.8, 134.6,
     { k: 'apolo', nombre: 'Fuente de Apolo', lat: 40.417212, lon: -3.693899, az: 0, r: 0, sonda: 8 },
     { k: 'angelCaido', nombre: 'Fuente del Ángel Caído', lat: 40.4110484, lon: -3.6825463, az: 90, r: 0, sonda: 8 },
     { k: 'alcachofa', nombre: 'Fuente de la Alcachofa', lat: 40.415408, lon: -3.684222, az: 90, r: 0, sonda: 7 },
-    { k: 'palacioCristal', nombre: 'Palacio de Cristal', lat: 40.4135774, lon: -3.6820572, az: 90, r: 40, sonda: 30 },
+    // R30 (Carlos: «en la v399 está bien colocado»): el Palacio de Cristal hecho a mano sale con el estanque al revés y la bici dentro; vuelve el de la v399 (planta y estanque del mapa)
     { k: 'alfonsoXII', nombre: 'Monumento a Alfonso XII', lat: 40.417314, lon: -3.68307, az: 270, r: 0, sonda: 30, sinAgua: 1 },
     { k: 'atocha', nombre: 'Estación de Atocha', lat: 40.406994, lon: -3.691247, az: 150, r: 85, sonda: 75 },
     { k: 'principePio', nombre: 'Estación de Príncipe Pío', lat: 40.421264, lon: -3.719074, az: 2, r: 80, sonda: 75 },
@@ -1283,7 +1283,7 @@ window.PLANTAS_ESTADIOS = {"metropolitano": {"ext": [128.8, 130.1, 131.8, 134.6,
     { k: 'pCascara', nombre: 'Puente del Matadero', lat: 40.391107, lon: -3.70013, az: 57, r: 0, sonda: 6, tab: 0.6 }];
   // lo que estos sustituyen en recursos/hitos.js (por nombre)
   const TAPAN = new Set(['Palacio Real', 'Catedral de la Almudena', 'Museo del Prado (Edificio Villanueva)', 'Banco de España', 'Príncipe Pío', 'Castillo de Manzanares el Real',
-    'Fuente de Cibeles', 'Fuente de Neptuno', 'Fuente del Ángel Caído', 'Palacio de Cristal', 'Puente de Toledo', 'Puente de Segovia', 'Puente del Rey', 'Monumento a Alfonso XII']);
+    'Fuente de Cibeles', 'Fuente de Neptuno', 'Fuente del Ángel Caído', 'Puente de Toledo', 'Puente de Segovia', 'Puente del Rey', 'Monumento a Alfonso XII']);
   const AGUAS = new Set([0x4f8fa8, 0x5f8fa8, 0x5e9fb8, 0x5fc3e4, 0x4f8fa8]);
   /* el modelo de la galería sin sus explanadas (las pone el terreno), salvo el agua de estanques y fuentes; en los puentes, también sin río (lo pone la C5) */
   function fabricar(k, puente) { const M = window.EdificiosGen && EdificiosGen.monumentos && EdificiosGen.monumentos.MONU[k]; if (!M) return null; const G = M[1](), quitar = [];

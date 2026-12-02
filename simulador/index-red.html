@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R28 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R30 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -5910,6 +5910,8 @@ function dibujarRios(esc, TEMA, D){
   const ribera = new THREE.Mesh(gr, matR);
   ribera.receiveShadow = true; esc.add(ribera);
   v3.aguaTex = tex; log('3D: ' + nRios + ' ríos y arroyos dibujados.');
+  if (v3.c5) try { excavarEstanques(); } catch (e) { log('vasos: ' + e.message); }
+  if (v3.c5) try { aplanarCiudad(); } catch(e) { log('aplanar ciudad: ' + e.message); }   /* R29 */
   if (capaOn('carretera')) try { barandillasPuentes(esc, cruces); } catch(e) { log('3D: barandillas de puentes: ' + e.message); }
 }
 /* v359 (Carlos: «unas barandillas amarillas en el puente»): donde un río pasa bajo la carretera, barandilla metálica amarilla a los dos lados (postes cada 2 m, pasamanos y travesaño), 5 m más allá de cada orilla */
@@ -9627,6 +9629,10 @@ function geoCasetas(P, hR, sem){ const M = obraMadrid(), E = ejeP(P), ca = Math.
     for (const sg of [-1, 1]) { const vx = -sg * (W + 0.03) * sa, vz = sg * (W + 0.03) * ca; M.caja(cx + vx, cz + vz, E.a, hu - 0.25, 0.03, y0 + 0.9, y0 + 1.9, tono(0xd8cdb4, (rnd() - 0.5) * 0.1), true); }   /* la tapa del mostrador, abierta con los libros */
     M.caja(cx, cz, E.a, hu + 0.15, W + 0.35, y0 + H, y0 + H + 0.14, tono(0x4a3a2e)); M.caja(cx, cz, E.a, hu + 0.05, W - 0.2, y0 + H + 0.14, y0 + H + 0.42, osc); }
   return geoFin(M.out); }
+/* R30 (Carlos, foto: la bici dentro de un estanque con un árbol gigante): ¿pasa la ruta por dentro de este polígono (coordenadas relativas a q)? Si pasa, el agua no se pone */
+function rutaDentroDe(P, q){ const V = v3.via; if (!V || !V.length) return false; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const [x, z] of P) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+  for (const v of V) { const x = v.x - q.x, z = v.z - q.z; if (x < x0 || x > x1 || z < z0 || z > z1) continue; let dentro = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) dentro = !dentro; } if (dentro) return true; }
+  return false; }
 /* v276: lago o estanque de OpenStreetMap: agua a ras de la orilla más baja (el vaso lo excava el terreno) y un bordillo bajo */
 function geoLago(P, hR){ const M = obraMadrid(), hs = P.map(([x, z]) => hR(x, z)).filter(Number.isFinite).sort((a, b) => a - b); if (hs.length < 3) return null; const hMin = hs[0], hMax = hs[hs.length - 1], nv = hs[Math.floor(hs.length / 4)];
   let ar = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; ar += a[0] * b[1] - b[0] * a[1]; } if (hMax - hMin > 4 && Math.abs(ar) / 2 < 3000) return null;
@@ -10000,6 +10006,20 @@ function murosBancal(pads, G, ox, oy, oz, hVis){ const geos = [], mp = matsCasa(
 /* R21y (Carlos: «tienes que allanar las vías, se adaptan al terreno y va dando saltos»): una vía no sigue los baches.
    Rasante = altura del suelo promediada en ±125 m a lo largo de la vía, con pendiente de como mucho el 2,5 %; túneles y puentes quedan como están.
    Donde la rasante va bajo el terreno se abre trinchera (plataforma que sólo rebaja, con muro de piedra si el corte pasa de 1,2 m); donde va alta, el terraplén de grava de la v331 */
+/* R29: en las ciudades, el terreno junto a la ruta (hasta 30 m a cada lado) se rebaja a la altura de la calzada, para que no asome por la acera plana */
+/* R30 (Carlos: el estanque del Palacio de Cristal enterrado por la loma del terreno nuevo): se excava el vaso de los estanques del mapa cerca de la ruta: suelo plano 0,6 m bajo la orilla más baja */
+function excavarEstanques(){ if (!v3.via || !window.C5 || !C5.allanar || !window.RECURSOS_SIM || !RECURSOS_SIM.hitos) return; const pads = [];
+  for (const h of RECURSOS_SIM.hitos) { const A = h.tipo === 'cristal' || h.tipo === 'estanque' ? h.agua : h.tipo === 'lago' ? h.planta : null; if (!A || A.length < 3) continue;
+    const P = A.map(([la, lo]) => v3.aXZ(la, lo)), c = v3.cercana(P[0].x, P[0].z); if (!c || c.d > 600) continue; let hMin = Infinity, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const p of P) { const y = v3.suelo(p.x, p.z); if (isFinite(y)) hMin = Math.min(hMin, y); x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z); } if (!isFinite(hMin) || (x1 - x0) * (z1 - z0) > 250000) continue;
+    for (let x = x0 + 2; x < x1; x += 4) for (let z = z0 + 2; z < z1; z += 4) { let d = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a.z > z) !== (b.z > z) && x < (b.x - a.x) * (z - a.z) / (b.z - a.z) + a.x) d = !d; }
+      if (!d) continue; let de = Infinity; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[j], b = P[i], ex = b.x - a.x, ez = b.z - a.z, l2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / l2)); de = Math.min(de, Math.hypot(x - a.x - ex * t, z - a.z - ez * t)); }
+      if (de > 3.5) pads.push({ x, z, ux: 1, uz: 0, ha: 2, hb: 2, ha0: 2, hb0: 2, h: hMin - 0.6, bancal: true, via: true }); } }   /* (via: también se rehacen los trozos de media distancia) la orilla no se toca: el agua va a ras de su punto más bajo */
+  if (pads.length) try { C5.allanar(pads); v3._vasos = pads.length; } catch (e) { log('excavar estanques: ' + e.message); } }
+function aplanarCiudad(){ if (!v3.via || !window.C5 || !C5.allanar || !C5.enCiudadXZ) return; const V = v3.via, pads = [];
+  for (let i = 0; i < V.length - 1; i++) { const p = V[i], q = V[i + 1]; if (!C5.enCiudadXZ(p.x, p.z)) continue; const dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz) || 1, an = typeof anchoEn === 'function' ? anchoEn(p.d) : 3.4;
+    pads.push({ x: (p.x + q.x) / 2, z: (p.z + q.z) / 2, ux: dx / L, uz: dz / L, ha: L / 2 + 3, hb: an + 32, ha0: L / 2, hb0: an + 30, h: Math.min(p.y, q.y) + 0.15, bancal: true }); }
+  if (pads.length) try { C5.allanar(pads); v3._aplanado = pads.length; } catch (e) { log('aplanar ciudad: ' + e.message); } }
 function rasanteVias(){ if (!v3.vias) return; const pads = [];
   for (const V of v3.vias) { if (V.suave) continue; V.suave = true; const P = V.P, n = P.length; if (n < 3) continue;
     const y0 = P.map(p => { const h = v3.suelo(p.x, p.z); return h != null && isFinite(h) ? h : p.y - 0.35; }), fijo = P.map(p => !!(p.tun || p.pte)), s = P.map((p, i) => p.s != null ? p.s : (i ? 0 : 0));
@@ -10054,7 +10074,7 @@ function vestirEdificio(tipo, lv, P, hR, acum, prof = 0){
       todos.forEach((M, i) => { const e = Math.abs(Math.log((anchoT / fondoT) / (M.ancho / M.fondo))) + Math.abs(Math.log(anchoT / M.ancho)) * 0.3 + ((h0 >> 2) + i * 7 + t * 13) % 5 * 0.05 + (pz.length && pz[pz.length - 1] === M ? 0.5 : 0); if (e < pe) { pe = e; elegido = M; } });
       const sx = anchoT / elegido.ancho, sz = fondoT / elegido.fondo; const mn = window.__relajado ? 0.28 : minE, mx = window.__relajado ? 3.2 : 2.1; if (sx < mn || sx > mx || sz < mn || sz > mx) ok = false; else pz.push(elegido); }
     if (ok) { piezas = pz; break; } }
-  if (!piezas) { if ((fam === 'bloque' || fam === 'comercio' || fam === 'publico' || fam === 'chale') && area < 450) return vestirEdificio('casa', lv, P, hR, acum, prof); return false; }   /* v329: un «bloque» o «chalé» de 6 × 7 m no admite esos modelos: se viste de casa */
+  if (!piezas) { if ((fam === 'bloque' || fam === 'comercio' || fam === 'publico' || fam === 'chale') && area < 450 && !ciudadGrandeEn(X, Z)) return vestirEdificio('casa', lv, P, hR, acum, prof); return false; }   /* R30 (Carlos, Cuesta de Moyano: casas de pueblo detrás de las casetas): en ciudad grande lo que no cabe como bloque no se viste de casa de pueblo */   /* v329: un «bloque» o «chalé» de 6 × 7 m no admite esos modelos: se viste de casa */
   let yb = Infinity, ya = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) { const x = cx + (a * extX / 2) * lx + (b * extZ / 2) * fx, z = cz + (a * extX / 2) * lz + (b * extZ / 2) * fz, y = hR(x, z); yb = Math.min(yb, y); ya = Math.max(ya, y); }
   /* v329: en cuesta se admite más desnivel (el zócalo de piedra de cada pieza lo tapa): hasta un 22 % del lado mayor, con un máximo de 9 m */
   if (ya - yb > (window.__relajado ? 1.6 : 1) * Math.min(9, Math.max(3 * Math.max(n, m), 0.22 * Math.max(extX, extZ)))) return false;
@@ -10601,7 +10621,7 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
     if (['alcala', 'estanque', 'cristal', 'angel', 'cibeles', 'neptuno', 'verja', 'singular', 'suelo', 'lago', 'casetas'].includes(h.tipo)) { const loc = arr => (arr || []).map(([la, lo]) => { const p = v3.aXZ(la, lo); return [p.x - q.x, p.z - q.z]; });   /* v274: monumentos del critérium de Madrid */
       const P = loc(h.planta), A = loc(h.agua), Mo = loc(h.monumento), Ls = (h.lineas || []).map(loc), todos = [].concat(P, A, Mo, ...Ls), r = Math.max(20, ...todos.map(([x, z]) => Math.hypot(x, z)));
       L.push({ k: h.tipo, x: q.x, z: q.z, r, nombre: h.nombre, hacer: () => { const base = hVis(q.x, q.z), hR = (x, z) => hVis(q.x + x, q.z + z) - base;
-        const g = h.tipo === 'suelo' ? geoSuelo(P, hR, h.sub, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d > (h.sub === 'asfalto' ? 36 : h.sub === 'glorieta' ? 4.4 : h.sub === 'cesped' && /Isleta/.test(h.nombre || '') ? 1e-9 : 6), h.huecos ? h.huecos.map(hh => loc(hh)) : null) : h.tipo === 'singular' ? geoSingular(h.sub, P, hR, loc([h.foco])[0]) : h.tipo === 'alcala' ? geoAlcala(P) : h.tipo === 'casetas' ? geoCasetas(P, hR, Math.round(Math.abs(h.lat * 1e6))) : h.tipo === 'lago' ? geoLago(P, hR) : h.tipo === 'estanque' ? geoEstanque(A, window.MONUMENTOS_TAPAN && MONUMENTOS_TAPAN.has('Monumento a Alfonso XII') ? null : Mo, hR) : h.tipo === 'cristal' ? geoCristal(P, A, hR) : h.tipo === 'verja' ? geoVerja(Ls, hR, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d < 380, v3.cercana && v3.via ? (x, z) => { const r = aRuta(q.x + x, q.z + z); return r.d < r.W2 + 1.8; } : null, v3.cercana && v3.via ? (x, z) => apartarDeCalzada(q.x + x, q.z + z, q) : null) : geoFuente(P, h.tipo, hR);
+        const g = h.tipo === 'suelo' ? geoSuelo(P, hR, h.sub, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d > (h.sub === 'asfalto' ? 36 : h.sub === 'glorieta' ? 4.4 : h.sub === 'cesped' && /Isleta/.test(h.nombre || '') ? 1e-9 : 6), h.huecos ? h.huecos.map(hh => loc(hh)) : null) : h.tipo === 'singular' ? geoSingular(h.sub, P, hR, loc([h.foco])[0]) : h.tipo === 'alcala' ? geoAlcala(P) : h.tipo === 'casetas' ? geoCasetas(P, hR, Math.round(Math.abs(h.lat * 1e6))) : h.tipo === 'lago' ? (rutaDentroDe(P, q) ? (log('3D: lago «' + (h.nombre || '') + '» quitado: tu ruta pasa por encima.'), null) : geoLago(P, hR)) : h.tipo === 'estanque' ? geoEstanque(A, window.MONUMENTOS_TAPAN && MONUMENTOS_TAPAN.has('Monumento a Alfonso XII') ? null : Mo, hR) : h.tipo === 'cristal' ? geoCristal(P, A, hR) : h.tipo === 'verja' ? geoVerja(Ls, hR, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d < 380, v3.cercana && v3.via ? (x, z) => { const r = aRuta(q.x + x, q.z + z); return r.d < r.W2 + 1.8; } : null, v3.cercana && v3.via ? (x, z) => apartarDeCalzada(q.x + x, q.z + z, q) : null) : geoFuente(P, h.tipo, hR);
         if (!g) return new THREE.Group(); const pav = h.tipo === 'suelo' && h.sub === 'pavimento'; if (pav) uvMundo(g, q.x, q.z, 1.2);
         const mt = pav ? (C.matPav = C.matPav || new THREE.MeshLambertMaterial({ map: texGranito(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })) : h.tipo === 'suelo' ? (C.matSuelo = C.matSuelo || new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })) : g.userData.obra ? matsObra() : C.hitos.mat;
         const me = new THREE.Mesh(g, mt); me.position.set(q.x, base, q.z); me.castShadow = h.tipo !== 'suelo' && calidad().sombra; me.receiveShadow = calidad().sombra; if (h.tipo !== 'suelo') log('3D: ' + h.nombre + ' en su sitio.'); return me; } }); continue; }
@@ -10623,7 +10643,7 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
         for (let i = a0; i < a1; i++) { const v = via[i], w = via[i + 1], t = (ruta.tramos ? tramoEn(v.d) : null) || { sup: 'carretera' }; if (t.sup !== 'carretera' && t.sup !== 'paseo') continue; 
           if (Math.hypot(w.x - v.x, w.z - v.z) < 0.05) continue; const [tvx, tvz] = nrm(i), [twx, twz] = nrm(i + 1), an = v3.c5 && typeof anchoEn === 'function' ? anchoEn(v.d) + 0.05 : t.sup === 'paseo' ? 2.0 : 4.35;   /* R25 (Carlos: «la acera y la carretera deben estar más juntas»): en el mundo C5 la calzada mide ~3,4 m de medio ancho, no 4,35: la acera empieza en su borde */
           for (const s of [-1, 1]) { if (JD.length && JD.some(j => j.s === s && (Math.abs(j.d - v.d) < 8 || Math.abs(j.d - w.d) < 8))) continue; const amb = s < 0 ? t.izq : t.der, soloAcera = !crit && !(URB[i] & (s > 0 ? 1 : 2)) && !!(URB[i] & (s > 0 ? 4 : 8)); if (crit ? amb !== 'barrio' : !(URB[i] & (s > 0 ? 5 : 10))) continue;
-            const col = (p, o, tx, tz) => [p.x - tz * o * s, p.z + tx * o * s], Y = (p, o, x, z) => o <= an + (v3.c5 ? 3.01 : 0.31) ? p.y + 0.2 : hVis(x, z);   /* R25: la acera (3 m) a la altura de la calzada más el bordillo; detrás, hasta el terreno */   /* v283: la acera va sobre el suelo, que ahí ya es llano */
+            const col = (p, o, tx, tz) => [p.x - tz * o * s, p.z + tx * o * s], ciu = v3.c5 && window.C5 && C5.enCiudadXZ && C5.enCiudadXZ(v.x, v.z), Y = (p, o, x, z) => ciu || o <= an + (v3.c5 ? 3.01 : 0.31) ? p.y + 0.2 : hVis(x, z);   /* R29 (Carlos, Madrid: «con este relieve va a costar que quede bien»): en ciudad, acera y espacio peatonal planos a la altura de la calzada hasta las fachadas */   /* R25: la acera (3 m) a la altura de la calzada más el bordillo; detrás, hasta el terreno */   /* v283: la acera va sobre el suelo, que ahí ya es llano */
             const lim = crit ? 28 : ((s > 0 ? (v3.urb && v3.urb.FI) : (v3.urb && v3.urb.FD)) || [])[i] || 28, fila = soloAcera ? [an, an + 0.3, an + 3] : [an, an + 0.3, an + 3, an + 10, an + 20, an + 28].filter(o => o <= an + lim + 0.01).concat(lim > 3 && ![3, 10, 20, 28].includes(lim) ? [an + lim] : []);
             for (let k = 0; k < fila.length - 1; k++) { const o0 = fila[k], o1 = fila[k + 1], [x00, z00] = col(v, o0, tvx, tvz), [x01, z01] = col(w, o0, twx, twz), [x10, z10] = col(v, o1, tvx, tvz), [x11, z11] = col(w, o1, twx, twz);
               const ix = x01 - x00, iz = z01 - z00, ox = x11 - x10, oz = z11 - z10; if (ix * ox + iz * oz <= 0.05 * Math.hypot(ix, iz) * Math.hypot(ox, oz)) continue;   /* plegado: se da la vuelta */
@@ -10822,7 +10842,7 @@ function zonasLod(esc, matrices, partes, postal, sombra){ const CH = LOD_ARB.zon
 function actualizarLodArb(cx, cz, forzar){ if (!v3.zonasArb) return; if (!forzar && v3._lodP && Math.hypot(v3._lodP[0] - cx, v3._lodP[1] - cz) < 15) return; v3._lodP = [cx, cz];
   const RC = radiosCiudad(), lejos = RC ? RC.arboles + 500 : v3.trozos && v3.trozos.radio ? v3.trozos.radio : 1e9, med = LOD_ARB.zona * 0.71;
   /* v358 (Carlos: árboles flotando sobre Sigüenza): el suelo entra poco a poco (unos milisegundos por fotograma); una zona de árboles no se pinta hasta que su trozo de suelo está puesto */
-  const C = v3.trozos, conSuelo = (x, z) => { if (!C || !C.mapa || typeof BALD === 'undefined') return true; const b = C.mapa.get(Math.floor(x / BALD.T) + ',' + Math.floor(z / BALD.T)); return !!(b && b.m && b.m.visible); };
+  const C = v3.trozos, conSuelo = (x, z) => { if (v3.c5) return true;   /* R30 (Carlos: «no hay un solo árbol en Sigüenza»): en el mundo C5 el suelo viejo está oculto (lo sustituye el terreno C5) y esta prueba escondía TODOS los árboles */ if (!C || !C.mapa || typeof BALD === 'undefined') return true; const b = C.mapa.get(Math.floor(x / BALD.T) + ',' + Math.floor(z / BALD.T)); return !!(b && b.m && b.m.visible); };
   if (v3.lodArb) for (const Z of v3.lodArb) { const d = Math.hypot(Z.x - cx, Z.z - cz), cerca = d - med < LOD_ARB.cerca, vis = d + med < lejos && conSuelo(Z.x, Z.z);   /* v358: la zona entera dentro del suelo dibujado (si no, árboles flotando contra el cielo) */ for (const im of Z.mod) im.visible = vis && cerca; Z.ip.visible = vis && !cerca; }
   for (const Z of v3.zonasArb) if (!Z.lod && !Z.im.userData.publico) Z.im.visible = Math.hypot(Z.x - cx, Z.z - cz) + 250 < lejos && conSuelo(Z.x, Z.z); }
 function instanciarPorZonas(esc, geo, mat, matrices, sombra, colores){
@@ -12784,7 +12804,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R28</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R29</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }

@@ -32,7 +32,7 @@ window.C5 = (function () {
     for (const e of A) { const P = e.P; for (let i = 0; i < P.length - 1; i++) { const s = [P[i][0], P[i][1], P[i][2], P[i + 1][0], P[i + 1][1], P[i + 1][2], ANCHO[P[i][3]] || 3, P[i][3]];
       const x0 = Math.floor((Math.min(s[0], s[3]) - MARG) / PZ), x1 = Math.floor((Math.max(s[0], s[3]) + MARG) / PZ), y0 = Math.floor((Math.min(s[1], s[4]) - MARG) / PZ), y1 = Math.floor((Math.max(s[1], s[4]) + MARG) / PZ);
       for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const k = gx + '_' + gy; if (!SEGS.has(k)) SEGS.set(k, []); SEGS.get(k).push(s); } } }
-    for (const a of RED.aristas) for (const [k, i] of [[a.a, 0], [a.b, a.p.length - 1]]) { const p = a.p[i], w = ANCHO[p[3]] || 3, o = NUDOS.get(String(k)); if (!o) NUDOS.set(String(k), { x: p[0], y: p[1], z: p[2], w, n: 1 }); else { o.n++; if (w > o.w) o.w = w; } }
+    for (const a of RED.aristas) for (const [k, i] of [[a.a, 0], [a.b, a.p.length - 1]]) { const p = a.p[i], w = ANCHO[p[3]] || 3, o = NUDOS.get(String(k)); const gk = GRUPO[p[3]] || 'asf'; if (!o) NUDOS.set(String(k), { x: p[0], y: p[1], z: p[2], w, n: 1, gs: new Set([gk]) }); else { o.n++; if (w > o.w) o.w = w; o.gs.add(gk); } }   /* R30: se guarda el firme de cada calle que llega al cruce */
     PLAN_MEDIO = new Set(M.medio.map(c => c[0] + '_' + c[1])); PLAN_CERCA = new Set(M.cerca.map(c => c[0] + '_' + c[1])); PLAN_LEJOS = new Set(M.lejos);
     G = new THREE.Group(); G.name = 'mundoC5'; C.G = G; C.listo = true; })(); return C.prom; };
   // ---- puntos de la carretera C5 (para que la ruta vaya exactamente por ella) ----
@@ -233,6 +233,7 @@ window.C5 = (function () {
   function nucleos() { if (NUC) return NUC; const L = window.RECURSOS_SIM && RECURSOS_SIM.nucleosGrandes; if (!L || !C.aC5s || typeof v3 === 'undefined' || !v3.aXZ) return null;
     try { NUC = L.map(([n, la, lo, pop]) => { const q = v3.aXZ(la, lo), [X, Y] = C.aC5s(q.x, q.z), q2 = v3.aXZ(la + 0.001, lo), [X2, Y2] = C.aC5s(q2.x, q2.z), lu = Math.hypot(X2 - X, Y2 - Y) / 111; return { x: X, y: Y, r2: Math.pow((pop > 1e6 ? 12000 : pop > 1e5 ? 3500 : pop > 4e4 ? 2500 : 1800) * lu, 2) }; }); } catch (e) { NUC = null; } return NUC; }
   const enCiudad = (x, y) => { const N = nucleos(); if (!N) return false; for (const c of N) if ((x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) < c.r2) return true; return false; };
+  C.enCiudadXZ = (x, z) => { if (!C.aC5s) return false; const [X, Y] = C.aC5s(x, z); return enCiudad(X, Y); };
   function colorDe(cl, est, x, y) { if ((cl === 1 || cl === 2) && x != null && enCiudad(x, y)) { const q = ruido(x * 0.02 + 5.3, y * 0.02 - 2.1); return PAV[q < 0.45 ? 0 : q < 0.8 ? 1 : 2]; }
     if ((cl === 1 || cl === 2) && x != null) { const q = ruido(x * 0.013 + 3.1, y * 0.013 - 1.7), q2 = ruido(x * 0.05, y * 0.05), L = cl === 2 ? URB[q < 0.6 ? 3 : 0] : URB[q < 0.38 ? 0 : q < 0.72 ? 1 : q2 < 0.5 ? 2 : 3]; return L[Math.min(est, 3)]; }
     const p = PAL[cl]; if (!p) return null; return p[Math.min(est, p.length - 1)]; }
@@ -340,7 +341,7 @@ window.C5 = (function () {
       const m = new THREE.Mesh(bg, MF[gk] || MF.asf); m.receiveShadow = true; grupo.add(m); }
     for (const [, o] of NUDOS) if (o.n >= 2 && o.x >= x0 && o.x < x0 + PZ && o.y >= y0 && o.y < y0 + PZ) { const cg = new THREE.CircleGeometry(o.w + 0.6, 28); cg.rotateX(-Math.PI / 2);
       { const P2 = cg.attributes.position, uv = cg.attributes.uv; for (let q = 0; q < P2.count; q++) uv.setXY(q, P2.getX(q) / (2 * 3.4) + 0.5, P2.getZ(q) / 12); }
-      const m = new THREE.Mesh(cg, MF.nudo); m.position.set(o.x, o.z + 0.035, -o.y); grupo.add(m); }
+      const sinAsf = o.gs && ![...o.gs].some(g => /^asf/.test(g)), gT = sinAsf ? [...o.gs][0] : null; const m = new THREE.Mesh(cg, (gT && MF[gT]) || MF.nudo); m.position.set(o.x, o.z + 0.035, -o.y); grupo.add(m); }   /* R30 (Carlos: «círculos de asfalto en la tierra del Retiro»): si ninguna calle del cruce es de asfalto, el cruce lleva el firme de sus calles */
     try { hacerAgua(k, grupo); } catch (e) { C.errorAgua = String(e).slice(0, 200); }
     if (!MED.has(k)) return; G.add(grupo); VIA.set(k, grupo); }
   let ocupado = false;
