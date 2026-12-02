@@ -3939,7 +3939,10 @@ function libreTick(){
   if (LIBRE.plan && (enCarreraBots() || sesion.espect)) { LIBRE.cruce = null; LIBRE.pendiente = false; librePanel(null); return; }   /* v249 (Carlos: «en las carreras no debe permitirse cambiar de recorrido»): con ruta fija y rivales, sin cruces */
   const d = ruta.dist * (LIBRE.fac || 1);
   if (!LIBRE.plan && !LIBRE.rehaciendo && ruta.total - ruta.dist < (LIBRE.corto ? 900 : 4000) && !v3.construyendo && Date.now() - (LIBRE.tRehecha || 0) > 8000) { LIBRE.tRehecha = Date.now(); libreRehacer('se acababa el horizonte'); return; }
-  const c = LIBRE.cruces.find(x => x.d > d - 8 && x.d - d < 450);
+  /* R21i (Carlos: «una vez pasado el cruce el selector debe desaparecer antes… al poco de torcer»): además de los metros del camino (que tras un empalme no casan del todo con los de la ruta dibujada),
+     se mira dónde cae el cruce en la ruta dibujada: pasados 5 m de él, ya no cuenta */
+  const pasado = x => { try { if (x.dVia == null) { const n = MUNDO.red.nodos[x.u], q = v3.aXZ(n.p[0], n.p[1]), k = v3.cercana(q.x, q.z); x.dVia = k && k.d < 25 ? v3.via[k.i].d : NaN; } return isFinite(x.dVia) && ruta.dist > x.dVia + 5; } catch(e) { return false; } };
+  const c = LIBRE.cruces.find(x => x.d > d - 8 && x.d - d < 450 && !pasado(x));
   if (!c) { if (LIBRE.cruce && LIBRE.pendiente && LIBRE.cruce.d > d) libreAplicar(); LIBRE.cruce = null; LIBRE.pendiente = false; librePanel(null); try { libreNarrar(d); } catch(e) {} return; }   /* pasado el cruce, una elección sin aplicar ya no vale */
   if (!LIBRE.cruce || LIBRE.cruce.k !== c.k || LIBRE.cruce.u !== c.u) { const S = libreSalidas(c.p, c.u), sig = LIBRE.cam[c.k + 1];
     LIBRE.cruce = { ...c, S }; LIBRE.iOp = Math.max(0, S.findIndex(s => s.v === sig)); LIBRE.pendiente = false; }
@@ -9842,7 +9845,7 @@ const TEX_M = { revoco: 1.5, ladrillo: 2, piedra: 2.5, chapa: 2, horm: 2, teja: 
 /* v272 (Carlos, 26-nov: «mejoramos edificios?… el catálogo de casas de pueblo»): cada planta real de OSM se «viste» con el modelo del catálogo (v246) que mejor le encaja,
    estirado a su medida real y con la fachada hacia la carretera. Las plantas que no son rectangulares siguen levantadas, pero con tejado a cuatro aguas si son casas. */
 function modeloGen(k, d){ const c = cacheModelos['e:' + k]; if (c) return c;
-  const M = d.gen === 'galeria' ? { partes: galeriaPartes(galeriaGrupo(d.cat, d.zona, d.seed)) } : d.gen === 'nave' ? geoNave(d.seed, d) : d.gen === 'casa' ? geoCasa(d.seed, d.estilo) : d.gen === 'publico' ? geoPublico(d.clase, d.seed) : geoBloque(d.seed, d.min, d.max, d.senorial ? { senorial: d.senorial } : undefined);   /* v339: públicos y gasolineras salían como bloques sin medidas (NaN) y hacían desaparecer techos y paredes de los vecinos */
+  const M = d.gen === 'galeria' ? { partes: galeriaPartes(galeriaPieza(d)) } : d.gen === 'nave' ? geoNave(d.seed, d) : d.gen === 'casa' ? geoCasa(d.seed, d.estilo) : d.gen === 'publico' ? geoPublico(d.clase, d.seed) : geoBloque(d.seed, d.min, d.max, d.senorial ? { senorial: d.senorial } : undefined);   /* v339: públicos y gasolineras salían como bloques sin medidas (NaN) y hacían desaparecer techos y paredes de los vecinos */
   const bb = new THREE.Box3(); for (const pt of M.partes) { if (pt.geo.index) pt.geo = pt.geo.toNonIndexed(); pt.geo.computeBoundingBox(); bb.union(pt.geo.boundingBox); }
   const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2; for (const pt of M.partes) { pt.geo.translate(-cx, 0, -cz); pt.geo.computeBoundingSphere(); }
   if (M.patio) { for (const pt of [...M.patio.suelo, ...M.patio.cosas.flatMap(c => c.partes)]) { pt.geo.translate(-cx, 0, -cz); pt.geo.computeBoundingSphere(); } M.patio.zF -= cz; for (const c of M.patio.cosas) c.x -= cx; }
@@ -9857,10 +9860,22 @@ function zonaCasaGal(la, lo){ if (la >= 40.95 && la <= 41.22 && lo >= -3.52 && l
   if (d <= 12) return 'sierra'; if (la < 40.50) return 'ladrillo'; return 'campina'; }
 function galeriaOn(){ try { return localStorage.getItem('sim-galeria') !== 'no'; } catch(e) { return true; } }
 const GAL_G = new Map();   // grupos ya fabricados por la galería (para no fabricarlos dos veces)
-function galeriaGrupo(cat, zona, seed){ const k = cat + ':' + zona + ':' + seed; if (GAL_G.has(k)) return GAL_G.get(k); const C = window.EdificiosGen && EdificiosGen.CATEGORIAS.find(c => c.id === cat); let G = null; try { G = C ? C.crear(seed, zona) : null; } catch(e) { G = null; } GAL_G.set(k, G); return G; }
+function galeriaGrupo(cat, zona, seed, extra){ const k = cat + ':' + zona + ':' + seed + (extra ? ':' + JSON.stringify(extra) : ''); if (GAL_G.has(k)) return GAL_G.get(k); const C = window.EdificiosGen && EdificiosGen.CATEGORIAS.find(c => c.id === cat); let G = null; try { G = C ? C.crear(seed, zona, extra) : null; } catch(e) { G = null; } GAL_G.set(k, G); return G; }
+/* R21h: de un chalet de la galería, solo la casa (la planta de OSM es la casa, no la parcela) */
+function galeriaPieza(d){ const G0 = galeriaGrupo(d.cat, d.zona, d.seed, d.extra); if (!G0) return null; if (d.cat === 'chalets' && G0.userData && G0.userData.casa) { const c = G0.userData.casa; if (c.parent) c.parent.remove(c); return c; } return G0; }
+const LUJO_GAL = [[40.4300, -3.6800, 1.4], [40.4460, -3.6800, 1.0], [40.4600, -3.7820, 1.6], [40.4650, -3.7520, 1.0], [40.5130, -3.6450, 1.8], [40.4350, -3.8150, 2.2], [40.4250, -3.7850, 1.3], [40.4730, -3.8720, 2.5], [40.5000, -3.8730, 2.5], [40.4060, -3.8770, 2.5], [40.5880, -3.9230, 2.5], [40.4780, -3.7100, 0.9], [40.4930, -3.6970, 1.0]];
+const SENORIAL_GAL = [[40.4168, -3.7038, 1.9], [40.4300, -3.6800, 1.4], [40.4330, -3.7020, 1.3], [40.4300, -3.7170, 0.9], [40.4120, -3.6800, 0.7]];
+const enCirculos = (L, la, lo) => L.some(([a, b, r]) => Math.hypot((la - a) * 110.57, (lo - b) * 111.32 * Math.cos(la * Math.PI / 180)) <= r);
+function zonaBloqueGal(la, lo){ if (enCirculos(LUJO_GAL, la, lo)) return 'lujo'; const d = Math.hypot((la - 40.4168) * 110.57, (lo + 3.7038) * 84.4); return d < 6 ? 'centro' : d < 25 ? 'corona' : 'pueblo'; }
+function bloquesGal(zona, pl, extra){ const z = pl > 10 ? 'torre' : zona; return Array.from({ length: 8 }, (_, i) => { const sd = i * 131 + 17, ex = Object.assign({ plantas: pl, forma: 'rect' }, extra || {}); return ['gal_bloque_' + z + '_' + pl + '_' + sd + (extra ? '_' + JSON.stringify(extra) : ''), { gen: 'galeria', cat: 'bloques', zona: z, seed: sd, extra: ex }]; }); }
+const GAL_SEMC = new Map();
+function chaletsGal(zona){ if (GAL_SEMC.has(zona)) return GAL_SEMC.get(zona); const L = [];
+  for (let s = 1; s < 60 && L.length < 12; s++) { const sd = s * 89 + 5, G = galeriaGrupo('chalets', zona, sd), p = G && G.userData && G.userData.params; if (p && p.estilo !== 'adosados' && G.userData.casa) L.push(['gal_chalet_' + zona + '_' + sd, { gen: 'galeria', cat: 'chalets', zona, seed: sd }]); }
+  GAL_SEMC.set(zona, L); return L; }
 /* una pieza de la galería → las «partes» de la v399: cada malla horneada en su sitio y juntadas las que comparten material (mismo tipo, color, textura y transparencia) */
 function galeriaPartes(G){ G.updateMatrixWorld(true); const B = new Map();
-  G.traverse(o => { if (!o.isMesh || !o.geometry || Array.isArray(o.material)) return; const m = o.material, firma = [m.type, m.color ? m.color.getHex() : 0, m.map ? m.map.uuid : '', m.transparent ? 1 : 0, m.opacity, m.side, m.alphaTest || 0].join('|');
+  G.traverse(o => { if (!o.isMesh || !o.geometry || Array.isArray(o.material)) return; { const bb = new THREE.Box3().setFromObject(o), sz = bb.getSize(new THREE.Vector3()); if (sz.y <= 0.13 && Math.max(sz.x, sz.z) > 3 && bb.min.y < 0.3) return; }   /* R21h: sin césped, grava ni aparcamientos (el suelo lo pone el simulador) */
+    const m = o.material, firma = [m.type, m.color ? m.color.getHex() : 0, m.map ? m.map.uuid : '', m.transparent ? 1 : 0, m.opacity, m.side, m.alphaTest || 0].join('|');
     const meter = M4 => { let g = o.geometry.clone(); if (g.index) g = g.toNonIndexed(); g.applyMatrix4(M4); if (!g.getAttribute('normal')) g.computeVertexNormals(); if (!g.getAttribute('uv')) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
       for (const n of Object.keys(g.attributes)) if (n !== 'position' && n !== 'normal' && n !== 'uv') g.deleteAttribute(n); let A = B.get(firma); if (!A) B.set(firma, A = { mat: m, g: [] }); A.g.push(g); };
     if (o.isInstancedMesh) { const t = new THREE.Matrix4(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, t); meter(o.matrixWorld.clone().multiply(t)); } } else meter(o.matrixWorld); });
@@ -9872,12 +9887,16 @@ function semillasCasaGal(zona){ if (GAL_SEM.has(zona)) return GAL_SEM.get(zona);
 const FAMILIAS_EDIF = {
   casa: () => { const z = window.__zonaEdif; if (z && galeriaOn() && window.EdificiosGen) { const L = semillasCasaGal(z); if (L.length >= 4) return L.map(sd => ['gal_casa_' + z + '_' + sd, { gen: 'galeria', cat: 'casas', zona: z, seed: sd }]); }   /* R21 */
     return Array.from({ length: 28 }, (_, i) => ['casa_pue_' + (i + 1), { gen: 'casa', seed: i + 1, estilo: 'pueblo' }]); },
-  chale: () => Array.from({ length: 21 }, (_, i) => ['casa_cha_' + (i + 1), { gen: 'casa', seed: i + 1, estilo: 'chalé' }]),   /* v325: 18, tres de cada tipo */
-  comercio: () => Array.from({ length: 8 }, (_, i) => ['comercio_cod_' + (i + 1), { gen: 'bloque', seed: i + 51, min: 2, max: 4 }]),
-  nave: () => Array.from({ length: 16 }, (_, i) => ['nave_cod_' + (i + 1), { gen: 'nave', seed: i + 1 }]),
+  chale: () => { const g = window.__llEdif; if (g && galeriaOn() && window.EdificiosGen) { const z = enCirculos(LUJO_GAL, g.lat, g.lon) && (window.__areaEdif || 0) >= 150 ? 'lujo' : zonaCasaGal(g.lat, g.lon) === 'campina' && g.lat > 40.85 ? 'ventosilla' : 'urbanizacion', L = chaletsGal(z); if (L.length >= 4) return L; }   /* R21h */
+    return Array.from({ length: 21 }, (_, i) => ['casa_cha_' + (i + 1), { gen: 'casa', seed: i + 1, estilo: 'chalé' }]); },   /* v325: 18, tres de cada tipo */
+  comercio: () => { const g = window.__llEdif; if (g && galeriaOn() && window.EdificiosGen) { const z = zonaBloqueGal(g.lat, g.lon); return bloquesGal(z === 'corona' || z === 'pueblo' ? 'pueblo' : 'centro', Math.max(2, Math.min(4, window.__plEdif || 3)), { bajo: 'comercios' }); }   /* R21h */
+    return Array.from({ length: 8 }, (_, i) => ['comercio_cod_' + (i + 1), { gen: 'bloque', seed: i + 51, min: 2, max: 4 }]); },
+  nave: () => { if (galeriaOn() && window.EdificiosGen) { const z = (window.__areaEdif || 0) >= 700 ? 'industrial' : 'almacen'; return Array.from({ length: 12 }, (_, i) => ['gal_nave_' + z + '_' + (i * 97 + 3), { gen: 'galeria', cat: 'naves', zona: z, seed: i * 97 + 3 }]); }   /* R21h */
+    return Array.from({ length: 16 }, (_, i) => ['nave_cod_' + (i + 1), { gen: 'nave', seed: i + 1 }]); },
   publico: () => Array.from({ length: 16 }, (_, i) => ['pub_edif_' + (i + 1), { gen: 'publico', clase: 'edif', seed: i + 1 }]),   /* v328: los «públicos» de OSM, antes cajas blancas */
   gasolinera: () => Array.from({ length: 6 }, (_, i) => ['pub_gasolinera_' + (i + 1), { gen: 'publico', clase: 'gasolinera', seed: i + 1 }]),
-  granja: () => Array.from({ length: 6 }, (_, i) => ['nave_agr_' + (i + 1), { gen: 'nave', seed: i + 101, agri: true }]).concat(Array.from({ length: 12 }, (_, i) => ['granja_tra_' + (i + 1), { gen: 'nave', seed: i + 1, trad: true }])) };   /* v327: + 12 tradicionales (pajar, tenada, silos, vaquería, palomar, henil) */   /* v313: las granjas con naves agrícolas, sin oficina ni patio */
+  granja: () => { const tra = Array.from({ length: 12 }, (_, i) => ['granja_tra_' + (i + 1), { gen: 'nave', seed: i + 1, trad: true }]); if (galeriaOn() && window.EdificiosGen) return Array.from({ length: 8 }, (_, i) => ['gal_nave_agricola_' + (i * 97 + 3), { gen: 'galeria', cat: 'naves', zona: 'agricola', seed: i * 97 + 3 }]).concat(tra);   /* R21h: agrícolas de la galería + tradicionales de la v327 */
+    return Array.from({ length: 6 }, (_, i) => ['nave_agr_' + (i + 1), { gen: 'nave', seed: i + 101, agri: true }]).concat(Array.from({ length: 12 }, (_, i) => ['granja_tra_' + (i + 1), { gen: 'nave', seed: i + 1, trad: true }])); } };   /* v327: + 12 tradicionales (pajar, tenada, silos, vaquería, palomar, henil) */   /* v313: las granjas con naves agrícolas, sin oficina ni patio */
 /* v273 (Carlos, 26-nov: «haz lo de partir las L en dos»): una planta en L, T o U se corta por una de sus esquinas en dos trozos casi rectangulares y se viste cada uno.
    Si un trozo no se puede vestir, se deshace todo y el edificio se queda levantado. */
 function cortarPlanta(P, ux, uz, eje, c){ const val = ([x, z]) => eje ? -x * uz + z * ux : x * ux + z * uz, A = [], B = [];
@@ -9932,9 +9951,11 @@ function vestirEdificio(tipo, lv, P, hR, acum, prof = 0){
   // v272: las hileras largas (casas pegadas, bloques en línea) se parten en tramos y cada tramo es un modelo distinto
   /* v373 (Carlos: «muchos edificios repetidos, como pabellón municipal, hogar del jubilado; quizá una serie tenga que ser clásicos»): en ciudad grande los públicos se visten de bloque clásico; los modelos de pueblo (pabellón, centro social, cuartel) y sus mástiles, coches y verjas delante se quedan para los pueblos */
   /* v374 (Carlos: «en toda la Castellana quitar edificios públicos y sustituirlos por pisos señoriales»): también las casas y chalés de más de 120 m² en ciudad grande */
-  try { const g = v3.aLatLon(X, Z); window.__zonaEdif = zonaCasaGal(g.lat, g.lon); } catch(e) { window.__zonaEdif = null; }   /* R21 */
+  try { const g = v3.aLatLon(X, Z); window.__zonaEdif = zonaCasaGal(g.lat, g.lon); window.__llEdif = g; window.__areaEdif = area; window.__plEdif = plantasBloque(lv, h0, X, Z); } catch(e) { window.__zonaEdif = null; window.__llEdif = null; }   /* R21 */
   let lista = (fam === 'bloque' || ((fam === 'publico' || ((fam === 'casa' || fam === 'chale') && area > 120)) && ciudadGrandeEn(X, Z))) ? (ciudadGrandeEn(X, Z) ? Array.from({ length: 10 }, (_, i) => { const pl = plantasBloque(lv, h0, X, Z), st = (i % 5) + 1, sd = Math.floor(i / 5) + 1; return ['bloqueS_' + st + '_' + sd + '_' + pl, { gen: 'bloque', seed: st * 7 + sd, min: pl, max: pl, senorial: st }]; })   /* v375: en ciudad grande, los cinco señoriales, dos de cada */
       : Array.from({ length: 8 }, (_, i) => { const pl = plantasBloque(lv, h0, X, Z); return ['bloque_' + (i + 1) + '_' + pl, { gen: 'bloque', seed: i + 1, min: pl, max: pl }]; })) : FAMILIAS_EDIF[fam]();
+  /* R21h: bloques de la galería por zona (lujo, centro, corona, pueblo, torre); en los barrios señoriales de Madrid se quedan los señoriales de la v374 */
+  if (galeriaOn() && window.EdificiosGen && lista.length && /^bloque/.test(lista[0][0]) && window.__llEdif) { const g = window.__llEdif; if (!(/^bloqueS_/.test(lista[0][0]) && enCirculos(SENORIAL_GAL, g.lat, g.lon))) lista = bloquesGal(zonaBloqueGal(g.lat, g.lon), plantasBloque(lv, h0, X, Z)); }
   /* v329 (Carlos: «vamos con ello» — que los modelos que hay se pongan donde fallaban): las medidas típicas son la media de la familia (no la del primero),
      y si una pieza no cabe se prueba con una o dos piezas más a lo ancho o a lo largo antes de rendirse */
   const todos = lista.map(([k, d]) => modeloGen(k, d)), anchoMed = todos.reduce((s, M) => s + M.ancho, 0) / todos.length, fondoMed = todos.reduce((s, M) => s + M.fondo, 0) / todos.length, minE = fam === 'nave' || fam === 'granja' ? 0.4 : 0.45;

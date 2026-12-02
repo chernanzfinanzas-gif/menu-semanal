@@ -318,6 +318,167 @@
     etiquetas: { zona: 'Zona', hilera: 'Casas en la hilera', plantas: 'Plantas', ancho: 'Fachada (m)', fondo: 'Fondo (m)', fachada: 'Fachada', cubierta: 'Cubierta', forma: 'Tejado', pendiente: null, vuelo: 'Alero (m)', recercado: null, zocalo: 'Zócalo', carpinteria: null, persiana: null, contra: 'Contraventanas', puertaCol: null, ventana: 'Ventanas', balcon: 'Balcones', barandilla: null, macetas: 'Macetas', porton: 'Portón de cochera', chimeneas: 'Chimeneas', corral: 'Corral', desgaste: 'Estado', aire: 'Aire acondicionado' },
     textos: { forma: { dos: 'a dos aguas', cuatro: 'a cuatro aguas' }, cubierta: { teja: 'teja árabe', tejaVieja: 'teja vieja', pizarra: 'pizarra' }, contra: { true: 'sí', false: 'no' }, macetas: { true: 'sí', false: 'no' }, porton: { true: 'sí', false: 'no' }, corral: { true: 'sí', false: 'no' }, aire: { true: 'sí', false: 'no' } } });
 })(window.EdificiosGen);
+/* Chalets con parcela. Tipo «Ventosilla»: variaciones de la casa de Carlos (piedra, porche de madera en esquina con barandilla negra,
+   muro de piedra con puerta negra de dos hojas, garaje y leñera). Además: serrano, moderno, mediterráneo y adosados. Algunas con piscina. */
+(function (EG) {
+  'use strict';
+  const U = EG.util, { rng, elige, entre, caja } = U;
+  const L = c => new THREE.MeshLambertMaterial({ color: c });
+  const M = { madera: L(0x6a4126), negro: L(0x1d1e20), barro: L(0xb76a4d), piedraClara: L(0xe2d8c6), canto: L(0xd6ccb8), blanco: L(0xf1efe9), teja: L(0xb5582f),
+    cesped: L(0x6f9a4a), grava: L(0xcdbf9f), agua: new THREE.MeshLambertMaterial({ color: 0x3fa7c9, transparent: true, opacity: 0.9 }), borde: L(0xeeeae0), tronco: L(0x5a4632), verdes: [L(0x3f6b2e), L(0x4d7a34), L(0x365e27)], seto: L(0x45703a), verja: L(0x2b2b2b) };
+  function muroTex(fach, w, h, seed) { const t = U.texturaFachada({ fachada: fach, sinHuecos: true, desgaste: 'limpia', zocalo: 'ninguno' }, w, h, false, seed, false).t; return new THREE.MeshLambertMaterial({ map: t }); }
+  function arbol(G, x, z, h, rr, k) { G.add(caja(0.28, h * 0.45, 0.28, M.tronco, x, h * 0.225, z)); const c = new THREE.Mesh(new THREE.IcosahedronGeometry(rr, 1), M.verdes[k % 3]); c.position.set(x, h * 0.45 + rr * 0.8, z); c.scale.y = 1.15; c.castShadow = true; G.add(c); }
+  function barandaNegra(G, x0, z0, x1, z1, y) { const Lg = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(Lg / 0.12), ang = Math.atan2(z1 - z0, x1 - x0), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    for (const yy of [y + 0.97, y + 0.1]) { const b = caja(Lg, 0.05, 0.05, M.negro, cx, yy, cz); b.rotation.y = -ang; G.add(b); }
+    for (let i = 1; i < n; i++) G.add(caja(0.025, 0.87, 0.025, M.negro, x0 + (x1 - x0) * i / n, y + 0.53, z0 + (z1 - z0) * i / n)); }
+  function piscina(G, x, z, w, d) { G.add(caja(w + 1.2, 0.12, d + 1.2, M.borde, x, 0.06, z)); G.add(caja(w, 0.08, d, M.agua, x, 0.1, z)); }
+
+  /* la casa de Carlos con variaciones: cuerpo en L que deja un porche en una esquina, todo bajo un tejado a dos aguas */
+  function casaVentosilla(p, r) {
+    const G = new THREE.Group(), Lx = p.largo, W = p.fondo, yS = 0.6, H0 = 2.75, pw = 5.6, pd = 3.2, s = p.espejo ? -1 : 1;
+    const piedra = muroTex(p.piedra, 4, H0, p.seed), crema = U.materiales({ fachada: 'revocoCrema' }).muro;
+    const q = { fachada: p.piedra, conBajo: true, bajo: 'casa', hBajo: H0, hp: 2.8, ventana: 'cuadrada', modulo: 3.6, carpinteria: 0x6b4a2e, persiana: 0x6b4a2e, recercado: null, zocalo: 'ninguno', desgaste: 'limpia', sinPuerta: true, reja: true, balcon: 'ninguno' };
+    const mats = U.materiales(q);
+    const b1 = U.cuerpo(q, Lx - pw, W, H0, p.seed, mats, r, false); b1.position.set(-s * pw / 2, yS, 0); G.add(b1);
+    const q2 = Object.assign({}, q, { fachada: 'revocoCrema', sinPuerta: false, ventana: 'apaisada' }), b2 = U.cuerpo(q2, pw, W - pd, H0, p.seed + 5, U.materiales(q2), r, false); b2.position.set(s * (Lx / 2 - pw / 2), yS, -pd / 2); G.add(b2);
+    G.add(caja(Lx + 0.16, yS, W + 0.16, M.piedraClara, 0, yS / 2, 0));   // zócalo de piedra clara
+    // porche: suelo de barro, postes, vigas, barandilla negra y escalones
+    const px = s * (Lx / 2 - pw / 2), pz = W / 2 - pd / 2; G.add(caja(pw, 0.06, pd, M.barro, px, yS + 0.03, pz));
+    for (const [dx, dz] of [[pw / 2 - 0.17, pd / 2 - 0.17], [0, pd / 2 - 0.17], [pw / 2 - 0.17, -pd / 2 + 0.2], [-pw / 2 + 0.17, pd / 2 - 0.17]]) G.add(caja(0.34, H0 - 0.3, 0.34, M.madera, px + s * dx, yS + (H0 - 0.3) / 2, pz + dz));
+    G.add(caja(pw, 0.3, 0.24, M.madera, px, yS + H0 - 0.15, W / 2)); G.add(caja(0.24, 0.3, pd, M.madera, s * Lx / 2, yS + H0 - 0.15, pz));
+    const e0 = s * (Lx / 2 - pw + 0.5), e1 = s * (Lx / 2 - pw + 1.7);
+    barandaNegra(G, e1, W / 2 + 0.05, s * Lx / 2, W / 2 + 0.05, yS); barandaNegra(G, s * (Lx / 2 + 0.05), W / 2, s * (Lx / 2 + 0.05), W / 2 - pd + 0.3, yS);
+    for (let k = 0; k < 3; k++) G.add(caja(1.2, yS - k * 0.2, 0.32, M.piedraClara, (e0 + e1) / 2, (yS - k * 0.2) / 2, W / 2 + 0.16 + k * 0.32));
+    // postes de madera en las esquinas de piedra y tejado con tablas de alero
+    for (const [x, z] of [[-s * Lx / 2, -W / 2], [s * Lx / 2, -W / 2], [-s * Lx / 2, W / 2]]) G.add(caja(0.34, H0, 0.34, M.madera, x, yS + H0 / 2, z));
+    const hR = W / 2 * 0.3, tj = U.tejado({ w: Lx, d: W, h: hR, forma: 'dos', vuelo: 0.8, tipo: p.teja, semilla: p.seed, muro: piedra }); tj.position.y = yS + H0; G.add(tj);
+    for (const z of [W / 2 + 0.8, -W / 2 - 0.8]) G.add(caja(Lx + 1.6, 0.28, 0.08, M.madera, 0, yS + H0 - 0.2, z));
+    if (p.chimenea) { const ch = U.chimenea(-s * Lx * 0.25, -W * 0.15, hR + 1.0, piedra, M.canto); ch.position.y = yS + H0; G.add(ch); }
+    for (const [x, z, rr] of [[s * (Lx / 2 - pw - 1.2), W / 2 + 0.9, 0.8], [s * (Lx / 2 - pw - 4), W / 2 + 0.8, 0.6]]) G.add(caja(rr * 2, rr * 1.5, rr * 1.4, M.seto, x, rr * 0.75, z));
+    return G; }
+
+  function casaGenerica(p, r) {   // serrano, moderno, mediterráneo
+    const G = new THREE.Group(), q = { fachada: p.fachada, conBajo: true, bajo: 'casa', hBajo: 3.0, hp: 2.9, ventana: p.estilo === 'moderno' ? 'grande' : elige(r, ['cuadrada', 'vertical']), modulo: p.estilo === 'moderno' ? 4.2 : 3.2,
+      carpinteria: p.estilo === 'moderno' ? 0x3d3f42 : elige(r, [0xf2f2ee, 0x6b4a2e]), persiana: elige(r, [0xe8e4d8, 0x8a6a48, 0x6b4a2e]), contra: p.estilo === 'serrano' && r() < 0.6, recercado: p.estilo === 'serrano' && U.FACHADAS[p.fachada].tipo !== 'piedra' ? 0xb9b3a6 : null,
+      zocalo: p.estilo === 'serrano' ? 'granito' : 'ninguno', desgaste: 'limpia', balcon: p.plantas > 1 && r() < 0.5 ? 'sueltos' : 'ninguno', barandilla: p.estilo === 'moderno' ? 'cristal' : 'forja', reja: p.estilo !== 'moderno', puertaCol: elige(r, [0x5b3a22, 0x3d3f42, 0x7a2f2a]), azotea: 'antepecho', cornisa: false };
+    const mats = U.materiales(q), alto = 3.0 + 2.9 * (p.plantas - 1);
+    G.add(U.cuerpo(q, p.largo, p.fondo, alto, p.seed, mats, r, p.estilo === 'moderno'));
+    if (p.estilo === 'moderno') { const v = caja(p.largo * 0.45, 3.0, p.fondo * 0.6, mats.muro, p.largo * 0.32, 1.5, p.fondo * 0.35); G.add(v); G.add(caja(p.largo * 0.45 + 0.6, 0.25, p.fondo * 0.6 + 1.6, L(0xe9e6df), p.largo * 0.32, 3.1, p.fondo * 0.35 + 0.5)); }
+    else { const h = (p.estilo === 'mediterraneo' ? 0.28 : 0.42) * p.fondo / 2, tj = U.tejado({ w: p.largo, d: p.fondo, h, forma: p.cuatro ? 'cuatro' : 'dos', vuelo: 0.5, tipo: p.teja, semilla: p.seed, muro: mats.muro }); tj.position.y = alto; G.add(tj);
+      const ch = U.chimenea(entre(r, -p.largo / 3, p.largo / 3), 0, h * 0.6 + 1, mats.muro, M.canto); ch.position.y = alto + h * 0.3; G.add(ch);
+      // porche delantero con postes y tejadillo
+      const pw = Math.min(p.largo * 0.5, 6), px = (r() - 0.5) * (p.largo - pw), pf = 2.4; G.add(caja(pw, 0.2, pf, M.piedraClara, px, 0.1, p.fondo / 2 + pf / 2));
+      for (const dx of [-pw / 2 + 0.15, pw / 2 - 0.15]) G.add(caja(p.estilo === 'mediterraneo' ? 0.35 : 0.2, 2.5, p.estilo === 'mediterraneo' ? 0.35 : 0.2, p.estilo === 'mediterraneo' ? mats.muro : M.madera, px + dx, 1.35, p.fondo / 2 + pf - 0.15));
+      const tp = U.tejado({ w: pw, d: pf, h: 0.5, forma: 'una', vuelo: 0.25, tipo: p.teja, semilla: p.seed + 1 }); tp.rotation.y = Math.PI; tp.position.set(px, 2.6, p.fondo / 2 + pf / 2); G.add(tp); }
+    return G; }
+
+  function params(seed, zona) { const r = rng(seed * 6007 + 11);
+    const lujo = zona === 'lujo', estilo = zona === 'ventosilla' ? 'ventosilla' : zona === 'adosados' ? 'adosados' : lujo ? elige(r, ['moderno', 'moderno', 'clasico']) : elige(r, ['serrano', 'serrano', 'moderno', 'mediterraneo']);
+    return { seed, zona, estilo, lujo, largo: lujo ? Math.round(entre(r, 18, 28)) : estilo === 'ventosilla' ? Math.round(entre(r, 12, 15.5) * 2) / 2 : Math.round(entre(r, 9, 15)), fondo: lujo ? Math.round(entre(r, 11, 16)) : estilo === 'ventosilla' ? Math.round(entre(r, 8.5, 10.5) * 2) / 2 : Math.round(entre(r, 8, 11)),
+      plantas: lujo ? 2 : estilo === 'ventosilla' ? 1 : estilo === 'moderno' ? elige(r, [1, 2, 2]) : elige(r, [1, 2]), espejo: r() < 0.5,
+      piedra: elige(r, ['granito', 'granitoDorado', 'granito']), teja: estilo === 'ventosilla' ? elige(r, ['tejaClara', 'tejaClara', 'tejaVieja', 'teja']) : elige(r, ['teja', 'teja', 'tejaVieja', 'pizarra']),
+      fachada: estilo === 'clasico' ? elige(r, ['revocoBlanco', 'revocoCrema', 'sillarCaliza']) : estilo === 'serrano' ? elige(r, ['granito', 'revocoBlanco', 'revocoCrema', 'granitoDorado']) : estilo === 'moderno' ? elige(r, ['revocoBlanco', 'revocoGris', 'aplacado', 'revocoBlanco']) : estilo === 'mediterraneo' ? elige(r, ['encalado', 'revocoCrema', 'revocoSalmon']) : elige(r, ['ladrilloVisto', 'ladrilloOcre', 'revocoCrema', 'ladrilloRojo']),
+      cuatro: estilo === 'clasico' || r() < 0.35, chimenea: r() < 0.7, piscina: lujo ? r() < 0.9 : r() < 0.4, tenis: lujo && r() < 0.3, valla: lujo ? elige(r, ['verja', 'piedra', 'seto']) : estilo === 'ventosilla' ? 'piedra' : elige(r, ['verja', 'seto', 'piedra', 'verja']), garaje: r() < 0.75, arboles: 2 + Math.floor(r() * 4),
+      viviendas: estilo === 'adosados' ? 3 + Math.floor(r() * 4) : 1, semillaFachada: Math.floor(r() * 1e9) }; }
+
+  function cerca(G, p, x0, x1, z0, z1, puertaX, r) {   // valla de la parcela con su puerta en el frente (z1)
+    const hM = p.valla === 'piedra' ? 1.3 : 0.6, mat = p.valla === 'piedra' ? muroTex('granito', 6, 1.3, p.seed + 9) : U.materiales({ fachada: 'revocoBlanco' }).muro, pg = 3.2;
+    const tramo = (a, b, z, alongX) => { const Lg = Math.abs(b - a); if (Lg < 0.2) return; const m = caja(alongX ? Lg : 0.45, hM, alongX ? 0.45 : Lg, mat, alongX ? (a + b) / 2 : z, hM / 2, alongX ? z : (a + b) / 2); G.add(m);
+      G.add(caja(alongX ? Lg : 0.55, 0.1, alongX ? 0.55 : Lg, M.canto, alongX ? (a + b) / 2 : z, hM + 0.05, alongX ? z : (a + b) / 2));
+      if (p.valla === 'verja') { const n = Math.floor(Lg / 0.14); for (let i = 0; i < n; i++) { const t = a + (b - a) * (i + 0.5) / n; G.add(caja(0.025, 1.1, 0.025, M.verja, alongX ? t : z, hM + 0.55, alongX ? z : t)); } G.add(caja(alongX ? Lg : 0.04, 0.05, alongX ? 0.04 : Lg, M.verja, alongX ? (a + b) / 2 : z, hM + 1.1, alongX ? z : (a + b) / 2)); }
+      if (p.valla === 'seto') G.add(caja(alongX ? Lg : 0.8, 1.2, alongX ? 0.8 : Lg, M.seto, alongX ? (a + b) / 2 : z - Math.sign(z) * 0.6, hM + 0.6, alongX ? z - Math.sign(z) * 0.6 : (a + b) / 2)); };
+    tramo(x0, puertaX - pg / 2, z1, true); tramo(puertaX + pg / 2, x1, z1, true); tramo(x0, x1, z0, true); tramo(z0, z1, x0, false); tramo(z0, z1, x1, false);
+    for (const x of [puertaX - pg / 2 - 0.35, puertaX + pg / 2 + 0.35]) G.add(caja(0.7, hM + 0.5, 0.7, mat, x, (hM + 0.5) / 2, z1));
+    for (const s of [-1, 1]) G.add(caja(pg / 2 - 0.04, hM + 0.25, 0.06, M.negro, puertaX + s * pg / 4, (hM + 0.25) / 2 + 0.05, z1)); }
+
+  function anexo(G, x, z, w, d, abierto, p) {   // garaje o leñera: paredes blancas, tejado a un agua hacia dentro
+    const h = 2.6; if (!abierto) G.add(caja(w, h, d, M.blanco, x, h / 2, z)); else { G.add(caja(w, h, 0.2, M.blanco, x, h / 2, z - d / 2 + 0.1)); for (const dx of [-w / 2 + 0.15, w / 2 - 0.15]) G.add(caja(0.2, h, 0.2, M.madera, x + dx, h / 2, z + d / 2 - 0.1)); for (let k = 0; k < 6; k++) G.add(caja(w - 0.8, 0.2, 0.8, k % 2 ? L(0x8a6342) : L(0x7a5637), x, 0.1 + k * 0.22, z - d / 2 + 0.6)); }
+    const t = U.tejado({ w, d, h: 0.6, forma: 'una', vuelo: 0.3, tipo: 'teja', semilla: p.seed + 4 }); t.position.set(x, h, z); t.rotation.y = Math.PI; G.add(t);
+    if (!abierto) G.add(caja(w - 1.0, 2.2, 0.05, M.madera, x, 1.1, z + d / 2 + 0.03)); }
+
+  function chalet(seed, zona) {
+    const p = params(seed, zona || 'ventosilla'), r = rng(p.semillaFachada), G = new THREE.Group();
+    if (p.estilo === 'adosados') {   // hilera de adosados con jardín delante
+      const w = Math.round(entre(r, 6, 8)), n = p.viviendas, q = Object.assign({}, p, { estilo: 'serrano', largo: w, plantas: 2, cuatro: false });
+      for (let i = 0; i < n; i++) { const c = casaGenerica(q, rng(p.semillaFachada + i * 3)), x = (i - (n - 1) / 2) * w; c.position.x = x; G.add(c);
+        G.add(caja(w - 0.1, 0.04, 5, M.cesped, x, 0.02, p.fondo / 2 + 2.6)); G.add(caja(0.2, 1.0, 5, U.materiales({ fachada: p.fachada }).muro, x - w / 2, 0.5, p.fondo / 2 + 2.6)); if (r() < 0.5) arbol(G, x + 1.5, p.fondo / 2 + 3, 3.5, 1.0, i); }
+      G.add(caja(n * w, 0.8, 0.3, U.materiales({ fachada: p.fachada }).muro, 0, 0.4, p.fondo / 2 + 5.1));
+      G.userData = { params: p }; return G; }
+    const casa = p.estilo === 'ventosilla' ? casaVentosilla(p, r) : casaGenerica(p, r);
+    const k = p.lujo ? 1.8 : 1, mx = entre(r, 5, 9) * k, atras = entre(r, 8, 14) * k + (p.piscina ? 6 : 0) + (p.tenis ? 20 : 0), delante = entre(r, 6, 10) * k, x0 = -p.largo / 2 - mx, x1 = p.largo / 2 + mx + (p.garaje ? 6 : 0), z0 = -p.fondo / 2 - atras, z1 = p.fondo / 2 + delante + (p.estilo === 'ventosilla' ? 1.5 : 0);
+    G.add(casa); G.add(caja(x1 - x0, 0.03, z1 - z0, p.estilo === 'ventosilla' || r() < 0.3 ? M.grava : M.cesped, (x0 + x1) / 2, 0.015, (z0 + z1) / 2));
+    if (p.estilo !== 'ventosilla') G.add(caja(x1 - x0 - 1, 0.035, z1 - z0 - 1, M.cesped, (x0 + x1) / 2, 0.02, (z0 + z1) / 2));
+    const puertaX = entre(r, -p.largo / 4, p.largo / 4); cerca(G, p, x0, x1, z0, z1, puertaX, r);
+    G.add(caja(1.6, 0.045, z1 - p.fondo / 2, M.grava, puertaX, 0.03, (z1 + p.fondo / 2) / 2));
+    if (p.garaje) { anexo(G, x1 - 3.2, z0 + 3.4, 5, 5.5, false, p); if (r() < 0.6) anexo(G, x1 - 7.8, z0 + 2.4, 4, 3.5, true, p); }
+    if (p.tenis) { const tz = z0 + 11; G.add(caja(23.8, 0.04, 11, L(0x3f7a8a), (x0 + x1) / 2 - 4, 0.04, tz)); for (const [w, d, x, z] of [[23, 0.06, 0, -5], [23, 0.06, 0, 5], [0.06, 10, -11.5, 0], [0.06, 10, 11.5, 0], [0.06, 10, 0, 0]]) G.add(caja(w, 0.02, d, L(0xffffff), (x0 + x1) / 2 - 4 + x, 0.07, tz + z)); G.add(caja(0.05, 1, 11, L(0x222222), (x0 + x1) / 2 - 4, 0.5, tz)); }
+    if (p.piscina) piscina(G, entre(r, -p.largo / 4, p.largo / 4) - (p.garaje ? 2 : 0), -p.fondo / 2 - 6, entre(r, 7, 10), entre(r, 3.5, 4.5));
+    for (let k = 0; k < p.arboles; k++) { const ex = r() < 0.5 ? x0 + 2 + r() * (mx - 3) : x1 - 2 - r() * 3, ez = z0 + 2 + r() * (z1 - z0 - 4); if (Math.abs(ez) < p.fondo / 2 + 1 && Math.abs(ex) < p.largo / 2 + 1) continue; arbol(G, ex, ez, entre(r, 4, 7), entre(r, 1.2, 2), k); }
+    if (p.espejo && p.estilo !== 'ventosilla') G.scale.x = -1;
+    G.userData = { params: p, casa };   /* R21d: el simulador usa solo la casa (la planta de OSM es la casa, no la parcela) */ return G; }
+
+  EG.CATEGORIAS.push({ id: 'chalets', nombre: 'Chalets con parcela', desc: 'Variaciones de la casa de Ventosilla, chalets de urbanización y adosados. Con muro o verja, garaje, leñera, árboles y a veces piscina.',
+    zonas: [['ventosilla', 'Como la casa de Ventosilla'], ['urbanizacion', 'Urbanización (serrano, moderno, mediterráneo)'], ['adosados', 'Adosados'], ['lujo', 'Villas de lujo (La Moraleja, Somosaguas, El Viso…)']], separacion: 52, crear: chalet,
+    etiquetas: { zona: null, estilo: 'Tipo', largo: 'Casa: largo (m)', fondo: 'Casa: fondo (m)', plantas: 'Plantas', espejo: 'En espejo', piedra: 'Piedra', teja: 'Cubierta', fachada: 'Fachada', cuatro: 'Cuatro aguas', chimenea: 'Chimenea', piscina: 'Piscina', tenis: 'Pista de tenis', lujo: null, valla: 'Cerca', garaje: 'Garaje', arboles: 'Árboles', viviendas: 'Viviendas' },
+    textos: { espejo: { true: 'sí', false: 'no' }, cuatro: { true: 'sí', false: 'no' }, chimenea: { true: 'sí', false: 'no' }, piscina: { true: 'sí', false: 'no' }, garaje: { true: 'sí', false: 'no' }, teja: { teja: 'teja árabe', tejaVieja: 'teja vieja', tejaClara: 'teja clara', pizarra: 'pizarra' }, valla: { piedra: 'muro de piedra', verja: 'murete con verja', seto: 'murete con seto' } } });
+})(window.EdificiosGen);
+/* Naves: industriales (polígono), agrícolas (con silos, abiertas, tenadas), almacenes con oficina. Uso de Catastro: industrial, almacén, agrario. */
+(function (EG) {
+  'use strict';
+  const U = EG.util, { rng, elige, entre, caja, hex } = U;
+  const L = c => new THREE.MeshLambertMaterial({ color: c });
+  const CHAPA = { gris: 0x9aa1a6, blanca: 0xdfe2e2, verde: 0x5e7d62, azul: 0x3d6a9a, granate: 0x8a3a33, beige: 0xc9b99a, crema: 0xe2d6b8 };
+  const EMPRESAS = ['TALLERES GARCÍA', 'LOGÍSTICA SIERRA', 'MADERAS DEL NORTE', 'HIERROS LOZOYA', 'COOPERATIVA', 'PIENSOS SAN ISIDRO', 'RECAMBIOS AUTO', 'CARPINTERÍA', 'ALMACÉN', 'TRANSPORTES', 'CERÁMICAS', 'MUEBLES', 'GRÚAS', 'NEUMÁTICOS', 'ALUMINIOS', 'FRIGORÍFICOS'];
+  function chapaTex(col, w, h, seed, opc) {   // pared de chapa en vertical, con portones, ventanas en banda y rótulo
+    const r = rng(seed), PX = 14, W = Math.min(2048, Math.round(w * PX)), H = Math.max(32, Math.round(h * PX)), sx = W / w, sy = H / h, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.fillStyle = hex(col); g.fillRect(0, 0, W, H); for (let x = 0; x < W; x += 0.25 * sx) { g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(x, 0, Math.max(1, 0.06 * sx), H); }
+    if (opc.bloque) { g.fillStyle = '#b8b2a6'; g.fillRect(0, H - opc.bloque * sy, W, opc.bloque * sy); g.strokeStyle = 'rgba(0,0,0,.15)'; for (let y = H - opc.bloque * sy; y < H; y += 0.2 * sy) for (let x = (Math.round(y / (0.2 * sy)) % 2) * 0.2 * sx; x < W; x += 0.4 * sx) g.strokeRect(x, y, 0.4 * sx, 0.2 * sy); }
+    if (opc.banda) { g.fillStyle = '#5d7180'; g.fillRect(0.5 * sx, H - (h - 0.9) * sy, W - sx, 0.6 * sy); g.fillStyle = 'rgba(255,255,255,.3)'; for (let x = 0; x < W; x += 1.2 * sx) g.fillRect(x, H - (h - 0.9) * sy, 2, 0.6 * sy); }
+    for (const pt of opc.portones || []) { const X = (pt.x - pt.w / 2) * sx, Y = H - pt.h * sy; g.fillStyle = pt.col; g.fillRect(X, Y, pt.w * sx, pt.h * sy); g.fillStyle = 'rgba(0,0,0,.2)'; for (let y = Y; y < H; y += 0.5 * sy) g.fillRect(X, y, pt.w * sx, 2); g.strokeStyle = '#333'; g.lineWidth = 3; g.strokeRect(X, Y, pt.w * sx, pt.h * sy); }
+    if (opc.rotulo) { g.fillStyle = opc.rotulo[1]; const rw = Math.min(W * 0.6, opc.rotulo[0].length * 0.6 * sx + sx), X = (W - rw) / 2, Y = 0.5 * sy; g.fillRect(X, Y, rw, 1.1 * sy); g.fillStyle = opc.rotulo[2]; g.font = `bold ${Math.round(0.75 * sy)}px Arial`; g.textAlign = 'center'; g.fillText(opc.rotulo[0], W / 2, Y + 0.85 * sy, rw - 8); }
+    const t = new THREE.CanvasTexture(c); t.anisotropy = 4; if (THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshLambertMaterial({ map: t }); }
+  function paredes(G, w, d, h, mf, ml, mt) { const pl = (W, H, m, x, z, ry) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(W, H), m); p.position.set(x, H / 2, z); p.rotation.y = ry; p.castShadow = p.receiveShadow = true; G.add(p); };
+    G.add(caja(w - 0.04, h, d - 0.04, L(0x888888), 0, h / 2, 0)); pl(w, h, mf, 0, d / 2 + 0.01, 0); pl(w, h, mt || ml, 0, -d / 2 - 0.01, Math.PI); pl(d, h, ml, w / 2 + 0.01, 0, Math.PI / 2); pl(d, h, ml, -w / 2 - 0.01, 0, -Math.PI / 2); }
+  function silo(G, x, z, h, rr, mat) { const c = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, h, 16), mat); c.position.set(x, h / 2 + 2.5, z); c.castShadow = true; G.add(c); const cono = new THREE.Mesh(new THREE.ConeGeometry(rr, rr * 0.7, 16), mat); cono.position.set(x, h + 2.5 + rr * 0.35, z); G.add(cono);
+    const pie = new THREE.Mesh(new THREE.ConeGeometry(rr, 1.6, 16), mat); pie.rotation.x = Math.PI; pie.position.set(x, 1.7, z); G.add(pie); for (const [a, b] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) G.add(caja(0.12, 2.6, 0.12, L(0x777777), x + a * rr * 0.6, 1.3, z + b * rr * 0.6)); }
+
+  function params(seed, zona) { const r = rng(seed * 4241 + 7), tipo = zona === 'agricola' ? elige(r, ['agricola', 'tenada', 'abierta', 'agricola']) : zona === 'almacen' ? 'almacen' : elige(r, ['industrial', 'industrial', 'almacen']);
+    return { seed, zona, tipo, largo: Math.round(tipo === 'tenada' ? entre(r, 18, 35) : entre(r, 20, 55)), fondo: Math.round(tipo === 'tenada' ? entre(r, 8, 12) : entre(r, 14, 30)), alto: tipo === 'tenada' ? entre(r, 3, 4) : entre(r, 6, 10),
+      cubierta: tipo === 'tenada' ? elige(r, ['teja', 'tejaVieja', 'fibrocemento']) : elige(r, ['chapa', 'chapaBlanca', 'chapaRoja', 'fibrocemento', 'chapaVerde']), forma: tipo === 'industrial' && r() < 0.3 ? 'curva' : 'dos', pendiente: entre(r, 0.12, 0.25),
+      color: elige(r, Object.keys(CHAPA)), zocaloBloque: r() < 0.6 ? entre(r, 1, 3) : 0, portones: 1 + Math.floor(r() * 3), colorPorton: elige(r, ['#d6d6d2', '#c0392b', '#2c5f8a', '#7f8c8d', '#e3b53a', '#3c6e47']),
+      rotulo: tipo !== 'agricola' && tipo !== 'tenada' && tipo !== 'abierta' && r() < 0.75, oficina: tipo === 'almacen' || (tipo === 'industrial' && r() < 0.45), silos: tipo === 'agricola' && r() < 0.7 ? 1 + Math.floor(r() * 3) : 0,
+      patio: tipo === 'industrial' || tipo === 'almacen', muelles: tipo === 'almacen' ? 2 + Math.floor(r() * 4) : 0, lucernario: r() < 0.5, semillaFachada: Math.floor(r() * 1e9) }; }
+
+  function nave(seed, zona) {
+    const p = params(seed, zona || 'industrial'), r = rng(p.semillaFachada), G = new THREE.Group(), w = p.largo, d = p.fondo, h = p.alto;
+    if (p.tipo === 'tenada') {   // tenada de piedra o bloque, baja y larga, con tejado de teja a un agua o dos
+      const m = new THREE.MeshLambertMaterial({ map: U.texturaFachada({ fachada: elige(r, ['granito', 'pizarraMamp', 'adobe', 'calizaTosca']), sinHuecos: true, desgaste: 'manchas' }, w, h, false, p.seed, false).t });
+      paredes(G, w, d, h, m, m); for (let x = -w / 2 + 3; x < w / 2 - 2; x += 5) G.add(caja(1.6, 1.8, 0.1, L(0x4a3426), x, 0.9, d / 2 + 0.06));
+      const t = U.tejado({ w, d, h: 0.3 * d / 2, forma: 'dos', vuelo: 0.4, tipo: p.cubierta, semilla: p.seed, muro: m }); t.position.y = h; G.add(t); G.userData = { params: p }; return G; }
+    if (p.tipo === 'abierta') {   // cobertizo abierto: pórticos metálicos, cubierta y balas de paja
+      const mp = L(0x6e7377); for (let x = -w / 2; x <= w / 2 + 0.01; x += 6) for (const z of [-d / 2, d / 2]) G.add(caja(0.3, h, 0.3, mp, x, h / 2, z));
+      G.add(caja(w, h, 0.1, chapaTex(CHAPA[p.color], w, h, p.seed, {}), 0, h / 2, -d / 2));
+      const t = U.tejado({ w, d, h: p.pendiente * d / 2, forma: 'dos', vuelo: 0.3, tipo: p.cubierta, semilla: p.seed }); t.position.y = h; G.add(t);
+      const bala = L(0xd9b85c); for (let i = 0; i < 6 + r() * 30; i++) G.add(caja(2.4, 1.2, 1.2, bala, -w / 2 + 2 + (i % 8) * 2.5, 0.6 + Math.floor(i / 16) * 1.2, -d / 2 + 1.5 + (Math.floor(i / 8) % 2) * 1.3));
+      G.userData = { params: p }; return G; }
+    const col = CHAPA[p.color], port = []; for (let i = 0; i < p.portones; i++) port.push({ x: (i + 1) * w / (p.portones + 1) - w / 2 + w / 2, w: entre(r, 4, 6), h: Math.min(h - 1, entre(r, 4, 5.5)), col: p.colorPorton });
+    const rot = p.rotulo ? [elige(r, EMPRESAS), elige(r, ['#ffffff', '#1d3557', '#c0392b', '#f1c40f']), '#000'] : null; if (rot) rot[2] = rot[1] === '#ffffff' || rot[1] === '#f1c40f' ? '#1d1d1d' : '#ffffff';
+    const mf = chapaTex(col, w, h, p.seed, { bloque: p.zocaloBloque, banda: r() < 0.5, portones: port, rotulo: rot }), ml = chapaTex(col, d, h, p.seed + 1, { bloque: p.zocaloBloque, banda: r() < 0.5, portones: r() < 0.4 ? [{ x: d / 2, w: 4.5, h: 4.5, col: p.colorPorton }] : [] }), mt = chapaTex(col, w, h, p.seed + 2, { bloque: p.zocaloBloque });
+    paredes(G, w, d, h, mf, ml, mt);
+    const muro = L(col), t = U.tejado({ w, d, h: p.forma === 'curva' ? 0.18 * d / 2 : p.pendiente * d / 2, forma: p.forma, vuelo: 0.3, tipo: p.cubierta, semilla: p.seed, muro }); t.position.y = h; G.add(t);
+    if (p.lucernario) for (let x = -w / 2 + 3; x < w / 2 - 3; x += 6) { const lz = d / 4, lc = caja(2, 0.06, 1.4, new THREE.MeshLambertMaterial({ color: 0xdfeaf0, transparent: true, opacity: 0.85 }), x, h + p.pendiente * lz + 0.04, d / 4); lc.rotation.x = Math.atan(p.pendiente); if (p.forma !== 'curva') G.add(lc); }
+    if (p.oficina) { const ow = Math.min(12, w * 0.4), oh = 7, ox = -w / 2 + ow / 2, q = { fachada: elige(r, ['revocoBlanco', 'aplacado', 'ladrilloVisto', 'revocoGris']), conBajo: true, bajo: 'portal', hBajo: 3.5, hp: 3.5, ventana: 'apaisada', modulo: 3, carpinteria: 0x3d3f42, persiana: 0x9aa0a4, zocalo: 'ninguno', desgaste: 'limpia', balcon: 'ninguno', azotea: 'antepecho', cornisa: false, reja: false };
+      const o = U.cuerpo(q, ow, 7, oh, p.seed + 3, U.materiales(q), r, true); o.position.set(ox, 0, d / 2 + 3.5); G.add(o); }
+    for (let i = 0; i < p.muelles; i++) { const x = -w / 2 + w * (i + 0.5) / p.muelles; G.add(caja(3.2, 1.2, 1.5, L(0x7f8c8d), x, 0.6, -d / 2 - 0.75)); G.add(caja(3.4, 3.4, 0.4, L(0x222222), x, 2.9, -d / 2 - 0.2)); }
+    for (let i = 0; i < p.silos; i++) silo(G, w / 2 + 3 + i * 3.6, -d / 4, entre(r, 6, 9), 1.5, L(0xc9ccce));
+    if (p.patio) { G.add(caja(w + 10, 0.03, d + 16, L(0x8f8b84), 0, 0.015, 2)); const vm = L(0x4a6e3a); for (const [ww, x, z] of [[w + 10, 0, d / 2 + 10], [w + 10, 0, -d / 2 - 6]]) { G.add(caja(ww, 2, 0.05, new THREE.MeshLambertMaterial({ color: 0x5c6b5e, transparent: true, opacity: 0.3 }), x, 1, z)); } for (const x of [-w / 2 - 5, w / 2 + 5]) G.add(caja(0.05, 2, d + 16, new THREE.MeshLambertMaterial({ color: 0x5c6b5e, transparent: true, opacity: 0.3 }), x, 1, 2)); }
+    G.userData = { params: p }; return G; }
+
+  EG.CATEGORIAS.push({ id: 'naves', nombre: 'Naves', desc: 'Naves de polígono con rótulo, oficinas y muelles; almacenes; naves agrícolas con silos, cobertizos con paja y tenadas de piedra.',
+    zonas: [['industrial', 'Polígono industrial'], ['almacen', 'Almacenes y logística'], ['agricola', 'Agrícolas y ganaderas']], separacion: 85, columnas: 5, crear: nave,
+    etiquetas: { zona: null, tipo: 'Tipo', largo: 'Largo (m)', fondo: 'Fondo (m)', alto: 'Alto (m)', cubierta: 'Cubierta', forma: 'Forma', pendiente: null, color: 'Color', zocaloBloque: 'Zócalo de bloque (m)', portones: 'Portones', colorPorton: null, rotulo: 'Rótulo', oficina: 'Oficinas', silos: 'Silos', patio: 'Patio vallado', muelles: 'Muelles de carga', lucernario: 'Lucernarios' },
+    textos: { forma: { dos: 'a dos aguas', curva: 'curva' }, rotulo: { true: 'sí', false: 'no' }, oficina: { true: 'sí', false: 'no' }, patio: { true: 'sí', false: 'no' }, lucernario: { true: 'sí', false: 'no' }, tipo: { industrial: 'industrial', almacen: 'almacén', agricola: 'agrícola', tenada: 'tenada', abierta: 'cobertizo abierto' } } });
+})(window.EdificiosGen);
 /* Monumentos hechos a mano, al nivel de la catedral de Sigüenza (2-dic). Cada uno con su planta de OSM (medidas y giro) para encajarlo en su sitio.
    Piezas comunes: textura de sillería en coordenadas del mundo, bolas y almenas instanciadas (miles de piezas sin coste), arquerías, torres con matacanes. */
 (function (EG) {
