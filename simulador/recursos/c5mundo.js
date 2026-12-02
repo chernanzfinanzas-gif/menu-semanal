@@ -115,7 +115,14 @@ window.C5 = (function () {
   async function rejilla(clave) { const d = DONDE.get(clave); if (!d) return null; const buf = await paquete(d[0]); if (!buf) return null;
     const bmp = await createImageBitmap(new Blob([buf.slice(d[1], d[1] + d[2])], { type: 'image/png' })), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(bmp, 0, 0);
     const px = g.getImageData(0, 0, c.width, c.height).data, h = new Float32Array(c.width * c.height);
-    for (let i = 0; i < h.length; i++) h[i] = (px[i * 4] * 65536 + px[i * 4 + 1] * 256 + px[i * 4 + 2]) / 256 - 32768; return { w: c.width, h: c.height, z: h }; }
+    for (let i = 0; i < h.length; i++) h[i] = (px[i * 4] * 65536 + px[i * 4 + 1] * 256 + px[i * 4 + 2]) / 256 - 32768;
+    if (clave[0] === 'c' && c.width === 201) alisarCiudad(clave.slice(1), h);   /* R24 (Carlos: «en Madrid… alisar el terreno»): el relieve trae escalones de ~20 m que en la ciudad, sobre pavimento, se ven como ondas */
+    return { w: c.width, h: c.height, z: h }; }
+  function alisarCiudad(k, h) { const [ix, iy] = k.split('_').map(Number), N = 201, B = 3; if (!isFinite(ix) || !isFinite(iy)) return;
+    const den = new Uint8Array(N * N); let hay = 0; for (let j = B; j < N - B; j++) for (let i = B; i < N - B; i++) if (enCiudad(ix * 1000 + i * 5, iy * 1000 + j * 5)) { den[j * N + i] = 1; hay++; }
+    if (!hay) return; let z = h;
+    for (let pase = 0; pase < 3; pase++) { const o = z.slice(); for (let j = B; j < N - B; j++) for (let i = B; i < N - B; i++) { const q = j * N + i; if (!den[q]) continue; let s2 = 0, n2 = 0; for (let dj = -B; dj <= B; dj++) for (let di = -B; di <= B; di++) { s2 += z[q + dj * N + di]; n2++; } o[q] = s2 / n2; } z = o; }
+    h.set(z); }
   function hashPieza(k) { if (HLOC.has(k)) return HLOC.get(k); const H = new Map(); for (const s of (SEGS.get(k) || [])) {
       const x0 = Math.floor((Math.min(s[0], s[3]) - MARG) / HC), x1 = Math.floor((Math.max(s[0], s[3]) + MARG) / HC), y0 = Math.floor((Math.min(s[1], s[4]) - MARG) / HC), y1 = Math.floor((Math.max(s[1], s[4]) + MARG) / HC);
       for (let gx = x0; gx <= x1; gx++) for (let gy = y0; gy <= y1; gy++) { const kk = gx * 100003 + gy; let L = H.get(kk); if (!L) H.set(kk, L = []); L.push(s); } }
@@ -154,7 +161,7 @@ window.C5 = (function () {
   C.calleInfo = (x, z) => { if (!C.aC5s || !M) return null; const [X, Y] = C.aC5s(x, z), [X1, Y1] = C.aC5s(x + 1, z), lu = Math.hypot(X1 - X, Y1 - Y) || 1, c = carreteraCerca(X, Y, true); if (!c || c.sup === 5) return null; return { dist: (c.d - c.w) / lu, z: c.z }; };
   C.allanar = L => { if (!L || !L.length || !C.aC5s) return 0; const tocados = new Map(); (C.padsHechos = C.padsHechos || []).push(...L.slice(0, 400));
     for (const q of L) { const [X, Y] = C.aC5s(q.x, q.z), [X1, Y1] = C.aC5s(q.x + q.ux, q.z + q.uz), lu = Math.hypot(X1 - X, Y1 - Y) || 1, ux = (X1 - X) / lu, uy = (Y1 - Y) / lu;
-      const p = { x: X, y: Y, ux, uy, ha: q.ha * lu, hb: q.hb * lu, h: q.h, corteSolo: !!q.corteSolo, bancal: !!q.bancal, hueco: !!q.hueco, ha0: (q.ha0 || 0) * lu, hb0: (q.hb0 || 0) * lu }, R = Math.hypot(p.ha, p.hb) + TAL_P; nPads++;
+      const p = { x: X, y: Y, ux, uy, ha: q.ha * lu, hb: q.hb * lu, h: q.h, corteSolo: !!q.corteSolo, bancal: !!q.bancal, hueco: !!q.hueco, via: !!q.via, ha0: (q.ha0 || 0) * lu, hb0: (q.hb0 || 0) * lu }, R = Math.hypot(p.ha, p.hb) + TAL_P + (p.via ? 16 : 0); nPads++;
       for (let gx = Math.floor((X - R) / PADC); gx <= Math.floor((X + R) / PADC); gx++) for (let gy = Math.floor((Y - R) / PADC); gy <= Math.floor((Y + R) / PADC); gy++) { const kk = gx * 100003 + gy; let A = PADS.get(kk); if (!A) PADS.set(kk, A = []); A.push(p); }
       // lo ya dibujado (rejillas de 5 m de cerca) y la altura en memoria
       for (let ix = Math.floor((X - R) / 1000); ix <= Math.floor((X + R) / 1000); ix++) for (let iy = Math.floor((Y - R) / 1000); iy <= Math.floor((Y + R) / 1000); iy++) { const k = ix + '_' + iy, m = CER.get(k), su = SUE.get(k);
@@ -165,13 +172,21 @@ window.C5 = (function () {
           for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const v = j * 201 + i, o = v * 3, h0 = A[o + 1], h1 = padAltura(ix * 1000 + i * 5, iy * 1000 + j * 5, h0); if (Math.abs(h1 - h0) > 0.01) { A[o + 1] = h1; n++;
               const k = BI.get(v); if (k !== undefined) { const b0 = (201 * 201 + k) * 3, b1 = (201 * 201 + BI.nb + k) * 3; A[b1 + 1] += h1 - A[b0 + 1]; A[b0 + 1] = h1; } } }   /* R21b (Carlos: «hay una raya ahí»): la faldilla del borde baja con su vértice; si no, asomaba como una raya */
           if (n) tocados.set(m, (tocados.get(m) || 0) + n); } } }
+    for (const q of L) { if (!q.via) continue; const [X, Y] = C.aC5s(q.x, q.z), R = 40; for (let ix = Math.floor((X - R) / 1000); ix <= Math.floor((X + R) / 1000); ix++) for (let iy = Math.floor((Y - R) / 1000); iy <= Math.floor((Y + R) / 1000); iy++) {
+        const md = MED.get(Math.floor(ix / 4) + '_' + Math.floor(iy / 4)), t = md && md.userData && md.userData.trozos ? md.userData.trozos.get(ix + '_' + iy) : null; if (!t || !t.isMesh) continue; const P = t.geometry.attributes.position, A = P.array; let n = 0;
+        for (let v = 0; v < P.count; v++) { const x = A[v * 3], y = -A[v * 3 + 2]; if (Math.abs(x - X) > R || Math.abs(y - Y) > R) continue; const h1 = padGrueso(x, y, A[v * 3 + 1]); if (h1 < A[v * 3 + 1] - 0.01) { A[v * 3 + 1] = h1; n++; } }
+        if (n) tocados.set(t, (tocados.get(t) || 0) + n); } }   /* R26: la trinchera de la vía también en las piezas de media distancia ya dibujadas */
     for (const m of tocados.keys()) { m.geometry.attributes.position.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); }
     let t = 0; for (const n of tocados.values()) t += n; return t; };
   function plegar(x, y, h) { return padAltura(x, y, plegar0(x, y, h)); }
   function plegar0(x, y, h) { h = plegarAgua(x, y, h); let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
     if (c.sup === 3) { const n = carreteraCerca(x, y, true); if (n && n.d < n.w + 1.2 + TALUD) c = n; else return Math.min(h, c.z - 4 + Math.max(0, c.d - c.w - 6) * 0.7); }
     const nucleo = c.w + 1.2; if (c.d <= nucleo) return c.z - 0.12;   /* carretera manda sobre el agua */ if (c.d >= nucleo + TALUD) return h; let t = (c.d - nucleo) / TALUD; t = t * t * (3 - 2 * t); return (c.z - 0.12) * (1 - t) + h * t; }
-  function plegarGrueso(x, y, h) { h = plegarAgua(x, y, h); let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
+  /* R26 (Carlos: «falta la vía y la catenaria»): las piezas de media distancia (puntos cada 25 m) no recogían la trinchera de 9 m de la vía y la tapaban; ahí el terreno baja a la vía en 12 m más a cada lado */
+  function padGrueso(x, y, h) { if (!nPads) return h; const L = PADS.get(Math.floor(x / PADC) * 100003 + Math.floor(y / PADC)); if (!L) return h; let r = h;
+    for (const p of L) { if (!p.via) continue; const dx = x - p.x, dy = y - p.y, a = dx * p.ux + dy * p.uy, b = -dx * p.uy + dy * p.ux; if (Math.abs(a) < p.ha + 12 && Math.abs(b) < p.hb + 12) r = Math.min(r, p.h); } return r; }
+  function plegarGrueso(x, y, h) { return padGrueso(x, y, plegarGrueso0(x, y, h)); }
+  function plegarGrueso0(x, y, h) { h = plegarAgua(x, y, h); let c = carreteraCerca(x, y); if (!c || c.sup === 5) return h;
     if (c.sup === 3) { const n = carreteraCerca(x, y, true); if (n && n.d < n.w + 25) c = n; else return Math.min(h, c.z - 4 + Math.max(0, c.d - c.w - 25) * 0.5); }
     return Math.min(plegar(x, y, h), c.z - 0.6 + Math.max(0, c.d - c.w - 25) * 0.5); }
   // ---- mallas (idénticas a la C5) ----
@@ -213,7 +228,13 @@ window.C5 = (function () {
   const ruido = (x, y) => { const s = Math.sin(x * 0.0123 + y * 0.0457) * 43758.5453 + Math.sin(x * 0.031 - y * 0.017) * 12345.67; return s - Math.floor(s); };
   /* 2-dic (Carlos: «vestir nuestros paisajes… suelo con textura»): dentro de los pueblos el suelo no es gris: entre casas hay patios de tierra, hierba, huertos y eras, en manchas */
   const URB = [[[.56, .49, .37], [.62, .54, .40], [.58, .50, .38], [.54, .48, .37]], [[.44, .58, .28], [.70, .63, .40], [.54, .58, .32], [.46, .54, .32]], [[.36, .56, .24], [.40, .56, .26], [.48, .52, .30], [.44, .48, .32]], [[.64, .58, .46], [.70, .63, .48], [.66, .60, .47], [.62, .57, .46]]];
-  function colorDe(cl, est, x, y) { if ((cl === 1 || cl === 2) && x != null) { const q = ruido(x * 0.013 + 3.1, y * 0.013 - 1.7), q2 = ruido(x * 0.05, y * 0.05), L = cl === 2 ? URB[q < 0.6 ? 3 : 0] : URB[q < 0.38 ? 0 : q < 0.72 ? 1 : q2 < 0.5 ? 2 : 3]; return L[Math.min(est, 3)]; }
+  /* R24 (Carlos: «pavimentado en ciudades - Madrid, Segovia, en núcleo urbano, que no tengan campo en mitad de las calles»): en las 46 ciudades grandes, el suelo urbano es pavimento (asfalto y losa de granito en manchas); parques y descampados siguen con su color */
+  let NUC = null; const PAV = [[.44, .45, .47], [.60, .59, .56], [.52, .52, .52]];
+  function nucleos() { if (NUC) return NUC; const L = window.RECURSOS_SIM && RECURSOS_SIM.nucleosGrandes; if (!L || !C.aC5s || typeof v3 === 'undefined' || !v3.aXZ) return null;
+    try { NUC = L.map(([n, la, lo, pop]) => { const q = v3.aXZ(la, lo), [X, Y] = C.aC5s(q.x, q.z), q2 = v3.aXZ(la + 0.001, lo), [X2, Y2] = C.aC5s(q2.x, q2.z), lu = Math.hypot(X2 - X, Y2 - Y) / 111; return { x: X, y: Y, r2: Math.pow((pop > 1e6 ? 12000 : pop > 1e5 ? 3500 : pop > 4e4 ? 2500 : 1800) * lu, 2) }; }); } catch (e) { NUC = null; } return NUC; }
+  const enCiudad = (x, y) => { const N = nucleos(); if (!N) return false; for (const c of N) if ((x - c.x) * (x - c.x) + (y - c.y) * (y - c.y) < c.r2) return true; return false; };
+  function colorDe(cl, est, x, y) { if ((cl === 1 || cl === 2) && x != null && enCiudad(x, y)) { const q = ruido(x * 0.02 + 5.3, y * 0.02 - 2.1); return PAV[q < 0.45 ? 0 : q < 0.8 ? 1 : 2]; }
+    if ((cl === 1 || cl === 2) && x != null) { const q = ruido(x * 0.013 + 3.1, y * 0.013 - 1.7), q2 = ruido(x * 0.05, y * 0.05), L = cl === 2 ? URB[q < 0.6 ? 3 : 0] : URB[q < 0.38 ? 0 : q < 0.72 ? 1 : q2 < 0.5 ? 2 : 3]; return L[Math.min(est, 3)]; }
     const p = PAL[cl]; if (!p) return null; return p[Math.min(est, p.length - 1)]; }
   function colorSuelo(x, y, h, col, k) { const est = US.est == null ? (US.est = estacionN()) : US.est;
     /* mezcla suave entre las 4 celdas de 25 m que rodean el punto: sin escalones en los bordes de las manchas */
@@ -249,9 +270,9 @@ window.C5 = (function () {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPdet;').replace('#include <project_vertex>', '#include <project_vertex>\nvWPdet = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPdet;\nuniform sampler2D detMap;').replace('#include <color_fragment>', `#include <color_fragment>
         { float dCam = length(vWPdet - cameraPosition); float k = clamp(1.0 - dCam / 260.0, 0.0, 1.0);
-          float a = texture2D(detMap, vWPdet.xz * 0.28).r, b = texture2D(detMap, vWPdet.xz * 0.045 + 0.37).r;
-          diffuseColor.rgb *= mix(1.0, 0.55 + 0.55 * a, 0.75 * k) * mix(1.0, 0.7 + 0.38 * b, 0.6); }`); };
-    m.customProgramCacheKey = () => 'sueloDet1'; return m; }
+          float a = texture2D(detMap, vWPdet.xz * 0.28).r, b = texture2D(detMap, vWPdet.xz * 0.009 + 0.37).r, k2 = clamp(1.0 - dCam / 900.0, 0.0, 1.0);
+          diffuseColor.rgb *= mix(1.0, 0.55 + 0.55 * a, 0.75 * k) * mix(1.0, 0.82 + 0.22 * b, 0.5 * k2); }`); };   /* R24: la escala grande (antes cada 22 m) se veía como ondas de lejos: ahora cada 110 m, más suave y apagada a 900 m */
+    m.customProgramCacheKey = () => 'sueloDet2'; return m; }
   async function malla(nx, ny, f, offset, falda) { const pos = new Float32Array(nx * ny * 3), col = new Float32Array(nx * ny * 3), idx = []; let tt = performance.now();
     for (let j = 0; j < ny; j++) { if (performance.now() - tt > 5) { await fotograma(); tt = performance.now(); } for (let i = 0; i < nx; i++) { const [x, y, h] = f(i, j), k = (j * nx + i) * 3; pos[k] = x; pos[k + 1] = h; pos[k + 2] = -y;
       colorSuelo(x, y, h, col, k); } }
