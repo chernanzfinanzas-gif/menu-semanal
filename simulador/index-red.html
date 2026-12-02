@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PRUEBA RED R19 · Simulador · KHB En Forma</title>
+<title>PRUEBA RED R20 · Simulador · KHB En Forma</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
@@ -23,6 +23,7 @@ if (!LIGERO) document.write(['modelos','vegetacion','texturas','edificios','edif
 <script src="recursos/segmentos.js"></script>
 <script src="recursos/catalogo.js"></script>
 <script src="recursos/hitos.js"></script>
+<script src="recursos/monumentos.js"></script>
 <script src="recursos/pueblos.js" onerror="void 0"></script>
 <script src="recursos/bots.js"></script>
 <script src="recursos/dispositivos.js"></script>
@@ -7479,13 +7480,17 @@ function casaCarlos(O, hx0, hz0, hx1, hz1){
   return { H: yR - (hz1 - hz0) / 2 * 0.3 + 0.0 + 0.0 + (yR - H0) * 0 , sP: esc0 + 0.6 - hx0 }; }
 /* v315: fincas singulares (Carlos): su casa de Ventosilla, colocada por su mapa (unos 30 m de margen hasta tener el punto exacto) */
 const SINGULARES_FINCA = [{ nombre: 'Finca de Carlos (Ventosilla)', lat: 41.18358, lon: -3.69429, seed: 1, opc: { mia: true }, ancho: 22, fondo: 36.6 }];
+/* R20 (2-dic): la finca, en su parcela catastral 1901401 (centro 41,1834903 −3,694669), con la casa en su sitio y su rumbo y el garaje del Catastro; los 50 × 50 m de alrededor sin otros edificios */
+if (window.FINCA_REAL) SINGULARES_FINCA[0] = { nombre: 'Finca de Carlos (Ventosilla)', lat: FINCA_REAL.lat, lon: FINCA_REAL.lon, real: true, ancho: 44, fondo: 44 };
 function grupoSingular(M){ const G = new THREE.Group(); for (const p of M.partes) { const me = new THREE.Mesh(p.geo, p.mat); me.castShadow = me.receiveShadow = calidad().sombra; G.add(me); } return G; }
 /* v318 (Carlos: «faltan muchas casas según el mapa que te pasé» en Ventosilla): casas sacadas de su mapa del IGN, calibrado con la SG-V-2345 de la red (error medio 1,9 m); solo las que no estaban en OSM */
 const CASAS_IGN = [[41.184278,-3.695165,17.3,20.7],[41.184229,-3.694297,13.2,18.2],[41.184126,-3.695118,9.1,9.9],[41.183754,-3.69372,28.9,20.7],[41.183554,-3.693683,13.2,12.4],[41.183564,-3.693876,5.0,6.6],[41.183547,-3.693956,4.5,6.6],[41.183462,-3.694679,9.1,9.9],[41.183226,-3.694763,32.2,20.7],[41.183256,-3.695044,6.6,7.4],[41.18304,-3.6944,39.7,18.2],[41.182844,-3.693873,19.0,16.5],[41.182622,-3.693925,14.0,16.5],[41.18254,-3.693707,17.3,10.7],[41.182413,-3.693902,10.7,11.6],[41.181918,-3.694544,5.8,6.6],[41.181808,-3.694185,25.6,27.3],[41.181867,-3.694832,9.9,6.6],[41.18183,-3.69095,6.6,5.8],[41.181757,-3.694696,14.9,14.9],[41.181756,-3.690382,9.9,9.9],[41.181688,-3.68977,12.4,12.4],[41.181686,-3.690469,9.1,9.1],[41.181554,-3.694562,16.5,27.3],[41.181659,-3.694858,7.4,6.6],[41.1816,-3.693499,7.4,8.3],[41.181524,-3.689799,12.4,14.0],[41.181534,-3.693824,4.5,5.8],[41.181523,-3.6947,5.8,4.5],[41.181397,-3.694754,9.1,9.1],[41.1814,-3.69371,9.1,5.8],[41.181273,-3.694107,5.0,4.5],[41.181181,-3.694735,10.7,15.7],[41.181155,-3.689905,14.9,13.2],[41.18111,-3.691988,9.9,11.6],[41.181113,-3.690279,7.4,7.4],[41.180944,-3.695738,9.9,6.6],[41.180655,-3.691545,9.1,10.7],[41.180556,-3.691444,5.8,6.6],[41.180531,-3.690991,5.0,5.8]];
 /* v318 (Carlos: «entre los núcleos con casas hay bastantes bosques de sabinas… entre Tejadilla y Las Casas Altas también es arbolado»): sabinar entre Ventosilla, Tejadilla y Las Casas Altas */
 const SABINARES = [{ la0: 41.1770, la1: 41.1930, lo0: -3.7010, lo1: -3.6760, nucleos: [[41.182463, -3.694194], [41.182585, -3.688727], [41.18624, -3.682617]], rNucleo: 95 }];
 const SINGULARES_MONUMENTO = [{ nombre: 'Castillo de Sigüenza (Parador)', lat: 41.063988, lon: -2.64115, gen: () => geoCastilloSig(), giro: -157 * Math.PI / 180, escala: 1.1, desp: -5.5, quita: 48 },
-  { nombre: 'Catedral de Sigüenza', lat: 41.068738, lon: -2.640969, gen: () => geoCatedralSig(), giro: 0, escala: 1, desp: 0, quita: 0 }];   /* v324 */   /* v316: su planta de OSM se vestía de nave de chapa */
+  { nombre: 'Catedral de Sigüenza', lat: 41.068738, lon: -2.640969, gen: () => geoCatedralSig(), giro: 0, escala: 1, desp: 0, quita: 0 }];
+/* R20 (Carlos, 2-dic: «poner monumentos en su lugar… y los que tengan situación fija»): los monumentos de la galería (recursos/monumentos.js) en su sitio de OSM */
+if (window.MONUMENTOS_FIJOS) for (const m of MONUMENTOS_FIJOS) SINGULARES_MONUMENTO.push({ nombre: m.nombre, lat: m.lat, lon: m.lon, gen: () => fabricarMonumento(m.k, !!m.tab), giro: (90 - m.az) * Math.PI / 180, escala: 1, desp: 0, quita: m.r, sonda: m.sonda, tab: m.tab });   /* v324 */   /* v316: su planta de OSM se vestía de nave de chapa */
 /* v335 (Carlos, 29-nov: «sigue con la estación del tren»). Cada pueblo con una vía de tren a menos de 1,2 km de su centro tiene estación en el punto de la vía más cercano,
    del lado del pueblo y de cara a las vías: en pueblos grandes, la estación clásica de ladrillo y piedra (cuerpo central de dos plantas a cuatro aguas, dos alas bajas,
    puertas en arco), andén largo con marquesina de hierro, reloj, carteles azules con el nombre y muelle de mercancías; en los pequeños, un apeadero con caseta y andén corto.
@@ -10349,11 +10354,13 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
       const me = new THREE.Mesh(uvPlanar(geoCastilloMedinaceli(P, dir), 4), matArenisca()); me.position.set(q.x, lo_ + 0.2, q.z); me.castShadow = me.receiveShadow = calidad().sombra; log('3D: castillo de Medinaceli en su sitio.'); return me; } }); }
   // v316: monumentos singulares hechos a mano (el castillo de Sigüenza), en el sitio de su planta de OSM
   for (const S of SINGULARES_MONUMENTO) { const q = v3.aXZ(S.lat, S.lon); if (!C.dentro(q.x, q.z)) continue;
-    L.push({ k: 'hito', x: q.x, z: q.z, r: 60, hacer: () => { const G = grupoSingular(S.gen()), a = S.giro, fx = Math.sin(a), fz = Math.cos(a); let lo_ = Infinity;
-      for (const [u, w] of [[-40, -30], [40, -30], [-40, 40], [40, 40], [0, 0]]) { const X = q.x + (u * Math.cos(a) + w * Math.sin(a)) * S.escala, Z = q.z + (-u * Math.sin(a) + w * Math.cos(a)) * S.escala; lo_ = Math.min(lo_, hVis(X, Z)); }
-      const yc = hVis(q.x, q.z); G.scale.setScalar(S.escala); G.position.set(q.x + fx * S.desp * S.escala, Math.max(lo_ + 0.5, yc - 1.2), q.z + fz * S.desp * S.escala); G.rotation.y = a; return G; } }); }
+    L.push({ k: 'hito', x: q.x, z: q.z, r: Math.max(60, (S.sonda || 40) * 1.4), nombre: S.nombre, hacer: () => { const R0 = S.gen(); if (!R0) return null; const G = R0.isObject3D ? R0 : grupoSingular(R0), a = S.giro, fx = Math.sin(a), fz = Math.cos(a); let lo_ = Infinity, hi_ = -Infinity; const ks = (S.sonda || 40) / 40;
+      for (const [u, w] of [[-40, -30], [40, -30], [-40, 40], [40, 40], [0, 0], [-40, 0], [40, 0], [0, -40], [0, 40]]) { const X = q.x + (u * Math.cos(a) + w * Math.sin(a)) * S.escala * ks, Z = q.z + (-u * Math.sin(a) + w * Math.cos(a)) * S.escala * ks, y = hVis(X, Z); lo_ = Math.min(lo_, y); hi_ = Math.max(hi_, y); }
+      if (S.sonda && S.sonda <= 12) lo_ = hi_ - 0.45;   /* R20: las fuentes, a ras del punto más alto de su planta (si no, en cuesta el pilón se entierra) */
+      const yc = hVis(q.x, q.z); G.scale.setScalar(S.escala); G.position.set(q.x + fx * S.desp * S.escala, S.tab ? yc - S.tab + 0.15 : Math.max(lo_ + 0.5, yc - 1.2), q.z + fz * S.desp * S.escala); G.rotation.y = a; if (S.sonda) log('3D: ' + S.nombre + ' en su sitio.'); return G; } }); }
   // v315 (Carlos: «mi casa en el pueblo… ponerla allí como edificio singular»): fincas singulares en su sitio; la puerta mira al este
   for (const F of SINGULARES_FINCA) { const q = v3.aXZ(F.lat, F.lon); if (!C.dentro(q.x, q.z)) continue;
+    if (F.real && window.fabricarFincaReal) { L.push({ k: 'hito', x: q.x, z: q.z, r: 40, nombre: F.nombre, hacer: () => { const y0 = hVis(q.x, q.z), G = fabricarFincaReal((x, z) => hVis(q.x + x, q.z + z) - y0); G.position.set(q.x, y0, q.z); log('3D: tu finca en su parcela.'); return G; } }); continue; }
     L.push({ k: 'hito', x: q.x, z: q.z, r: 40, hacer: () => { const M = geoFinca(F.seed, F.opc), G = grupoSingular(M), a = Math.PI / 2 + (F.giro || 0); let lo_ = Infinity, hi = -Infinity;
       for (const [u, w] of [[-M.fondo / 2, -M.ancho / 2], [M.fondo / 2, -M.ancho / 2], [-M.fondo / 2, M.ancho / 2], [M.fondo / 2, M.ancho / 2], [0, 0]]) { const X = q.x + u * Math.cos(a) + w * Math.sin(a), Z = q.z - u * Math.sin(a) + w * Math.cos(a), y = hVis(X, Z); lo_ = Math.min(lo_, y); hi = Math.max(hi, y); }
       G.position.set(q.x, (lo_ + hi) / 2 - 0.05, q.z); G.rotation.y = a; return G; } }); } }
@@ -10370,7 +10377,8 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
   const PUEBLOS = []; if (!CONED) for (const p of ((window.RECURSOS_SIM && RECURSOS_SIM.pueblosReales) || [])) { const M = new Map();
     for (const e of p.edif) { const k = Math.floor(e[1][0] / 2700) + ',' + Math.floor(e[1][1] / 3600); if (!M.has(k)) M.set(k, []); M.get(k).push(e); }
     for (const [k, L2] of M) { const [a, b] = k.split(',').map(Number); PUEBLOS.push({ nombre: p.n + (M.size > 1 ? ' (' + (PUEBLOS.length + 1) + ')' : ''), tipo: 'barrio', lat: p.lat + (a + 0.5) * 2700 / 1e6, lon: p.lon + (b + 0.5) * 3600 / 1e6, lat0: p.lat, lon0: p.lon, r: 260, edif: L2, mudo: true }); } }
-  for (const h of ((window.RECURSOS_SIM && RECURSOS_SIM.hitos) || []).concat(PUEBLOS)) { if (h.tipo === 'cristal') apartarDeRuta(h, 2.5); const q = v3.aXZ(h.lat, h.lon); if (!C.dentro(q.x, q.z)) continue;
+  for (const h of ((window.RECURSOS_SIM && RECURSOS_SIM.hitos) || []).concat(PUEBLOS)) { if (window.MONUMENTOS_TAPAN && MONUMENTOS_TAPAN.has(h.nombre)) continue;   /* R20: lo sustituye el monumento nuevo */
+    if (h.tipo === 'cristal') apartarDeRuta(h, 2.5); const q = v3.aXZ(h.lat, h.lon); if (!C.dentro(q.x, q.z)) continue;
     if (h.tipo === 'barrio' && CONED) continue;
     if (h.tipo === 'barrio' && h.edif) { const la0 = h.lat0 ?? h.lat, lo0 = h.lon0 ?? h.lon, ed = h.edif.map(([lv, f]) => { const P = []; for (let i = 0; i < f.length; i += 2) { const p = v3.aXZ(la0 + f[i] / 1e6, lo0 + f[i + 1] / 1e6); P.push([p.x - q.x, p.z - q.z]); } return [lv, P]; });
       L.push({ k: 'barrio', x: q.x, z: q.z, r: h.r || 600, nombre: h.mudo ? null : h.nombre, hacer: () => { const base = hVis(q.x, q.z), G = geoBarrio(ed, (x, z) => hVis(q.x + x, q.z + z) - base); G.position.set(q.x, base, q.z); if (!h.mudo) log('3D: ' + h.nombre + ': ' + G.userData.n + ' edificios.'); return G; } }); continue; }
@@ -10405,7 +10413,7 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
     if (['alcala', 'estanque', 'cristal', 'angel', 'cibeles', 'neptuno', 'verja', 'singular', 'suelo', 'lago', 'casetas'].includes(h.tipo)) { const loc = arr => (arr || []).map(([la, lo]) => { const p = v3.aXZ(la, lo); return [p.x - q.x, p.z - q.z]; });   /* v274: monumentos del critérium de Madrid */
       const P = loc(h.planta), A = loc(h.agua), Mo = loc(h.monumento), Ls = (h.lineas || []).map(loc), todos = [].concat(P, A, Mo, ...Ls), r = Math.max(20, ...todos.map(([x, z]) => Math.hypot(x, z)));
       L.push({ k: h.tipo, x: q.x, z: q.z, r, nombre: h.nombre, hacer: () => { const base = hVis(q.x, q.z), hR = (x, z) => hVis(q.x + x, q.z + z) - base;
-        const g = h.tipo === 'suelo' ? geoSuelo(P, hR, h.sub, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d > (h.sub === 'asfalto' ? 36 : h.sub === 'glorieta' ? 4.4 : h.sub === 'cesped' && /Isleta/.test(h.nombre || '') ? 1e-9 : 6), h.huecos ? h.huecos.map(hh => loc(hh)) : null) : h.tipo === 'singular' ? geoSingular(h.sub, P, hR, loc([h.foco])[0]) : h.tipo === 'alcala' ? geoAlcala(P) : h.tipo === 'casetas' ? geoCasetas(P, hR, Math.round(Math.abs(h.lat * 1e6))) : h.tipo === 'lago' ? geoLago(P, hR) : h.tipo === 'estanque' ? geoEstanque(A, Mo, hR) : h.tipo === 'cristal' ? geoCristal(P, A, hR) : h.tipo === 'verja' ? geoVerja(Ls, hR, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d < 380, v3.cercana && v3.via ? (x, z) => { const r = aRuta(q.x + x, q.z + z); return r.d < r.W2 + 1.8; } : null, v3.cercana && v3.via ? (x, z) => apartarDeCalzada(q.x + x, q.z + z, q) : null) : geoFuente(P, h.tipo, hR);
+        const g = h.tipo === 'suelo' ? geoSuelo(P, hR, h.sub, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d > (h.sub === 'asfalto' ? 36 : h.sub === 'glorieta' ? 4.4 : h.sub === 'cesped' && /Isleta/.test(h.nombre || '') ? 1e-9 : 6), h.huecos ? h.huecos.map(hh => loc(hh)) : null) : h.tipo === 'singular' ? geoSingular(h.sub, P, hR, loc([h.foco])[0]) : h.tipo === 'alcala' ? geoAlcala(P) : h.tipo === 'casetas' ? geoCasetas(P, hR, Math.round(Math.abs(h.lat * 1e6))) : h.tipo === 'lago' ? geoLago(P, hR) : h.tipo === 'estanque' ? geoEstanque(A, window.MONUMENTOS_TAPAN && MONUMENTOS_TAPAN.has('Monumento a Alfonso XII') ? null : Mo, hR) : h.tipo === 'cristal' ? geoCristal(P, A, hR) : h.tipo === 'verja' ? geoVerja(Ls, hR, (x, z) => !v3.cercana || v3.cercana(q.x + x, q.z + z).d < 380, v3.cercana && v3.via ? (x, z) => { const r = aRuta(q.x + x, q.z + z); return r.d < r.W2 + 1.8; } : null, v3.cercana && v3.via ? (x, z) => apartarDeCalzada(q.x + x, q.z + z, q) : null) : geoFuente(P, h.tipo, hR);
         if (!g) return new THREE.Group(); const pav = h.tipo === 'suelo' && h.sub === 'pavimento'; if (pav) uvMundo(g, q.x, q.z, 1.2);
         const mt = pav ? (C.matPav = C.matPav || new THREE.MeshLambertMaterial({ map: texGranito(), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })) : h.tipo === 'suelo' ? (C.matSuelo = C.matSuelo || new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })) : g.userData.obra ? matsObra() : C.hitos.mat;
         const me = new THREE.Mesh(g, mt); me.position.set(q.x, base, q.z); me.castShadow = h.tipo !== 'suelo' && calidad().sombra; me.receiveShadow = calidad().sombra; if (h.tipo !== 'suelo') log('3D: ' + h.nombre + ' en su sitio.'); return me; } }); continue; }
@@ -12579,7 +12587,7 @@ window.addEventListener('beforeunload', e => { if (sesion.corriendo) { e.prevent
     if (por.paso === 1) h = h.replace('{{ftpC}}', ftpDe('carlos')).replace('{{ftpS}}', ftpDe('susana')).replace('{{ultC}}', ultimaDe('carlos')).replace('{{ultS}}', ultimaDe('susana'));
     if (por.paso === 2) h = cabUsuario(h).replace('{{aparatos}}', aparatos() + filaEcg());
     if (por.paso === 3) h = ficha(cabUsuario(h));
-    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R19</span>' + '</div>'; }   // v206: qué versión estás usando
+    { const vs = ((document.querySelector('h1 .sub') || {}).textContent || '').match(/v\d+[a-z]?/); if (vs) h += '<div style="position:absolute;left:24px;bottom:16px;font-size:13px;color:#6e7681;font-weight:600">Simulador ' + vs[0] + ' · <span style="color:#f0883e">PRUEBA RED R20</span>' + '</div>'; }   // v206: qué versión estás usando
     P.innerHTML = '<div class="lienzo">' + h + '</div>';
     P.querySelectorAll('[data-acc]').forEach(el => { if (!el.dataset.borde) el.dataset.borde = el.style.border || ''; el.onclick = ev => { ev.preventDefault(); accion(el); }; });
     escalar(); marcar(); }
