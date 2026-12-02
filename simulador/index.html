@@ -13945,7 +13945,8 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
 <script>
 (function(){
   const R = $('fichaR'), Z = R.querySelector('.lz'), AC = '#c6f432';
-  const fi = { abierta: false, tab: 0, per: 0, iAct: 0, filtro: 0, cur: 1, vuelta: null, iEvo: 0 };
+  const fi = { abierta: false, tab: 0, per: 0, iAct: 0, filtro: 0, cur: 1, vuelta: null, iEvo: 0, hace: 30 };
+  const HACE = [30, 60, 120, 180, 360];   /* v400j */
   window.pFicha = fi;
   const TABS = ['Resumen', 'Actividades', 'Curva', 'Reserva', 'Evolución'], PERS = ['Semana', 'Mes', 'Trimestre', 'Año'], FILTROS = ['todas', 'Zwift', '.zwo', 'rutas'], CURS = [30, 90, 365];
   const MARCAS = [0, 3, 4, 5, 6];
@@ -13956,15 +13957,18 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
   addEventListener('resize', () => { if (fi.abierta) escalar(); });
   function datos(){ const A = actividadesFicha(), ftp = FTP(), hoy = Date.now();
     const mejores = desde => DUR_FICHA.map((_, i) => { let m = null; for (const a of A) if (a.b && a.b[i] && new Date(a.fecha) >= desde && (!m || a.b[i] > m.w)) m = { w: a.b[i], fecha: a.fecha }; return m; });
+    const entre = (a, b) => DUR_FICHA.map((_, i) => { let m = null; for (const x of A) { const t = new Date(x.fecha); if (x.b && x.b[i] && t >= a && t < b && (!m || x.b[i] > m.w)) m = { w: x.b[i], fecha: x.fecha }; } return m; });
+    /* v400j (Carlos: «en la curva de potencia, ¿cómo podemos ver la evolución?… que la tercera línea sea de hace X días, con selector 30, 60, 120, 180, 360»): la curva de 90 días tal como era hace X días */
+    const BH = entre(new Date(hoy - (fi.hace + 90) * 864e5), new Date(hoy - fi.hace * 864e5));
     const BP = mejores(new Date(hoy - CURS[fi.cur] * 864e5)), B90 = mejores(new Date(hoy - 90 * 864e5)), BS = mejores(new Date(0)), fiable = B90.map((m, i) => !!m && m.w >= UMBRAL_MAX[i] * ftp);
     const faltan = [0, 3, 4, 5].filter(i => !fiable[i]); let tipo = null;
     try { if (B90.slice(0, 5).every(Boolean)) tipo = tipoCorredor(B90.map(m => m && m.w), ftp); } catch(e) {}
-    return { A, ftp, BP, B90, BS, faltan, tipo }; }
-  function curva(cv, D, B){ const W = cv.width = cv.clientWidth * 2, H = cv.height = cv.clientHeight * 2, x = cv.getContext('2d');
+    return { A, ftp, BP, B90, BS, BH, faltan, tipo }; }
+  function curva(cv, D, B, BH){ const W = cv.width = cv.clientWidth * 2, H = cv.height = cv.clientHeight * 2, x = cv.getContext('2d');
     const X = t => 10 + Math.log(t / 5) / Math.log(3600 / 5) * (W - 20), top = Math.max(D.ftp * 1.6, ...D.BS.filter(Boolean).map(m => m.w)) * 1.05, Y = w => H - 10 - Math.sqrt(w / top) * (H - 30);
     const linea = (L, dash, col, w) => { const P = L.map((m, i) => m ? [X(DUR_FICHA[i]), Y(m.w)] : null).filter(Boolean); if (P.length < 2) return; x.setLineDash(dash); x.strokeStyle = col; x.lineWidth = w; x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.stroke(); x.setLineDash([]); };
     x.strokeStyle = 'rgba(210,153,34,.5)'; x.setLineDash([10, 8]); x.lineWidth = 2; x.beginPath(); x.moveTo(0, Y(D.ftp)); x.lineTo(W, Y(D.ftp)); x.stroke(); x.setLineDash([]);
-    linea(D.BS, [12, 10], '#6e7681', 4); linea(B, [], AC, 5); }
+    linea(D.BS, [12, 10], '#6e7681', 4); if (BH) linea(BH, [], '#a371f7', 3.5); linea(B, [], AC, 5); }
   function resumenPer(A){ const lunes = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x; };
     const ini = k => { const d = new Date(); if (fi.per === 0) return lunes(d).getTime() - k * 7 * 864e5; if (fi.per === 1) return new Date(d.getFullYear(), d.getMonth() - k, 1).getTime(); if (fi.per === 2) { const q = Math.floor(d.getMonth() / 3) * 3; return new Date(d.getFullYear(), q - 3 * k, 1).getTime(); } return new Date(d.getFullYear() - k, 0, 1).getTime(); };
     const de = k => { const a = ini(k), b = k ? ini(k - 1) : Infinity; return A.filter(x => { const t = new Date(x.fecha).getTime(); return t >= a && t < b; }); };
@@ -13986,9 +13990,9 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
       + '</header>';
     if (fi.tab === 0) {
       const [p0, p1, pq] = resumenPer(A), ult = A.slice().reverse().slice(0, 6), R0 = leerLogReserva(), uR = R0[R0.length - 1];
-      h += '<div class="caja" style="left:40px;top:108px;width:786px;height:298px"><div style="display:flex;justify-content:space-between"><span class="et">CURVA DE POTENCIA</span><span style="font-size:13px;color:#9aa6b2"><b style="color:' + AC + '">━</b> 90 días · <b>╌</b> desde siempre</span></div>'
+      h += '<div class="caja" style="left:40px;top:108px;width:786px;height:298px"><div style="display:flex;justify-content:space-between"><span class="et">CURVA DE POTENCIA</span><span style="font-size:13px;color:#9aa6b2"><b style="color:' + AC + '">━</b> 90 días · <b>╌</b> desde siempre · <b style="color:#a371f7">━</b> hace ' + HACE.map(d => '<span data-hace="' + d + '" style="cursor:pointer;padding:1px 6px;border-radius:6px;' + (d === fi.hace ? 'background:#a371f7;color:#11160a;font-weight:800' : 'background:#1a2128') + '">' + d + '</span>').join(' ') + ' días</span></div>'
         + '<canvas id="fiCurva" style="width:100%;height:140px;display:block;margin-top:10px"></canvas><div style="border-top:1px solid #2a323c;margin-top:8px;padding-top:10px;display:grid;grid-template-columns:repeat(5,1fr)">'
-        + MARCAS.map(i => '<div><div style="font-size:12px;color:#9aa6b2">' + NOM_DUR[i] + '</div><div class="bc" style="font-size:30px;font-weight:700">' + (D.B90[i] ? D.B90[i].w : '—') + '</div><div style="font-size:11px;color:#8b96a1">siempre ' + (D.BS[i] ? D.BS[i].w : '—') + '</div></div>').join('') + '</div></div>'
+        + MARCAS.map(i => '<div><div style="font-size:12px;color:#9aa6b2">' + NOM_DUR[i] + '</div><div class="bc" style="font-size:30px;font-weight:700">' + (D.B90[i] ? D.B90[i].w : '—') + '</div><div style="font-size:11px;color:#8b96a1">' + (D.B90[i] && D.BH[i] ? (d => '<b style="color:' + (d > 0 ? '#3ddc6b' : d < 0 ? '#ff6b6b' : '#8b96a1') + '">' + (d > 0 ? '▲ +' + d : d < 0 ? '▼ ' + d : '=') + '</b> vs ' + fi.hace + ' d · ')(D.B90[i].w - D.BH[i].w) : '') + 'siempre ' + (D.BS[i] ? D.BS[i].w : '—') + '</div></div>').join('') + '</div></div>'
         + '<div class="caja" style="left:845px;top:108px;width:300px;height:140px"><div class="et">TIPO DE CORREDOR</div><div class="bc" style="font-weight:800;font-size:34px;line-height:1.1;text-transform:uppercase">' + esc(nomTipo === '—' ? 'Por afinar' : nomTipo) + '</div>'
         + '<div style="font-size:12.5px;color:#c5ccd3">' + (D.faltan.length ? 'Faltan esfuerzos a tope de ' + D.faltan.map(i => NOM_DUR[i]).join(', ').replace(/, ([^,]*)$/, ' y $1') + ' para afinarlo.' : 'Sacado de tus marcas de los últimos 90 días.') + '</div></div>'
         + '<div class="caja" id="fiFoto" style="left:1164px;top:108px;width:236px;height:299px;padding:0;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;background:radial-gradient(ellipse at 50% 70%,#1d2a44,#12161b 70%)"><span style="position:absolute;left:14px;top:12px" class="et">TU CICLISTA</span><span id="fiFotoT" style="font-size:11px;color:#8b96a1;padding:0 0 8px">arrastra para girarlo</span></div>'
@@ -14033,9 +14037,10 @@ async function obsGrabar(){ try { const r = await obsPedir('ToggleRecord'); avis
     Z.querySelectorAll('[data-t]').forEach(n => n.onclick = () => { fi.tab = +n.dataset.t; pintar(); });
     Z.querySelectorAll('[data-act]').forEach(n => n.onclick = () => { fi.iAct = +n.dataset.act; pintar(); const a = (fi.listaAct || [])[fi.iAct]; if (a && a.fecha) verFichaGuardada(a.fecha); });
     Z.querySelectorAll('[data-per]').forEach(n => n.onclick = () => { fi.per = +n.dataset.per; fi.off = 0; pintar(); });
+    Z.querySelectorAll('[data-hace]').forEach(n => n.onclick = () => { fi.hace = +n.dataset.hace; pintar(); });   /* v400j */
     Z.querySelectorAll('[data-off]').forEach(n => n.onclick = () => { fi.off = Math.max(0, (fi.off || 0) + (+n.dataset.off)); pintar(); });   /* v400i */
     Z.querySelectorAll('[data-x]').forEach(n => n.onclick = () => accion(n.dataset.x));
-    const cv = $('fiCurva'); if (cv) curva(cv, D, fi.tab === 2 ? D.BP : D.B90); if ($('fiEvo')) dibujarEvo($('fiEvo')); fotoFicha();   // v219
+    const cv = $('fiCurva'); if (cv) curva(cv, D, fi.tab === 2 ? D.BP : D.B90, fi.tab === 0 ? D.BH : null); if ($('fiEvo')) dibujarEvo($('fiEvo')); fotoFicha();   // v219
     const FF = $('fiFoto'), L = $('fiLienzo'); if (FF && L) { L.style.cssText = 'width:236px;height:283px;cursor:grab;display:block;margin-top:auto'; FF.insertBefore(L, $('fiFotoT')); if (typeof montarVisor === 'function') montarVisor().catch(() => {}); }   // v195: tu muñeco, como en la ficha antigua
     const cr = $('fiRes'); if (cr) { const L = leerLogReserva(), W = cr.width = cr.clientWidth * 2, H = cr.height = cr.clientHeight * 2, x = cr.getContext('2d'), P = [L.length ? L[0].de : wPrimaYo()].concat(L.map(e => e.a)); if (P.length < 2) P.push(P[0]);
       const lo = Math.min(...P) * 0.9, hi = Math.max(...P) * 1.1; x.strokeStyle = '#3ddc6b'; x.lineWidth = 5; x.beginPath(); P.forEach((v, i) => { const X = i / (P.length - 1) * W, Y = H - 10 - (v - lo) / (hi - lo) * (H - 20); i ? x.lineTo(X, Y) : x.moveTo(X, Y); }); x.stroke(); } }
