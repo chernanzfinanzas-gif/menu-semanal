@@ -3933,6 +3933,25 @@ function libreAplicar(){ const c = LIBRE.cruce; LIBRE.pendiente = false; if (!c)
   LIBRE.elec[c.p + '>' + c.u] = s.v; LIBRE.cam = LIBRE.cam.slice(0, c.k + 1).concat([s.v]); LIBRE.cum = libreCumul(LIBRE.cam);
   let ok = false; try { ok = libreEmpalmar(c); } catch(e) { log('Empalme: ' + e.message); ok = false; }
   if (ok) aviso3d('🧭 ' + libreNombre(s), 2000); else { aviso3d('🧭 ' + libreNombre(s) + ': rehaciendo la ruta…', 2500); libreRehacer('has elegido otra salida'); } }
+/* R20g (Carlos: «el botón de dar la vuelta que pusimos en el simulador de la bola»): ↶ y tecla V en el recorrido libre (y en las rutas del catálogo a tu aire).
+   Se hace como un cruce: un punto del camino ~120 m por delante y desde él la ruta vuelve por donde has venido; empalme rápido, sin rehacer la escena (si no puede, se rehace) */
+function libreDarVuelta(){ if (typeof LIBRE === 'undefined' || !LIBRE.activo || !ruta.activa || sesion.espect) return;
+  if (LIBRE.girando && Date.now() - LIBRE.girando < 4000) return; LIBRE.girando = Date.now();
+  const cam = LIBRE.cum ? LIBRE.cam : null; if (!cam || cam.length < 3) return; const d = ruta.dist * (LIBRE.fac || 1);
+  let k = LIBRE.cum.findIndex(x => x > Math.max(d + 120, 400));   /* a 400 m del principio como poco: si no, el lector de rutas toma el giro por un «ida y vuelta al principio» y lo quita */ if (k < 1 || k >= cam.length - 1) { aviso3d('↶ Aquí no puedo dar la vuelta', 2500); return; }
+  if (LIBRE.plan) { aviso3d('⚠ Has dejado la ruta «' + LIBRE.plan.nombre + '»: ahora ruedas libre', 4000); LIBRE.nombre = 'Libre (dejaste ' + LIBRE.plan.nombre + ')'; LIBRE.plan = null; window.CAT_ACTUAL = null; }
+  const c = { p: cam[k - 1], u: cam[k], k, d: LIBRE.cum[k] }, atras = cam[k - 1];
+  LIBRE.cam = cam.slice(0, k + 1).concat([atras]); LIBRE.cum = libreCumul(LIBRE.cam); LIBRE.cruce = null; LIBRE.pendiente = false; try { librePanel(null); } catch(e) {}
+  let ok = false; try { ok = libreEmpalmar(c); } catch(e) { log('Vuelta: ' + e.message); ok = false; }
+  if (ok) aviso3d('↶ Damos la vuelta', 2000); else { aviso3d('↶ Damos la vuelta: rehaciendo la ruta…', 2500); libreRehacer('has dado la vuelta'); } }
+function libreBotonVuelta(){ let B = $('libreVuelta'); const ver = typeof LIBRE !== 'undefined' && LIBRE.activo && ruta.activa && !sesion.espect && v3 && v3.activo;
+  if (!ver) { if (B) B.hidden = true; return; }
+  if (!B) { B = document.createElement('button'); B.id = 'libreVuelta'; B.title = 'Dar la vuelta (tecla V)'; B.textContent = '↶ Vuelta (V)';
+    B.style.cssText = 'position:fixed;right:14px;top:14px;z-index:8999;background:rgba(13,16,20,.88);color:#e9edf1;border:1px solid #2a323c;border-radius:12px;padding:8px 13px;font:700 15px Inter,system-ui,sans-serif;cursor:pointer';
+    B.onclick = () => libreDarVuelta(); document.body.appendChild(B); }
+  B.hidden = false; }
+document.addEventListener('keydown', e => { if (e.ctrlKey || e.altKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test((e.target || {}).tagName || '')) return; if ((e.key === 'v' || e.key === 'V') && !sesion.espect && typeof LIBRE !== 'undefined' && LIBRE.activo && ruta.activa) { libreDarVuelta(); e.preventDefault(); } });
+setInterval(() => { try { libreBotonVuelta(); } catch(e) {} }, 700);
 function libreProximo(){ const d = ruta.dist * (LIBRE.fac || 1), c = LIBRE.cruces.find(x => x.d > d); return c ? '🧭 Próximo cruce a ' + (c.d - d < 1000 ? Math.round((c.d - d) / 10) * 10 + ' m' : libreN1((c.d - d) / 1000) + ' km') : '🧭 Sin cruces a la vista'; }
 function libreN1(x){ return (Math.round(x * 10) / 10).toFixed(1).replace('.', ','); }
 function libreNombre(s){ if (s.lazo) return s.otraVuelta ? '↻ Otra vuelta al lazo' : '↻ Lazo para dar la vuelta'; const g = Math.round(s.a * 180 / Math.PI), A = Math.abs(g), lado = g < 0 ? 'izquierda' : 'derecha';
@@ -10440,6 +10459,7 @@ function listaHitos(){ const C = v3.trozos; if (C.hitos) return C.hitos; const h
             for (let k = 0; k < fila.length - 1; k++) { const o0 = fila[k], o1 = fila[k + 1], [x00, z00] = col(v, o0, tvx, tvz), [x01, z01] = col(w, o0, twx, twz), [x10, z10] = col(v, o1, tvx, tvz), [x11, z11] = col(w, o1, twx, twz);
               const ix = x01 - x00, iz = z01 - z00, ox = x11 - x10, oz = z11 - z10; if (ix * ox + iz * oz <= 0.05 * Math.hypot(ix, iz) * Math.hypot(ox, oz)) continue;   /* plegado: se da la vuelta */
               if (k > 0 && ajena((x00 + x11) / 2, (z00 + z11) / 2, v.d, (o0 + o1) / 2)) continue;
+              if ([[x00, z00], [x01, z01], [x10, z10], [x11, z11], [(x00 + x11) / 2, (z00 + z11) / 2]].some(([qx, qz]) => v3.cercana(qx, qz).d < an - 0.3)) continue;   /* R20f (Carlos, Sigüenza: «sale hundido»): la acera nunca encima de la calzada de la ruta (la de otro trozo de la ruta —la llegada junto a la salida— tapaba las ruedas 18 cm) */
               const y00 = Y(v, o0, x00, z00) + (k === 0 ? 0 : 0.14), y01 = Y(w, o0, x01, z01) + (k === 0 ? 0 : 0.14), y10 = Y(v, o1, x10, z10) + 0.14, y11 = Y(w, o1, x11, z11) + 0.14, D = k === 0 ? B : P;
               D.push(x00, y00, z00, x01, y01, z01, x11, y11, z11, x00, y00, z00, x11, y11, z11, x10, y10, z10); } } }
         /* v339 (Carlos: «hay rocas, hierba, demasiadas cosas que no deberían estar ahí»): fuera rocas, matas y hierba (lo bajo, < 2,5 m) que caen sobre la acera; los árboles se quedan */
@@ -11094,7 +11114,7 @@ async function construir3D(){
         const an = ANCHO_SUP[su] || ANCHO, rep = MAT[k].cuadro ? 2 * an : 12,   /* asfSin: misma escala que el asfalto */ d0 = vm.d / rep, d1 = via[i].d / rep;
         g.uv.push(0, d0, 1, d0, 0, d1, 1, d1); g.ix.push(n, n + 1, n + 2, n + 1, n + 3, n + 2); }
       for (const k in G) { const g = G[k]; if (!g.ix.length) continue; const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.uv, 2)); geo.setIndex(g.ix); geo.computeVertexNormals();
-        const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: MAT[k].map, color: MAT[k].color, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide })); m.receiveShadow = true; esc.add(m); (v3.firmes = v3.firmes || []).push(m.material); (v3.matFirme = v3.matFirme || {})[k] = m.material; }
+        const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: MAT[k].map, color: MAT[k].color, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.DoubleSide })); m.receiveShadow = true; if (!v3.c5) esc.add(m); (v3.firmes = v3.firmes || []).push(m.material);   /* R20f (Carlos: «sale hundido en Sigüenza», «en la pista de tierra»): en el mundo C5 la carretera la dibuja el mundo; esta calzada vieja de la ruta (18 cm más alta) se quedaba en los trozos cortos de pueblo y tierra, tapando las ruedas */ (v3.matFirme = v3.matFirme || {})[k] = m.material; }
       // v247: grietas sueltas en asfalto y carril bici: pocas, cada una en un sitio, con su largo y su sentido (a lo largo, cruzada o en diagonal)
       try { const P = [], dMax = via[via.length - 1].d; let d = 40 + Math.random() * 120;
         while (d < dMax - 20) { const i = Math.min(via.length - 2, Math.max(1, Math.round(d / 10))), v = via[i], w = via[i + 1], su = ((tramoEn(d) || {}).sup) || 'carretera', gk = GRUPO[su];
