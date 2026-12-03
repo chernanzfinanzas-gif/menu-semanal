@@ -12642,6 +12642,37 @@
       setTimeout(function () { if (bloque === "portada") pintar(true); }, 0);
     });
   }
+  /* LAS GRÁFICAS DE LA APP PARA «ESTA SEMANA» (3-dic-2026). Forma y fatiga con
+     su balance por zonas, y el peso: las mismas de Estado Físico (grafica,
+     leyenda, htmlBalance), en una ventana fija de tres meses y al ancho de
+     media pantalla. Si algo falla, Cómo voy pinta las suyas sencillas. */
+  function piezasComoVoy() {
+    var out = { forma: "", peso: "", pesoDatos: null };
+    var hoy = U.hoyISO(), AZUL = "#2f5c8a", ROJO = "#b3402f", GRIS = "#8aa0b5";
+    try {
+      var v = { desde: U.sumarDias(hoy, -92), hasta: hoy };
+      var dos = (window.innerWidth || 0) >= 900;
+      var ancho = dos ? Math.round((Math.min(window.innerWidth, 1100) - 60) / 2) - 40 : anchoCaja();
+      var ctl = serieSalud("ctl", v), atl = serieSalud("atl", v);
+      if (ctl.length > 1) {
+        out.forma = grafica({ desde: v.desde, hasta: v.hasta, bandas: bandasFarmaco(v), alto: 190, ancho: ancho,
+            arriba: "puntos", min: 0, unidadTip: "puntos", alt: "Forma y fatiga",
+            series: [{ pts: ctl, color: AZUL, ancho: 1.5 }, { pts: atl, color: ROJO, ancho: 1.1 }] }) +
+          leyenda([{ n: "forma (CTL)", color: AZUL }, { n: "fatiga (ATL)", color: ROJO }]) +
+          htmlBalance(ctl, atl, dos ? "modal" : null);
+      }
+      var pes = seriePeso(v);
+      if (pes.length > 1) {
+        out.peso = grafica({ desde: v.desde, hasta: v.hasta, alto: 150, ancho: ancho, arriba: "kg", unidadTip: "kg", alt: "Peso",
+            series: [{ pts: pes, color: GRIS, ancho: 0.8, marcarUltimo: false }, { pts: mediaMovilDias(pes, 7), color: AZUL, ancho: 1.6 }] }) +
+          leyenda([{ n: "cada pesada", color: GRIS }, { n: "media de 7 días", color: AZUL }]);
+      }
+      var ini = (P.rampa && P.rampa[0]) ? P.rampa[0].desde : null;
+      var m7 = mediaPesos(hoy, 7), m4 = mediaPesos(U.sumarDias(hoy, -28), 7), mi = ini ? mediaPesos(U.sumarDias(ini, 6), 7) : null;
+      out.pesoDatos = { ahora: m7 ? m7.m : null, hace4: m4 ? m4.m : null, inicio: mi ? mi.m : null, objetivo: pesoObjetivo() };
+    } catch (e) { if (window.console) console.warn("Cómo voy, gráficas de la app:", e); }
+    return out;
+  }
   function datosComoVoy() {
     var hoy = U.hoyISO(), sem = semanaDe(hoy), dias = [];
     if (sem) {
@@ -12656,7 +12687,9 @@
       }
     }
     var S = estadoSemaforo(hoy);
+    var pz = cvTab === "semana" ? piezasComoVoy() : { forma: "", peso: "", pesoDatos: null };
     return {
+      htmlForma: pz.forma, htmlPeso: pz.peso, pesoDatos: pz.pesoDatos,
       hoy: hoy, inicio: (P.rampa && P.rampa[0]) ? P.rampa[0].desde : null,
       sem: sem ? { n: sem.n, de: (P.rampa || []).length || null, desde: sem.desde, hasta: sem.hasta, carga: sem.carga,
                    descarga: tallaDe(sem) === "B" || /DESCARGA/i.test(sem.nota || "") } : null,

@@ -127,6 +127,32 @@
     return '<svg class="cv-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(o.titulo || "") + '">' + s.join("") + "</svg>";
   }
 
+  /* la VFC de cada noche, con el mismo dibujo que el sueño (Carlos, 3-dic-2026:
+     «la VFC, el formato de la pestaña de recuperación: 14 últimos días como el
+     sueño»). Una barra por noche; detrás, la banda normal; en rojo, las noches
+     por debajo de la banda. */
+  function barrasVfc(noches, banda) {
+    var W = 520, H = 120, M = { l: 34, r: 54, t: 8, b: 22 }, n = noches.length;
+    var vs = noches.map(function (x) { return x.v; }).filter(function (v) { return v != null; });
+    if (!vs.length) return '<p class="cv-sub">Sin VFC en estas noches.</p>';
+    var mx = Math.max.apply(null, vs.concat(banda ? [banda[1]] : [])) * 1.08, mn = Math.min.apply(null, vs.concat(banda ? [banda[0]] : [])) * 0.6;
+    var bw = (W - M.l - M.r) / n;
+    function Y(v) { return H - M.b - (v - mn) / (mx - mn) * (H - M.t - M.b); }
+    var s = [];
+    if (banda) s.push('<rect class="cv-banda" x="' + M.l + '" width="' + (W - M.l - M.r) + '" y="' + Y(banda[1]).toFixed(1) + '" height="' + (Y(banda[0]) - Y(banda[1])).toFixed(1) + '"/>' +
+      '<text class="cv-eje" x="' + (W - M.r + 4) + '" y="' + (Y(banda[1]) + 9).toFixed(1) + '">' + banda[1] + "</text>" +
+      '<text class="cv-eje" x="' + (W - M.r + 4) + '" y="' + (Y(banda[0]) + 1).toFixed(1) + '">' + banda[0] + "</text>");
+    noches.forEach(function (x, i) {
+      var x0 = M.l + i * bw + 2;
+      if (i % 2 === (n - 1) % 2) s.push('<text class="cv-eje" x="' + (x0 + bw / 2 - 2).toFixed(1) + '" y="' + (H - 6) + '" text-anchor="middle">' + (+x.f.slice(8)) + "</text>");
+      if (x.v == null) return;
+      s.push('<rect class="cv-nvfc' + (banda && x.v < banda[0] ? " corta" : "") + '" x="' + x0.toFixed(1) + '" y="' + Y(x.v).toFixed(1) + '" width="' + (bw - 4).toFixed(1) +
+        '" height="' + (H - M.b - Y(x.v)).toFixed(1) + '" rx="2"><title>' + esc(diaCorto(x.f) + ": " + num(x.v, 0) + " ms") + "</title></rect>" +
+        '<text class="cv-eje" x="' + (x0 + bw / 2 - 2).toFixed(1) + '" y="' + (Y(x.v) - 3).toFixed(1) + '" text-anchor="middle">' + num(x.v, 0) + "</text>");
+    });
+    return '<svg class="cv-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="VFC de las últimas noches">' + s.join("") + "</svg>";
+  }
+
   /* barras de las últimas noches: rojas las de menos de 6 horas */
   function barrasSueno(noches) {
     var W = 520, H = 110, M = { l: 34, r: 54, t: 8, b: 22 }, n = noches.length;
@@ -175,8 +201,15 @@
     var vfc7 = ultimo("vfc7"), banda = ultimo("banda"), fcr = ultimo("fcr");
     var fcr30 = fcr ? mediaDias("fcr", mas(fcr.f, -1), 30) : null;
     var ctl = ultimo("ctl"), atl = ultimo("atl");
-    var bal = o.balance != null ? o.balance : (ctl && atl ? Math.round(ctl.v - atl.v) : null);
-    var balClase = bal == null ? "" : bal < -25 ? "rojo" : (bal < -10 || bal > 15) ? "ambar" : "verde";
+    /* EL BALANCE, CON LAS ZONAS DE LA APP (las de la gráfica de Forma y fatiga):
+       por debajo de −30, riesgo alto; de −30 a −10, óptima (entrenando bien);
+       de −10 a +5, zona gris; de +5 a +25, fresco; por encima, transición.
+       El de HOY (forma menos fatiga de hoy), el mismo número que da esa gráfica. */
+    var balX = ctl && atl ? ctl.v - atl.v : null;
+    var bal = balX == null ? null : (balX < 0 ? -Math.round(-balX) : Math.round(balX));
+    var zona = balX == null ? null : balX < -30 ? ["rojo", "riesgo alto"] : balX < -10 ? ["verde", "óptima"] :
+      balX < 5 ? ["gris", "zona gris"] : balX < 25 ? ["azul", "fresco"] : ["ambar", "transición"];
+    var balClase = zona ? zona[0] : "";
     var peso = o.peso || null;
     var wkg = ftp && peso && peso.kg ? ftp / peso.kg : null;
     var noches = [];
@@ -197,7 +230,7 @@
           : num(Math.abs(fcr.v - fcr30), 0) + (fcr.v < fcr30 ? " por debajo" : " por encima") + " de tu media de 30 días") : "") +
       cifra("Forma · fatiga", ctl && atl ? num(ctl.v, 0) + " · " + num(atl.v, 0) : "—",
         bal != null ? '<b class="cv-' + balClase + '">Balance ' + (bal > 0 ? "+" : bal < 0 ? "−" : "") + Math.abs(bal) +
-          (balClase === "verde" ? " · en verde" : balClase === "ambar" ? (bal > 15 ? " · muy fresco" : " · cargado") : " · muy cargado") + "</b>" : "") +
+          " · " + zona[1] + "</b>" : "") +
       cifra("Peso · W/kg", peso && peso.kg ? num(peso.kg, 1) + " kg" : "—",
         wkg ? num(wkg, 2) + " W/kg con FTP " + ftp : "") +
       cifra("Sueño", anoche ? horas(anoche.min) : "—",
@@ -245,13 +278,16 @@
       if (k % 14 === 0) eje.push({ x: x, et: diaCorto(f) });
     }
     var c0 = null; sCtl.forEach(function (p) { if (c0 == null && p.y != null) c0 = p.y; });
+    /* 3-dic-2026, Carlos: «la curva de Forma y Fatiga puede coger el formato de
+       la gráfica que hay ahora en Estado Físico añadiendo el balance». Si la
+       app la trae hecha (o.htmlForma: su misma gráfica, tres meses, con el
+       balance por zonas debajo), se pone ésa; si no, la sencilla de antes. */
     var gForma = tarjeta("Forma y fatiga", ["rampa", "Ver la rampa"],
+      o.htmlForma ? o.htmlForma + '<p class="cv-sub">Los últimos tres meses. La de más tiempo, en Estado Físico.</p>' :
       grafico({ titulo: "Forma y fatiga", x0: x0, x1: x1, ejeX: eje, fmt: function (v) { return num(v, 0); }, minY: 0,
                 series: [{ pts: sAtl, clase: "cv-fat" }, { pts: sCtl, clase: "cv-for" }] }) +
       '<div class="cv-leyenda"><span><i class="cv-for"></i>Forma' + (c0 != null && ctl ? ": de " + num(c0, 0) + " a " + num(ctl.v, 0) + " en ocho semanas" : "") + "</span>" +
-      '<span><i class="cv-fat"></i>Fatiga' + (atl ? ": " + num(atl.v, 0) + " hoy" : "") + "</span></div>" +
-      '<p class="cv-sub">La forma es lo que llevas acumulado en seis semanas; la fatiga, lo de los últimos siete días. El balance es una menos otra: ' +
-      "entre −10 y +15 se entrena bien; por debajo de −25 toca aflojar.</p>");
+      '<span><i class="cv-fat"></i>Fatiga' + (atl ? ": " + num(atl.v, 0) + " hoy" : "") + "</span></div>");
 
     /* ----- bici: ¿progreso? (lo de Mis Avances) ----- */
     var porSem = [], gBici = "";
@@ -284,16 +320,11 @@
     }
 
     /* ----- salud junto al entreno (lo de Evolución) ----- */
-    var sV = [], ejeV = [], xv0 = x1 - 42 * DIA;
-    for (k = 42; k >= 0; k--) {
-      var fv = mas(hoy, -k);
-      sV.push({ x: x1 - k * DIA, y: V("vfc7", fv) });
-      if (k % 14 === 0) ejeV.push({ x: x1 - k * DIA, et: diaCorto(fv) });
-    }
-    var gSalud = tarjeta("Salud", ["evolucion", "Ver Evolución"],
-      '<p class="cv-sub"><b>VFC, media de 7 días</b>' + (banda && banda.v ? ", con tu banda normal (" + banda.v[0] + "–" + banda.v[1] + " ms)" : "") + "</p>" +
-      grafico({ titulo: "VFC", x0: xv0, x1: x1, ejeX: ejeV, banda: banda && banda.v ? banda.v : null, fmt: function (v) { return num(v, 0); }, alto: 130,
-                series: [{ pts: sV, clase: "cv-vfc", suf: " ms" }] }) +
+    var nVfc = noches.map(function (x) { return { f: x.f, v: V("vfc", x.f) }; });
+    var gSalud = tarjeta("Salud", ["evolucion", "Ver Estado Físico"],
+      '<p class="cv-sub"><b>VFC de las últimas 14 noches</b>' + (banda && banda.v ? " · sombreada, tu banda normal (" + banda.v[0] + "–" + banda.v[1] + " ms)" : "") +
+        (vfc7 ? " · media de 7 días: <b>" + num(vfc7.v, 0) + " ms</b>" : "") + "</p>" +
+      barrasVfc(nVfc, banda && banda.v ? banda.v : null) +
       '<p class="cv-sub cv-sep"><b>Sueño de las últimas 14 noches</b> · en rojo, las de menos de 6 horas</p>' + barrasSueno(noches));
 
     /* ----- hacia los 280 W ----- */
@@ -308,10 +339,35 @@
         '<div class="cv-barra-t"><span><b>FTP ' + ftp + " W</b></span><span>faltan " + (FTP_OBJETIVO - ftp) + " W</span></div>" +
         '<div class="cv-barra cv-meta"><i style="width:' + p100.toFixed(0) + '%"></i></div>' +
         '<div class="cv-barra-t cv-pie-b"><span>' + ini + " W · declarada</span><span>" + FTP_OBJETIVO + " W</span></div>" +
+        (function () {      /* la escalera de la FTP desde que empezó el plan */
+          if (!o.inicio || !pasos.length) return "";
+          var xa = fechaDe(o.inicio).getTime(), xb = fechaDe(hoy).getTime(), pts = [{ x: xa, y: ini }], y = ini, ej = [];
+          pasos.forEach(function (h) { var x = fechaDe(h.fecha).getTime(); pts.push({ x: x, y: y }); pts.push({ x: x, y: h.ftp_plan }); y = h.ftp_plan; ej.push({ x: x, et: diaCorto(h.fecha) }); });
+          pts.push({ x: xb, y: y });
+          return grafico({ titulo: "FTP", x0: xa, x1: xb, ejeX: [{ x: xa, et: diaCorto(o.inicio) }].concat(ej), alto: 130,
+                           linea: { y: FTP_OBJETIVO, et: FTP_OBJETIVO + " W" }, fmt: function (v) { return num(v, 0); }, minY: 140,
+                           series: [{ pts: pts, clase: "cv-for", suf: " W" }] });
+        })() +
         '<p class="cv-sub">' + pasos.map(function (h) { return "<b>" + h.ftp_plan + " W</b> el " + diaCorto(h.fecha); }).join(" → ") +
           (pasos.length ? ". " : "") + "Sale de tus esfuerzos fuertes en entrenos y carreras, no de un test.</p>" +
         (wkg ? '<p class="cv-sub">Hoy <b>' + num(wkg, 2) + " W/kg</b> (" + ftp + " W con " + num(peso.kg, 1) + " kg). El objetivo, " + FTP_OBJETIVO +
           " W con 80 kg, son " + num(WKG_OBJETIVO, 1).replace(",0", ",0") + " W/kg.</p>" : ""));
+    }
+
+    /* ----- el peso, al lado de los 280 W (Carlos, 3-dic-2026) ----- */
+    var gPeso = "", PD = o.pesoDatos || null;
+    if (o.htmlPeso || (PD && PD.ahora != null)) {
+      var fl = function (et, v, ref) {
+        if (v == null) return "";
+        var d = ref != null ? ref - v : null;      /* ref = ahora; d < 0 es haber bajado */
+        return '<div class="cv-ses"><span><b>' + et + "</b></span><span>" + num(v, 1) + " kg" +
+          (d != null && Math.abs(d) >= 0.05 ? ' · <b class="' + (d < 0 ? "cv-verde" : "cv-ambar") + '">' + (d < 0 ? "−" : "+") + num(Math.abs(d), 1) + " kg desde entonces</b>" : "") + "</span></div>";
+      };
+      gPeso = tarjeta("Peso", ["evolucion", "Ver Estado Físico"],
+        (PD && PD.ahora != null ? '<div class="cv-barra-t"><span><b>' + num(PD.ahora, 1) + " kg</b> · media de 7 días</span>" +
+          (PD.objetivo ? "<span>faltan " + num(Math.max(0, PD.ahora - PD.objetivo), 1) + " kg para " + num(PD.objetivo, 0) + "</span>" : "") + "</div>" : "") +
+        (o.htmlPeso || "") +
+        (PD ? '<div class="cv-lista">' + fl("Hace cuatro semanas", PD.hace4, PD.ahora) + fl("Al empezar el plan", PD.inicio, PD.ahora) + "</div>" : ""));
     }
 
     /* ----- las tres frases -----
@@ -340,7 +396,7 @@
     else if (ultB && eqRef != null && ultB.eq >= eqRef + 4 && ultB.f >= mas(hoy, -2))
       ojo = "En el rodaje del " + diaCorto(ultB.f) + " el pulso fue " + num(ultB.eq - eqRef, 0) + " por encima de lo tuyo para esos vatios.";
     else if (ultB && ultB.a.deriva != null && ultB.a.deriva >= 5) ojo = "La deriva del último rodaje fue del " + num(ultB.a.deriva, 1) + " %, por encima del 5.";
-    else if (bal != null && bal < -25) ojo = "El balance está en " + bal + ": muy cargado.";
+    else if (balX != null && balX < -30) ojo = "El balance está en " + bal + ": por debajo de −30, riesgo de sobrecarga.";
     else if (perdidas.length) ojo = (perdidas.length === 1 ? "Queda 1 sesión sin hacer" : "Quedan " + perdidas.length + " sesiones sin hacer") + " de días ya pasados.";
 
     var deHoy = entreno.filter(function (x) { return x.d.f === hoy; });
@@ -377,8 +433,10 @@
     if (tab === "salud" || tab === "plan" || tab === "fisico") return '<div class="cv">' + cab + pest + "</div>";
     if (tab === "historico") return '<div class="cv">' + cab + pest + historico(o) + "</div>";
     if (tab === "graficas") return '<div class="cv">' + cab + pest + graficas(o, hoy, V, banda) + "</div>";
+    /* arriba, a dónde vas (los 280 W y el peso); debajo, la semana y el detalle */
     return '<div class="cv">' + cab + pest + frases + cifras +
-      '<div class="cv-rejilla">' + gSemana + gForma + gBici + gSalud + gMeta + "</div></div>";
+      (gMeta || gPeso ? '<div class="cv-rejilla">' + gMeta + gPeso + "</div>" : "") +
+      '<div class="cv-rejilla">' + gSemana + gForma + gBici + gSalud + "</div></div>";
   }
 
   /* ==================== HISTÓRICO ====================

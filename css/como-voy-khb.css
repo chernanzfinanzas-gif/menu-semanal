@@ -29,6 +29,7 @@
 .cv-sem-azul .cv-et, .cv-sem-azul .cv-v { color: #2f3c78; }
 .cv-aviso .cv-v { color: #a8321f; }
 .cv-verde { color: #17635a; } .cv-ambar { color: #8a5200; } .cv-rojo { color: #a8321f; }
+.cv-gris { color: #5f6b70; } .cv-azul { color: #1d6fa5; }
 
 .cv-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; align-items: start; }
 .cv-tarjeta { background: #fff; border: 1px solid #d9dfdd; border-radius: 14px; padding: 16px 18px;
@@ -77,6 +78,9 @@
 .cv-umbral { stroke: #b0741a; stroke-width: 1.2; stroke-dasharray: 5 4; }
 .cv-umbral-t { fill: #8a5200; font-weight: 600; }
 .cv-noche { fill: #9db7c9; } .cv-noche.corta { fill: #c8523c; }
+.cv-nvfc { fill: #3f9486; } .cv-nvfc.corta { fill: #c8523c; }
+/* las gráficas que vienen de la app (forma y fatiga, peso) dentro de una tarjeta de Cómo voy */
+.cv-tarjeta svg { max-width: 100%; height: auto; }
 .cv-leyenda { display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: #33484a; }
 .cv-leyenda i { display: inline-block; width: 18px; height: 3px; margin-right: 6px; vertical-align: middle; }
 .cv-leyenda i.cv-for { background: #1d4f8f; } .cv-leyenda i.cv-fat { background: #c2680a; }
