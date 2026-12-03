@@ -7742,10 +7742,11 @@
       cuerpo + "</div>" +
       '<button type="button" class="ent-atras abajo" data-volver="1">' + FLECHA + "Volver a Cómo voy</button>";
   }
-  function cuerpoAvances() {
+  function cuerpoAvances(partes) {
     var cuerpo;
     {
       cuerpo = AvancesKHB.html({
+        partes: partes || null,
         sesiones: Rodillo.datos.sesiones || [],
         /* 3-dic-2026: la FTP del plan sale del eFTP (esfuerzos fuertes), no de un test */
         eftp: Rodillo.datos.eftp || null,
@@ -12623,6 +12624,7 @@
   /* al abrir Histórico o Gráficas se piden sus ficheros, una vez cada uno */
   function prepararTabCv() {
     if (cvTab === "historico") { ActHistorico.cargar(cvRepinta); prepararArchivo(); }
+    if (cvTab === "plan") { Revisiones.cargar(cvRepinta); }
     if (cvTab === "salud") { Casos.cargar(cvRepinta); if (!hmDatos()) Historial.cargar(cvRepinta); }
     if (cvTab === "graficas") { Revisiones.cargar(cvRepinta); ActHistorico.cargar(cvRepinta); Curva.cargar(cvRepinta); }
   }
@@ -12675,12 +12677,26 @@
          casos y pruebas médicas»): el historial médico y los casos, tal cual,
          sin sus botones de volver. Sus botones de dentro siguen funcionando
          porque se atienden por atributo, no por pantalla. */
+      var sinVolver = function (x) { return String(x).replace(/<button type="button" class="ent-atras[^"]*" data-volver="1">[\s\S]*?<\/button>/g, ""); };
+      /* PLAN ENTRENAMIENTO (3-dic-2026, Carlos: «una pestaña de Entrenamiento que
+         tenga la rampa de Entrenamiento, las series que hacemos, las
+         revisiones… y cómo se cumple todo»). En ese orden: la rampa (lo de
+         Rampa de Entreno), las series y esfuerzos a tope, las revisiones de
+         cada semana, y el cumplimiento (carga hecha contra la prevista y
+         objetivos de cada sesión). Las tres últimas son tarjetas de Mis Avances. */
+      if (cvTab === "plan") {
+        h += sinVolver(htmlRampa());
+        if (window.AvancesKHB && Rodillo.datos) {
+          h += '<h3 class="cv-mas">Las series y los días a tope</h3><div class="tarjeta">' + cuerpoAvances(["fuerte"]) + "</div>" +
+               '<h3 class="cv-mas">Las revisiones de cada semana</h3><div class="tarjeta">' + cuerpoAvances(["rev"]) + "</div>" +
+               '<h3 class="cv-mas">Cómo se va cumpliendo</h3><div class="tarjeta">' + cuerpoAvances(["carga", "obj"]) + "</div>";
+        }
+      }
       if (cvTab === "salud") {
-        var sinVolver = function (x) { return String(x).replace(/<button type="button" class="ent-atras[^"]*" data-volver="1">[\s\S]*?<\/button>/g, ""); };
         h += sinVolver(htmlHistorial()) + sinVolver(htmlCasos());
       }
       if (cvTab === "graficas" && window.AvancesKHB && Rodillo.datos) {
-        h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + cuerpoAvances() + "</div>";
+        h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + cuerpoAvances(["cab", "aviso", "fant", "deriva", "ef", "pulso", "cad", "ftp"]) + "</div>";
       }
       return h;
     } catch (e) {
@@ -12711,7 +12727,7 @@
     BLOQUES.forEach(function (b) {
       if (b.id === "plan") return;
       /* lo que ya vive en una pestaña de Cómo voy no se repite aquí */
-      if (b.id === "avances" || b.id === "actividad" || b.id === "casos" || b.id === "historial") return;
+      if (b.id === "avances" || b.id === "actividad" || b.id === "casos" || b.id === "historial" || b.id === "rampa") return;
       if (b.soloPC && !enOrdenador()) return;
       h += '<button type="button" class="ent-bloque' + (b.listo ? "" : " pendiente") + '"' +
         (b.listo ? ' data-bloque="' + b.id + '"' : " disabled") + ">" +

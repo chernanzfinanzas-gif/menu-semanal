@@ -362,11 +362,12 @@
     var cab = '<div class="cv-titulo"><h2>Cómo voy</h2><span>' + DIAS[d.getDay()] + " " + d.getDate() + " de " +
       ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][d.getMonth()] + "</span></div>";
 
-    var tab = o.tab === "historico" || o.tab === "graficas" || o.tab === "salud" ? o.tab : "semana";
-    var pest = '<div class="cv-pest">' + [["semana", "Esta semana"], ["historico", "Histórico"], ["graficas", "Gráficas"], ["salud", "Salud"]].map(function (p) {
+    var tab = o.tab === "plan" || o.tab === "historico" || o.tab === "graficas" || o.tab === "salud" ? o.tab : "semana";
+    var pest = '<div class="cv-pest">' + [["semana", "Esta semana"], ["plan", "Plan Entrenamiento"], ["historico", "Histórico"], ["graficas", "Gráficas"], ["salud", "Salud"]].map(function (p) {
       return '<button type="button" data-cv-tab="' + p[0] + '"' + (p[0] === tab ? ' class="on"' : "") + ">" + p[1] + "</button>"; }).join("") + "</div>";
     /* Salud (3-dic-2026): el historial médico y los casos los pinta entrenamiento.js debajo */
-    if (tab === "salud") return '<div class="cv">' + cab + pest + "</div>";
+    /* Plan Entrenamiento (3-dic-2026): la rampa, las series, las revisiones y el cumplimiento; también debajo */
+    if (tab === "salud" || tab === "plan") return '<div class="cv">' + cab + pest + "</div>";
     if (tab === "historico") return '<div class="cv">' + cab + pest + historico(o) + "</div>";
     if (tab === "graficas") return '<div class="cv">' + cab + pest + graficas(o, hoy, V, banda) + "</div>";
     return '<div class="cv">' + cab + pest + frases + cifras +

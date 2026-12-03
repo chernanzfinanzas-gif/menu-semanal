@@ -816,7 +816,13 @@
 
     var gFant = htmlFantasma(o, inicio, hoy);
     var gRev = htmlRevisiones(o.revisiones, o.revisionesEstado);
-    return '<div class="av">' + cab + aviso + gRev + gFant + gDeriva + gEf + gPulso + gCad + gFuerte + gObj + gCarga + gFtp + "</div>";
+    /* 3-dic-2026: «Cómo voy» reparte estas tarjetas entre dos pestañas (Plan
+       Entrenamiento y Gráficas). `o.partes` dice cuáles y en qué orden; sin
+       él, todas, como siempre. */
+    var PARTES = { cab: cab, aviso: aviso, rev: gRev, fant: gFant, deriva: gDeriva, ef: gEf, pulso: gPulso, cad: gCad,
+                   fuerte: gFuerte, obj: gObj, carga: gCarga, ftp: gFtp };
+    var orden = o.partes || ["cab", "aviso", "rev", "fant", "deriva", "ef", "pulso", "cad", "fuerte", "obj", "carga", "ftp"];
+    return '<div class="av">' + orden.map(function (k) { return PARTES[k] || ""; }).join("") + "</div>";
   }
 
   /* ==================== MIS REVISIONES  ·  4-oct-2026 ====================
