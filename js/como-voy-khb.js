@@ -362,9 +362,11 @@
     var cab = '<div class="cv-titulo"><h2>Cómo voy</h2><span>' + DIAS[d.getDay()] + " " + d.getDate() + " de " +
       ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][d.getMonth()] + "</span></div>";
 
-    var tab = o.tab === "historico" || o.tab === "graficas" ? o.tab : "semana";
-    var pest = '<div class="cv-pest">' + [["semana", "Esta semana"], ["historico", "Histórico"], ["graficas", "Gráficas"]].map(function (p) {
+    var tab = o.tab === "historico" || o.tab === "graficas" || o.tab === "salud" ? o.tab : "semana";
+    var pest = '<div class="cv-pest">' + [["semana", "Esta semana"], ["historico", "Histórico"], ["graficas", "Gráficas"], ["salud", "Salud"]].map(function (p) {
       return '<button type="button" data-cv-tab="' + p[0] + '"' + (p[0] === tab ? ' class="on"' : "") + ">" + p[1] + "</button>"; }).join("") + "</div>";
+    /* Salud (3-dic-2026): el historial médico y los casos los pinta entrenamiento.js debajo */
+    if (tab === "salud") return '<div class="cv">' + cab + pest + "</div>";
     if (tab === "historico") return '<div class="cv">' + cab + pest + historico(o) + "</div>";
     if (tab === "graficas") return '<div class="cv">' + cab + pest + graficas(o, hoy, V, banda) + "</div>";
     return '<div class="cv">' + cab + pest + frases + cifras +
@@ -433,9 +435,10 @@
         return "<tr><th>" + f + '</th><td class="cv-izq"><span class="cv-hbar"><i style="width:' + Math.round(fam[f].min / mxF * 100) + '%"></i></span> ' +
           num(fam[f].min / 60, 0) + " h</td><td>" + num(fam[f].n) + " veces</td><td>" + Math.round(fam[f].min / T.min * 100) + " %</td></tr>"; }).join("") + "</tbody></table></div>");
 
-    var calle = function (a) { return a.rodillo !== true && a.tipo !== "VirtualRide"; };
-    var marcas = [["La más larga en kilómetros", top("km", calle), function (a) { return num(a.km, 1) + " km"; }],
-                  ["La de más desnivel", top("desnivel", calle), function (a) { return num(a.desnivel, 0) + " m"; }],
+    /* las marcas de kilómetros y desnivel, sólo en la calle: fuera el rodillo y lo de Zwift */
+    var calle = function (a) { return a.rodillo !== true && a.tipo !== "VirtualRide" && !a.origen_zwift && !/zwift|mywhoosh|simulador/i.test(a.nombre || ""); };
+    var marcas = [["La más larga en kilómetros, en la calle", top("km", calle), function (a) { return num(a.km, 1) + " km"; }],
+                  ["La de más desnivel, en la calle", top("desnivel", calle), function (a) { return num(a.desnivel, 0) + " m"; }],
                   ["La de más tiempo", top("min_mov"), function (a) { return horas(a.min_mov); }],
                   ["La de más carga", top("esfuerzo"), function (a) { return num(a.esfuerzo, 0) + " puntos"; }]]
       .filter(function (m) { return m[1]; });

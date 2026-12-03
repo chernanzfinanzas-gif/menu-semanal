@@ -12623,6 +12623,7 @@
   /* al abrir Histórico o Gráficas se piden sus ficheros, una vez cada uno */
   function prepararTabCv() {
     if (cvTab === "historico") { ActHistorico.cargar(cvRepinta); prepararArchivo(); }
+    if (cvTab === "salud") { Casos.cargar(cvRepinta); if (!hmDatos()) Historial.cargar(cvRepinta); }
     if (cvTab === "graficas") { Revisiones.cargar(cvRepinta); ActHistorico.cargar(cvRepinta); Curva.cargar(cvRepinta); }
   }
   function prepararComoVoy() {
@@ -12670,6 +12671,14 @@
       if (cvTab === "historico") {
         h += '<h3 class="cv-mas">El archivo, actividad a actividad</h3><div class="tarjeta"><div id="ent-archivo"></div></div>';
       }
+      /* SALUD (3-dic-2026, Carlos: «añadiría Salud para poner informes médicos,
+         casos y pruebas médicas»): el historial médico y los casos, tal cual,
+         sin sus botones de volver. Sus botones de dentro siguen funcionando
+         porque se atienden por atributo, no por pantalla. */
+      if (cvTab === "salud") {
+        var sinVolver = function (x) { return String(x).replace(/<button type="button" class="ent-atras[^"]*" data-volver="1">[\s\S]*?<\/button>/g, ""); };
+        h += sinVolver(htmlHistorial()) + sinVolver(htmlCasos());
+      }
       if (cvTab === "graficas" && window.AvancesKHB && Rodillo.datos) {
         h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + cuerpoAvances() + "</div>";
       }
@@ -12701,6 +12710,8 @@
 
     BLOQUES.forEach(function (b) {
       if (b.id === "plan") return;
+      /* lo que ya vive en una pestaña de Cómo voy no se repite aquí */
+      if (b.id === "avances" || b.id === "actividad" || b.id === "casos" || b.id === "historial") return;
       if (b.soloPC && !enOrdenador()) return;
       h += '<button type="button" class="ent-bloque' + (b.listo ? "" : " pendiente") + '"' +
         (b.listo ? ' data-bloque="' + b.id + '"' : " disabled") + ">" +
