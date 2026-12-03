@@ -18,19 +18,32 @@
    · Carga de cada semana: la hecha (todas las actividades) contra la de la rampa.
    · FTP: la declarada, la de cada test cuando lo haya, y el objetivo.
 
+   3-dic-2026 · ADAPTADA A COMO SE TRABAJA AHORA. Carlos, al ver una deriva del
+   26,2 % (la carrera del Cerro de San Pedro) y la FTP parada en el test: «ya
+   cambiamos a que el cálculo de ftp se hiciera con esfuerzos de determinadas
+   características en mis entrenamientos y carreras. Pues hay que adaptar todas
+   las tarjetas a como trabajamos».
+   · Cada sesión tiene TIPO (lo pone analisis_rodillo.py v15; `tipoDe` lo deduce
+     si el análisis es anterior): base, series, fuerte (carrera o salida a tope)
+     o test.
+   · Deriva, vatios por pulsación, pulso y vatios y cadencia: SOLO las de base.
+   · Series, carreras y esfuerzos fuertes: tarjeta propia.
+   · FTP: la del plan, que sale del eFTP (`eftp` de rodillo.json, eftp.py). Ya
+     no hay tests; si no llega `eftp`, se cae a lo de antes (los tests).
+
    NO DEPENDE DE NADA: recibe los datos y devuelve HTML. Sin librerías: SVG a
    mano, con su tooltip (<title>) y su tabla de datos debajo de cada gráfico.
 
      AvancesKHB.html({ sesiones: <rodillo.json>.sesiones,
                        actividades: <salud.json>.actividades,
+                       eftp: <rodillo.json>.eftp,
                        plan: DATOS_PLAN, hoy: "AAAA-MM-DD" })
    ========================================================================== */
 
 (function (global) {
   "use strict";
 
-  /* El objetivo lo fijó Carlos (plan-zwift, 28-sep-2026): 280 W con 75-80 kg.
-     La fecha no se pone hasta tener dos tests. */
+  /* El objetivo lo fijó Carlos (plan-zwift, 28-sep-2026): 280 W con 75-80 kg. */
   var FTP_OBJETIVO = 280;
   var MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
   var DIA = 86400000;
@@ -58,6 +71,16 @@
   function esRodillo(a) { return a && (a.rodillo === true || a.tipo === "VirtualRide"); }
 
   /* ---------- los datos ---------- */
+  /* El tipo de sesión. Desde el análisis v15 viene escrito; para los
+     anteriores se deduce con la misma regla que usa analisis_rodillo.py. */
+  function tipoDe(a) {
+    if (a.tipo) return a.tipo;
+    if (a.plantilla === "test" || a.ftp_test != null) return "test";
+    if (a.plantilla === "vo2") return "series";
+    if (a.libre && a.np && a.ftp && a.np / a.ftp >= 0.85) return "fuerte";
+    return "base";
+  }
+  var TIPO_ET = { base: "de base", series: "de series", fuerte: "a tope", test: "test" };
   function sesionesDelPlan(sesiones, inicio) {
     var out = [];
     (sesiones || []).forEach(function (s) {
@@ -67,8 +90,10 @@
       if (f < inicio) return;
       var ok = 0, tot = 0;
       (a.objetivos || []).forEach(function (o) { tot++; if (o.ok) ok++; });
-      out.push({ f: f, t: d.getTime(), a: a, ok: ok, tot: tot, min: s.min,
-                 nombre: a.libre ? "Sesión libre" : (a.sesion || "Rodillo") });
+      var tipo = tipoDe(a), ruta = s.ruta ? String(s.ruta).split(" desde ")[0] : "";
+      out.push({ f: f, t: d.getTime(), a: a, ok: ok, tot: tot, min: s.min, tipo: tipo, ef: s.eftp || null,
+                 nombre: tipo === "fuerte" ? "A tope" + (ruta ? " · " + ruta : "")
+                       : a.libre ? "Sesión libre" + (ruta ? " · " + ruta : "") : (a.sesion || "Rodillo") });
     });
     return out.sort(function (p, q) { return p.t - q.t; });
   }
@@ -401,7 +426,7 @@
       '<h4 class="av-h4">Vatios por pulsación</h4>' + g1 +
       '<h4 class="av-h4">Horas de bici por semana</h4>' + g2 +
       '<h4 class="av-h4">Mejores 20 minutos</h4>' + g3 +
-      '<p class="av-sub av-nota20">Ahora, hasta el test, tus mejores 20 minutos salen de sesiones suaves: no son tu tope. Se comparan de verdad desde el test.</p>' +
+      '<p class="av-sub av-nota20">Tus mejores 20 minutos sólo son tu tope en las semanas con un esfuerzo fuerte (el test del 3 nov, una carrera); en las demás salen de rodajes suaves y no se comparan.</p>' +
       '<p class="av-lect">' + txt.join(" ") + "</p>" +
       tabla(["Semana", F.et + " W/ppm", "ahora W/ppm", F.et + " h", "ahora h", F.et + " 20′", "ahora 20′"],
         entK.map(function (s, i) { var a = aho[i];
@@ -437,12 +462,43 @@
        deriva, sus vatios y su pulso no se comparan con los demás. Queda en el
        recuento, en las horas y en la FTP; fuera de deriva, W/ppm, potencia,
        pulso y cadencia. */
-    var sesZ = ses.filter(function (s) { return !(s.a.plantilla === "test" || s.a.ftp_test != null); });
+    /* 3-dic-2026: y lo mismo las series y las carreras o salidas a tope. Aquí
+       sólo entran las de base (rodajes, la larga, la grupeta, la libre suave):
+       se compara lo mismo con lo mismo. Lo demás tiene su tarjeta. */
+    var sesZ = ses.filter(function (s) { return s.tipo === "base"; });
+    var sesF = ses.filter(function (s) { return s.tipo !== "base"; });
     var prim = sesZ[0], ult = sesZ[sesZ.length - 1];
     var horas = ses.reduce(function (t, s) { return t + (s.min || 0); }, 0) / 60;
     var ftpD = ftpDeclarada(plan, inicio);
     var tests = ses.filter(function (s) { return s.a.ftp_test; });
-    var ftpAhora = tests.length ? tests[tests.length - 1].a.ftp_test : (ftpD ? ftpD.w : null);
+    /* LA FTP DEL PLAN (3-dic-2026). Desde el 29-nov no sale de un test: la da
+       eftp.py con los esfuerzos fuertes de entrenos y carreras, y viaja en
+       rodillo.json («eftp»: actual + historia día a día). Antes del primer día
+       fiable (el test del 3-nov, que calibró) vale la declarada. */
+    var EF = o.eftp || null, efH = [], efPasos = [], efPts = [];
+    if (EF && EF.historia) {
+      var visto = {};
+      EF.historia.forEach(function (h) { if (h && h.fecha && h.fecha >= inicio) visto[h.fecha] = h; });
+      efH = Object.keys(visto).sort().map(function (k) { return visto[k]; });
+      var dentro = false, ultY = null;
+      efH.forEach(function (h) {
+        if (h.fiable && h.eftp != null) {
+          dentro = true;
+          efPts.push({ x: msDe(h.fecha), y: h.eftp, f: h.fecha,
+                       et: /^calibra/.test(h.nota || "") ? "20 minutos a tope (calibra)" : "esfuerzos fuertes" });
+        }
+        if (dentro && h.ftp_plan != null && h.ftp_plan !== ultY) {
+          efPasos.push({ x: msDe(h.fecha), y: h.ftp_plan, f: h.fecha }); ultY = h.ftp_plan;
+        }
+      });
+    }
+    var conEf = efPasos.length > 0;
+    var ftpAhora = conEf ? ((EF.actual && EF.actual.ftp_plan) || efPasos[efPasos.length - 1].y)
+      : tests.length ? tests[tests.length - 1].a.ftp_test : (ftpD ? ftpD.w : null);
+    var nTipo = {};
+    ses.forEach(function (s) { nTipo[s.tipo] = (nTipo[s.tipo] || 0) + 1; });
+    var reparto = ["base", "series", "fuerte", "test"].filter(function (k) { return nTipo[k]; })
+      .map(function (k) { return nTipo[k] + " " + (k === "test" ? (nTipo[k] === 1 ? "test" : "tests") : TIPO_ET[k]); }).join(" · ");
 
     /* --- cifras de cabecera --- */
     function cifra(et, v, sub) {
@@ -453,15 +509,16 @@
       cifra("Semana del plan", actual ? actual.n + " de " + r.length : "—",
             actual ? [actual.descarga ? "descarga" : "", actual.test ? "con test" : "", "empezó el " + diaCorto(inicio)]
               .filter(Boolean).join(" · ") : "") +
-      cifra("Rodillo analizado", ses.length + (ses.length === 1 ? " sesión" : " sesiones"), num(horas, 1) + " h") +
-      cifra("Deriva", ult && ult.a.deriva != null ? num(ult.a.deriva, 1) + " %" : "—",
+      cifra("Sesiones analizadas", ses.length + (ses.length === 1 ? " sesión" : " sesiones"), num(horas, 1) + " h" + (reparto ? "<br>" + reparto : "")) +
+      cifra("Deriva · último rodaje", ult && ult.a.deriva != null ? num(ult.a.deriva, 1) + " %" : "—",
             prim && ult && prim !== ult && prim.a.deriva != null && ult.a.deriva != null
               ? "al empezar " + num(prim.a.deriva, 1) + " % · " + cambio(prim.a.deriva, ult.a.deriva, 1, " pt", true) : "objetivo &lt; 5 %") +
-      cifra("Vatios por pulsación", ult ? num(ult.a.w_ppm, 2) : "—",
+      cifra("Vatios por pulsación · último rodaje", ult ? num(ult.a.w_ppm, 2) : "—",
             (prim && ult && prim !== ult && prim.a.w_ppm != null && ult.a.w_ppm != null ? "al empezar " + num(prim.a.w_ppm, 2) + " · " + cambio(prim.a.w_ppm, ult.a.w_ppm, 2, "", false) : "") +
             (ref ? (prim && ult && prim !== ult && prim.a.w_ppm != null ? "<br>" : "") + "en " + ref.et + ": " + num(ref.wppm, 2) : "")) +
       cifra("FTP", ftpAhora ? ftpAhora + " W" : "—",
-            (tests.length ? "medida en test" : "declarada, sin test") + " · objetivo " + FTP_OBJETIVO + " W") +
+            (conEf ? "por tus esfuerzos fuertes · desde el " + diaCorto(efPasos[efPasos.length - 1].f)
+              : tests.length ? "medida en test" : "declarada, sin test") + " · objetivo " + FTP_OBJETIVO + " W") +
       "</div>";
 
     var P = function (campo, fmtMal) {
@@ -487,11 +544,11 @@
                 umbral: { y: 5, et: "5 %" }, semanas: semFondo, fmt: function (v) { return num(v, 1); }, suf: " %", rangoMin: 4, minY: 0 }) +
       tabla(["Sesión", "Deriva", "Pulso 1.ª mitad", "2.ª mitad"],
             sesZ.map(function (s) { return [diaCorto(s.f) + " · " + esc(s.nombre), num(s.a.deriva, 1) + " %", num(s.a.ppm_1, 0), num(s.a.ppm_2, 0)]; })),
-      "Por debajo del 5 % es base aeróbica sólida para esa potencia. Las sesiones libres se miden igual, sin calentamiento ni vuelta a la calma. " +
-      "El test de FTP no sale aquí: no es un rodillo de base y su deriva no se compara. Los minutos de rampa tampoco cuentan.");
+      "Por debajo del 5 % es base aeróbica sólida para esa potencia. Sólo salen los rodajes de base (los de cada día, el largo y la grupeta), sin calentamiento ni vuelta a la calma. " +
+      "Las series, las carreras y las salidas a tope no salen aquí: con vatios que cambian, partir la sesión en dos mitades no mide deriva. Los minutos de rampa tampoco cuentan.");
 
     var gEf = tarjeta("Vatios por pulsación",
-      "Potencia media dividida por el pulso medio del bloque principal: cuánto trabajo saca el corazón de cada latido. Subir es mejorar.",
+      "Potencia media dividida por el pulso medio del bloque principal: cuánto trabajo saca el corazón de cada latido. Subir es mejorar. Sólo rodajes de base, para comparar lo mismo con lo mismo.",
       grafico({ titulo: "Vatios por pulsación", puntos: P("w_ppm"), dom: dom, semanas: semFondo,
                 ref: ref ? { y: ref.wppm, et: ref.et } : null, fmt: function (v) { return num(v, 2); }, rangoMin: 0.2 }) +
       tabla(["Sesión", "W/ppm", "W", "ppm"],
@@ -514,7 +571,7 @@
                 fmt: function (v) { return num(v, 0); }, suf: " ppm", rangoMin: 15 }) +
       tabla(["Sesión", "W", "ppm", "W/ppm"],
             sesZ.map(function (s) { return [diaCorto(s.f) + " · " + esc(s.nombre), num(s.a.w, 0), num(s.a.ppm, 0), num(s.a.w_ppm, 2)]; })),
-      "Sin calentamiento ni vuelta a la calma, sin los minutos de rampa y sin el test.");
+      "Sólo rodajes de base, sin calentamiento ni vuelta a la calma y sin los minutos de rampa. Las series y los esfuerzos a tope van en su tarjeta, más abajo.");
 
     /* 5-oct-2026: Carlos quiere recuperar la cadencia y hacerla costumbre (86
        en feb-mar 2022 y en nov-2023; 66 en 2026). Objetivo de cada semana,
@@ -524,7 +581,7 @@
     var metaCad = semVis.filter(function (w) { return cadObj(w.n); })
       .map(function (w) { return { x: msDe(w.desde), y: cadObj(w.n) }; });
     var gCad = tarjeta("Cadencia habitual",
-      "Las vueltas por minuto en el bloque principal, sin contar los minutos de técnica. La línea discontinua es el objetivo de cada semana: subir 2 rpm por semana hasta 86, tu cadencia de 2022.",
+      "Las vueltas por minuto en el bloque principal de los rodajes de base, sin contar los minutos de técnica. La línea discontinua es el objetivo de cada semana: subir 2 rpm por semana hasta 86, tu cadencia de 2022.",
       grafico({ titulo: "Cadencia", puntos: P("rpm", function (s) {
                   var obj = s.a.previsto && s.a.previsto.cad;
                   return obj ? s.a.rpm < obj - 0.5 : s.a.rpm < 80; }), dom: dom, semanas: semFondo,
@@ -680,30 +737,77 @@
         }))),
       "El % es el de entrenamiento, el mismo que da El Plan. Entrenamiento + paseos + fuerza = total. La semana en curso se va llenando; las de descarga piden menos a propósito.");
 
-    /* FTP: escalones (declarada, luego cada test) y el objetivo */
+    /* SERIES, CARRERAS Y ESFUERZOS A TOPE (3-dic-2026). Lo que no es base. Dos
+       medidas que sí se pueden seguir: los mejores 20 minutos de los días a
+       tope (test, carreras, salidas fuertes) y los vatios medios de las series.
+       Los mejores 5/10/20 de cada día los calcula eftp.py (s.eftp). */
+    var w20 = function (s) { return s.ef && s.ef.m20 ? s.ef.m20.w : s.a.mmp20; };
+    var aTope = sesF.filter(function (s) { return s.tipo !== "series" && w20(s) != null; });
+    var series = sesF.filter(function (s) { return s.tipo === "series" && s.a.w != null; });
+    var mm = function (s, k) { var m = s.ef && s.ef[k]; return m ? num(m.w, 0) : "—"; };
+    var gFuerte = sesF.length ? tarjeta("Series, carreras y esfuerzos a tope",
+      "Lo que no es rodaje de base. Aquí no hay deriva: se mira cuántos vatios salen cuando aprietas, que es de donde sale tu FTP.",
+      (aTope.length ? '<p class="av-sub av-subgraf">Mejores 20 minutos de los días a tope</p>' +
+        grafico({ titulo: "Mejores 20 minutos", puntos: aTope.map(function (s) { return { x: s.t, y: w20(s), f: s.f, et: s.nombre }; }),
+                  dom: dom, semanas: semFondo, fmt: function (v) { return num(v, 0); }, suf: " W", rangoMin: 40 }) : "") +
+      (series.length ? '<p class="av-sub av-subgraf">Vatios medios de las series</p>' +
+        grafico({ titulo: "Series", puntos: series.map(function (s) { return { x: s.t, y: s.a.w, f: s.f, et: s.nombre }; }),
+                  dom: dom, semanas: semFondo, fmt: function (v) { return num(v, 0); }, suf: " W", rangoMin: 30 }) : "") +
+      tabla(["Sesión", "Vatios", "Pulso medio · máx.", "Mejores 5′ · 10′ · 20′", "Pulso al final de los 20′"],
+            sesF.map(function (s) {
+              var m20 = s.tipo !== "series" && s.ef && s.ef.m20;
+              /* en el test, los vatios y el pulso «del bloque» mezclan el calentamiento largo: no se enseñan */
+              return [diaCorto(s.f) + " · " + esc(s.nombre),
+                      s.tipo === "test" ? "—" : num(s.a.w, 0) + " W" + (s.tipo === "series" ? " en las series" : ""),
+                      s.tipo === "test" ? "—" : num(s.a.ppm, 0) + " · " + num(s.a.ppm_max, 0),
+                      s.tipo === "series" ? "—" : [mm(s, "m5"), mm(s, "m10"), mm(s, "m20")].join(" · "),
+                      m20 && m20.ppm2 != null ? num(m20.ppm2, 0) : "—"]; })),
+      "En las series, los vatios y el pulso son los de las propias series, sin los 10 segundos de subida. " +
+      "En los días a tope, los de la parte principal; los mejores 5, 10 y 20 minutos se buscan en toda la sesión.") : "";
+
+    /* FTP: escalones (declarada, luego la del plan cada vez que cambia) y el objetivo */
     var esc0 = ftpD ? [{ x: x0, y: ftpD.w }] : [];
-    tests.forEach(function (t) { esc0.push({ x: t.t, y: t.a.ftp_test }); });
+    var ptsFtp;
+    if (conEf) {
+      efPasos.forEach(function (p) { esc0.push({ x: p.x, y: p.y }); });
+      ptsFtp = efPts;
+    } else {
+      tests.forEach(function (t) { esc0.push({ x: t.t, y: t.a.ftp_test }); });
+      ptsFtp = tests.map(function (t) { return { x: t.t, y: t.a.ftp_test, f: t.f, et: "test" }; });
+    }
+    var umbralPpm = EF && EF.actual && EF.actual.umbral;
+    var pasoIni = conEf ? efPasos[0] : null, pasoUlt = conEf ? efPasos[efPasos.length - 1] : null;
     var gFtp = tarjeta("FTP",
-      "La potencia que podrías sostener una hora. Hasta el primer test es la declarada (" + (ftpD ? ftpD.w : "—") +
-      " W); cada test la mide de verdad (el 95 % de los mejores 20 minutos).",
-      grafico({ titulo: "FTP", puntos: tests.map(function (t) { return { x: t.t, y: t.a.ftp_test, f: t.f, et: "test" }; }),
+      conEf ? "La potencia que podrías sostener una hora. Ya no depende de un test: sale de tus esfuerzos fuertes en entrenos y carreras " +
+        "(5, 10 o 20 minutos a tope con el pulso cerca del umbral" + (umbralPpm ? ", hoy " + umbralPpm + " ppm" : "") + "). " +
+        "Los días de rodaje sólo pueden subirla, nunca bajarla. Hasta el " + diaCorto(pasoIni.f) + " era la declarada (" + (ftpD ? ftpD.w : "—") + " W)."
+      : "La potencia que podrías sostener una hora. Hasta el primer test es la declarada (" + (ftpD ? ftpD.w : "—") +
+        " W); cada test la mide de verdad (el 95 % de los mejores 20 minutos).",
+      grafico({ titulo: "FTP", puntos: ptsFtp,
                 escalones: esc0, dom: dom, semanas: semFondo, umbral: { y: FTP_OBJETIVO, et: "objetivo" },
                 extra: ftpD ? [ftpD.w] : [], fmt: function (v) { return num(v, 0); }, suf: " W", minY: 100 }) +
+      (conEf ? tabla(["Día", "Estimación del día", "De dónde sale", "FTP del plan"],
+        efH.filter(function (h) { return h.eftp != null; }).map(function (h) {
+          return [diaCorto(h.fecha), num(h.eftp, 0) + " W",
+                  h.fiable ? (/^calibra/.test(h.nota || "") ? "20 minutos a tope: calibra" : "esfuerzos fuertes: cuenta") : "rodaje: sólo orientativa",
+                  h.fecha >= pasoIni.f && h.ftp_plan != null ? num(h.ftp_plan, 0) + " W" : (ftpD ? ftpD.w + " W (declarada)" : "—")]; })) : "") +
       /* baja · 10-oct-2026: pasado el objetivo decía «faltan -10 W» */
       (ftpAhora ? (ftpAhora >= FTP_OBJETIVO
         ? '<p class="av-sub">Con ' + ftpAhora + " W ya has llegado al objetivo de " + FTP_OBJETIVO +
           " W" + (ftpAhora > FTP_OBJETIVO ? " y lo pasas en " + (ftpAhora - FTP_OBJETIVO) + " W" : "") + ".</p>"
         : '<p class="av-sub">Con ' + ftpAhora + " W, para llegar a " + FTP_OBJETIVO + " faltan " +
         (FTP_OBJETIVO - ftpAhora) + " W (" + Math.round((FTP_OBJETIVO / ftpAhora - 1) * 100) + " %). " +
-        "La fecha del objetivo se pone con dos tests: el primero da el punto de partida y el segundo, la velocidad de mejora.</p>") : ""),
+        (conEf ? (pasoUlt !== pasoIni ? "Del " + diaCorto(pasoIni.f) + " al " + diaCorto(pasoUlt.f) + " ha pasado de " + pasoIni.y + " a " + pasoUlt.y + " W. " : "") +
+                 "Los puntos son los días con esfuerzo fuerte; la línea, la FTP con la que trabaja el plan."
+               : "La fecha del objetivo se pone con dos tests: el primero da el punto de partida y el segundo, la velocidad de mejora.") + "</p>") : ""),
       "");
 
     var aviso = ses.length < 3 ? '<p class="av-aviso">Con ' + ses.length + (ses.length === 1 ? " sesión" : " sesiones") +
-      " todavía no hay tendencia: los gráficos se van llenando con cada rodillo. Una sesión suelta dice cómo fue ese día, no hacia dónde vas.</p>" : "";
+      " todavía no hay tendencia: los gráficos se van llenando con cada sesión. Una sesión suelta dice cómo fue ese día, no hacia dónde vas.</p>" : "";
 
     var gFant = htmlFantasma(o, inicio, hoy);
     var gRev = htmlRevisiones(o.revisiones, o.revisionesEstado);
-    return '<div class="av">' + cab + aviso + gRev + gFant + gDeriva + gEf + gPulso + gCad + gObj + gCarga + gFtp + "</div>";
+    return '<div class="av">' + cab + aviso + gRev + gFant + gDeriva + gEf + gPulso + gCad + gFuerte + gObj + gCarga + gFtp + "</div>";
   }
 
   /* ==================== MIS REVISIONES  ·  4-oct-2026 ====================

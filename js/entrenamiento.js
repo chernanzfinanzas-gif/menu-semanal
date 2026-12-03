@@ -7729,6 +7729,8 @@
     } else {
       cuerpo = AvancesKHB.html({
         sesiones: Rodillo.datos.sesiones || [],
+        /* 3-dic-2026: la FTP del plan sale del eFTP (esfuerzos fuertes), no de un test */
+        eftp: Rodillo.datos.eftp || null,
         actividades: (Salud.datos && Salud.datos.actividades) || [],
         todas: actividadesJuntas(),
         curvas: (Curva.datos && Curva.datos.curvas) || null,
@@ -7740,7 +7742,7 @@
     }
     return '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>" +
       '<div class="tarjeta"><h2>Mis Avances</h2>' +
-      '<p class="nota-peque">Cómo evolucionas dentro de este plan, sesión a sesión. Cada rodillo se analiza ' +
+      '<p class="nota-peque">Cómo evolucionas dentro de este plan, sesión a sesión. Cada rodaje, serie o carrera se analiza ' +
       'solo a los pocos minutos de acabar; el pasado sale sólo como referencia, en gris.</p>' +
       cuerpo + "</div>" +
       '<button type="button" class="ent-atras abajo" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>";

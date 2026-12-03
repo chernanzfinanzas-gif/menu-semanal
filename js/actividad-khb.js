@@ -992,11 +992,16 @@
     if (rodillo && rodillo.length) {
       var sesRod = [];
       /* para cada sesión analizada, la analizada anterior: la ficha compara */
-      var anteriorAn = {}, ultAn = null, primerAn = null;
+      /* 3-dic-2026: la anterior DEL MISMO TIPO (base con base, series con series,
+         a tope con a tope). Una carrera comparada con el rodaje de la víspera
+         daba «+0,16 vatios por pulsación contra la anterior», que no es mejora.
+         El inicio del plan sólo sirve de referencia a las de base. */
+      var anteriorAn = {}, ultAn = {}, primerAn = null;
       rodillo.slice().sort(function (p, q) { return p.inicio < q.inicio ? -1 : 1; }).forEach(function (s) {
         if (!s.analisis || s.analisis.nada) return;
-        anteriorAn[s.inicio] = ultAn; ultAn = s.analisis;
-        if (!primerAn) primerAn = { a: s.analisis, inicio: s.inicio };
+        var tp = tipoAn(s.analisis);
+        anteriorAn[s.inicio] = ultAn[tp] || null; ultAn[tp] = s.analisis;
+        if (!primerAn && tp === "base") primerAn = { a: s.analisis, inicio: s.inicio };
       });
       rodillo.forEach(function (s) {
         var d = new Date(s.inicio);
@@ -1056,8 +1061,9 @@
         x.analisis = (s.analisis && !s.analisis.nada) ? s.analisis : null;
         x.analisisAnt = (s.analisis && !s.analisis.nada) ? (anteriorAn[s.inicio] || null) : null;
         /* el inicio sólo si no es la misma que la anterior: si no, sale repetido */
-        x.analisisIni = (primerAn && primerAn.inicio !== s.inicio &&
+        x.analisisIni = (x.analisis && tipoAn(x.analisis) === "base" && primerAn && primerAn.inicio !== s.inicio &&
                          primerAn.a !== anteriorAn[s.inicio]) ? primerAn : null;
+        x.eftpSesion = s.eftp || null;      /* mejores 5, 10 y 20 minutos del día (eftp.py) */
         x.notaSesion = s.nota || null;
       });
     }
@@ -2137,6 +2143,17 @@
       return m + ":" + dosD(s - m * 60);
     }
 
+    /* El tipo de sesión: lo escribe analisis_rodillo.py desde la v15; para los
+       análisis anteriores se deduce con su misma regla. */
+    function tipoAn(a) {
+      if (!a) return "base";
+      if (a.tipo) return a.tipo;
+      if (a.plantilla === "test" || a.ftp_test != null) return "test";
+      if (a.plantilla === "vo2") return "series";
+      if (a.libre && a.np && a.ftp && a.np / a.ftp >= 0.85) return "fuerte";
+      return "base";
+    }
+
     /* ---------- el análisis de la sesión de rodillo ----------
        1-oct-2026. Lo calcula analisis_rodillo.py en el portátil con el FIT de
        Zwift y viaja dentro de rodillo.json. Previsto contra hecho, la deriva y
@@ -2148,10 +2165,16 @@
       if (!a) return "";
       var p = a.previsto, ant = x.analisisAnt;
       var SI = '<span class="akhb-an-si">✔</span>', NO = '<span class="akhb-an-no">✘</span>';
-      var titulo = a.libre ? "Sesión libre" : esc(a.sesion || "");
+      /* 3-dic-2026: la carrera o salida a tope no es una «sesión libre» más:
+         no lleva deriva ni consejos de zona 2; lleva sus mejores esfuerzos. */
+      var tp = tipoAn(a), fuerte = tp === "fuerte", ef = x.eftpSesion;
+      var titulo = fuerte ? "Carrera o salida a tope" : a.libre ? "Sesión libre" : esc(a.sesion || "");
       var cab = "<h5>Análisis de la sesión · " + titulo + "</h5>" +
         (p && p.persigue ? '<p class="akhb-an-pers">' + esc(p.persigue) + "</p>" : "") +
-        (a.libre ? '<p class="akhb-an-pers">No hay entreno previsto con el que casarla, así que ' +
+        (fuerte ? '<p class="akhb-an-pers">Sin entreno previsto y a tope: no hay objetivos ni deriva ' +
+          "(con subidas, bajadas y vatios que cambian no se puede medir). Lo que cuenta aquí son tus " +
+          "mejores esfuerzos, que son los que mueven la FTP. Se compara con tu anterior día a tope.</p>" :
+         a.libre ? '<p class="akhb-an-pers">No hay entreno previsto con el que casarla, así que ' +
           "no hay objetivos: sólo los números, medidos igual que siempre (sin calentamiento " +
           "ni vuelta a la calma), para poder compararla.</p>" : "");
 
@@ -2196,9 +2219,15 @@
          (ini ? cmpIni(a.w_ppm, ini.a.w_ppm, 2, "", false) : "") +
          (refRodillo ? '<span class="akhb-an-cmp">en ' + esc(refRodillo.et) + ", tu mejor mes antes del plan: " +
            num(refRodillo.wppm, 2) + "</span>" : "")],
+        ["Mejores 20 minutos", (fuerte || tp === "test") && ef && ef.m20 ? num(ef.m20.w, 0) + " W" : null,
+         ef && ef.m20 ? "pulso " + num(ef.m20.ppm, 0) + " de media, " + num(ef.m20.ppm2, 0) + " en la 2.ª mitad" : "", ""],
+        ["Mejores 10 minutos", fuerte && ef && ef.m10 ? num(ef.m10.w, 0) + " W" : null,
+         ef && ef.m10 ? "pulso " + num(ef.m10.ppm, 0) + " de media" : "", ""],
+        ["Mejores 5 minutos", fuerte && ef && ef.m5 ? num(ef.m5.w, 0) + " W" : null,
+         ef && ef.m5 ? "pulso " + num(ef.m5.ppm, 0) + " de media" : "", ""],
         ["Cadencia habitual", a.rpm != null ? a.rpm + " rpm" : null,
          (p && p.cad) ? (a.rpm >= p.cad - 0.5 ? "objetivo de la semana: " + p.cad + " ✔" : "objetivo de la semana: " + p.cad)
-           : a.rpm != null && a.rpm < 85 ? "por debajo de las 85-95 cómodas en zona 2" : "", ""],
+           : !fuerte && a.rpm != null && a.rpm < 85 ? "por debajo de las 85-95 cómodas en zona 2" : "", ""],
         /* CON QUÉ FTP ESTÁ CALCULADA CADA UNA (9-nov-2026). Carlos: «carga 23,
            carga 50… no recuerdo que en Zwift saliera un valor mucho mayor de
            30». Las dos son TSS; lo que cambia es la FTP y el tramo. La ficha de
@@ -2255,6 +2284,8 @@
           rec.push("<b>Cadencia por debajo del objetivo</b>: " + a.rpm + " rpm de " + p.cad + ". Mírala en pantalla todo el " +
             "bloque, no solo en los minutos a 100: el 5-oct medimos que 10 rpm más te cuestan unas 2 pulsaciones.");
         }
+      } else if (fuerte) {
+        /* en carrera la cadencia la pone el terreno: sin consejo de zona 2 */
       } else if (a.rpm != null && a.rpm < 80) {
         rec.push("<b>Cadencia baja para " + num(a.w, 0) + " W.</b> A " + a.rpm + " rpm cada pedalada lleva más " +
           "fuerza y el trabajo se carga en las piernas. Prueba a subir a 80-85 rpm en un bloque, con los mismos " +
