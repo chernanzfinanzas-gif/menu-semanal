@@ -91,6 +91,10 @@
 .cv-pest button { padding: 9px 16px; border-radius: 999px; background: #fff; border: 1px solid #d9dfdd; color: #1c2629;
   font-weight: 600; font-size: 14px; cursor: pointer; }
 .cv-pest button.on { background: #17635a; border-color: #17635a; color: #fff; }
+.cv-pest { align-items: center; }
+.cv-pest button.cv-sim { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px;
+  background: #133253; border-color: #133253; color: #fff; box-shadow: 0 2px 6px rgba(19, 50, 83, .25); }
+.cv-pest button.cv-sim:hover { background: #1d4f8f; border-color: #1d4f8f; }
 .cv-izq { text-align: left !important; }
 .cv-hbar { display: inline-block; width: 90px; height: 9px; background: #e6ebe9; border-radius: 5px; vertical-align: middle; margin-right: 6px; overflow: hidden; }
 .cv-hbar i { display: block; height: 9px; background: #1d4f8f; border-radius: 5px; }

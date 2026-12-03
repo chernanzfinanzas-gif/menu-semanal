@@ -11760,7 +11760,8 @@
     aplicarPases();                         // lo primero: la cola al día antes de dibujar nada
     vestir(cont.classList.contains("activa"));
     /* el aviso de Garmin, arriba de las tres pantallas que más mira */
-    var avisoG = (bloque === "plan" || bloque === "evolucion" || bloque === "actividad") ? avisoGarmin() : "";
+    var avisoG = (bloque === "plan" || bloque === "evolucion" || bloque === "actividad" ||
+                  (bloque === "portada" && cvTab === "fisico")) ? avisoGarmin() : "";
     cont.innerHTML = avisoG + ((bloque === "plan") ? htmlPlan()
       : (bloque === "evolucion") ? htmlEvolucion()
       : (bloque === "rampa") ? htmlRampa()
@@ -12620,6 +12621,10 @@
      valorDia) para que los números de las dos pantallas coincidan.
      Va entera dentro de un try: si algo falla, la portada sale como antes. */
   var cvPedido = false, cvTab = "semana";
+  /* En qué pestaña de Cómo voy vive ahora cada bloque de antes. Quien pida
+     uno de estos bloques (un enlace de El Plan, una tarjeta) va a su pestaña. */
+  var EN_PESTANA = { rampa: "plan", material: "plan", evolucion: "fisico", avances: "graficas",
+                     actividad: "historico", casos: "salud", historial: "salud" };
   function cvRepinta() { setTimeout(function () { if (bloque === "portada") pintar(true); }, 0); }
   /* al abrir Histórico o Gráficas se piden sus ficheros, una vez cada uno */
   function prepararTabCv() {
@@ -12658,6 +12663,7 @@
       semaforo: S ? { id: S.id, nombre: S.nombre, dice: S.dice } : null,
       balance: S && S.razones && S.razones.balance != null ? S.razones.balance : balanceDia(hoy),
       tab: cvTab, todas: cvTab === "historico" ? actividadesJuntas() : null,
+      simulador: "simulador",
       valor: valorDia, peso: ultimoPeso(hoy), dias: dias,
       sesiones: (Rodillo.datos && Rodillo.datos.sesiones) || [],
       eftp: (Rodillo.datos && Rodillo.datos.eftp) || null
@@ -12684,14 +12690,26 @@
          Rampa de Entreno), las series y esfuerzos a tope, las revisiones de
          cada semana, y el cumplimiento (carga hecha contra la prevista y
          objetivos de cada sesión). Las tres últimas son tarjetas de Mis Avances. */
-      if (cvTab === "plan") {
+      /* MATERIAL Y MOVIMIENTOS, ABAJO DEL TODO (3-dic-2026, Carlos: «lo podemos
+         dejar en plan de entrenamiento abajo»). Su portada (Rutinas ·
+         Movimientos · Material) va al final de la pestaña. Al entrar en una de
+         las tres, la pestaña enseña SOLO esa pantalla, con su flecha de
+         volver: si no, quedaría al fondo de una página larguísima. */
+      if (cvTab === "plan" && matVista) {
+        h += sinVolver(htmlMaterial());
+      } else if (cvTab === "plan") {
         h += sinVolver(htmlRampa());
         if (window.AvancesKHB && Rodillo.datos) {
           h += '<h3 class="cv-mas">Las series y los días a tope</h3><div class="tarjeta">' + cuerpoAvances(["fuerte"]) + "</div>" +
                '<h3 class="cv-mas">Las revisiones de cada semana</h3><div class="tarjeta">' + cuerpoAvances(["rev"]) + "</div>" +
                '<h3 class="cv-mas">Cómo se va cumpliendo</h3><div class="tarjeta">' + cuerpoAvances(["carga", "obj"]) + "</div>";
         }
+        h += '<div style="margin-top:18px">' + sinVolver(htmlMaterial()) + "</div>";
       }
+      /* ESTADO FÍSICO (3-dic-2026, Carlos: «Evolución puede ponerse una pestaña
+         antes de histórico como Estado Físico»): la pantalla de Evolución
+         entera (peso y cintura, VFC, pulso en reposo, sueño, vatios por kilo). */
+      if (cvTab === "fisico") h += sinVolver(htmlEvolucion());
       if (cvTab === "salud") {
         h += sinVolver(htmlHistorial()) + sinVolver(htmlCasos());
       }
@@ -12720,14 +12738,15 @@
     /* 3-dic-2026: arriba Cómo voy; El Plan ya no está entre los bloques porque
        es Inicio. Si Cómo voy no se pudiera dibujar, queda la tarjeta de antes. */
     var cv = htmlComoVoy();
-    var h = cv + (cv ? '<h3 class="cv-mas" style="margin:18px 0 10px">Todo lo demás</h3>'
-      : '<div class="tarjeta"><h2>Cómo voy</h2><p class="nota-peque">' + U.esc(resumen) + "</p></div>") +
-      '<div class="ent-bloques">';
+    var h = cv + (cv ? "" : '<div class="tarjeta"><h2>Cómo voy</h2><p class="nota-peque">' + U.esc(resumen) + "</p></div>");
+    var antesBloques = h;
+    h += '<div class="ent-bloques">';
 
     BLOQUES.forEach(function (b) {
       if (b.id === "plan") return;
       /* lo que ya vive en una pestaña de Cómo voy no se repite aquí */
-      if (b.id === "avances" || b.id === "actividad" || b.id === "casos" || b.id === "historial" || b.id === "rampa") return;
+      if (EN_PESTANA[b.id]) return;
+      if (cv && b.id === "simulador") return;         // va arriba, en la fila de pestañas
       if (b.soloPC && !enOrdenador()) return;
       h += '<button type="button" class="ent-bloque' + (b.listo ? "" : " pendiente") + '"' +
         (b.listo ? ' data-bloque="' + b.id + '"' : " disabled") + ">" +
@@ -12737,6 +12756,8 @@
         "<small>" + U.esc(b.pie) + "</small></span></button>";
     });
 
+    /* si no queda ningún bloque suelto (en el móvil, sin el simulador), ni rejilla */
+    if (h === antesBloques + '<div class="ent-bloques">') return antesBloques;
     return h + "</div>";
   }
 
@@ -14314,7 +14335,7 @@
       Fuerza.cargar(function () {
         var modal = document.getElementById("modal");
         if (modal && modal.classList.contains("abierta") && rutinaAbierta === id) abrirRutina(id);
-        else if (bloque === "material") pintar(true);
+        else if (bloque === "material" || (bloque === "portada" && cvTab === "plan")) pintar(true);
       });
     }
     var ult = ultimaRutina(ses);
@@ -16333,6 +16354,7 @@
       var ct = t.closest ? t.closest("[data-cv-tab]") : null;
       if (ct) {
         cvTab = ct.getAttribute("data-cv-tab");
+        matVista = null; matEditando = null;
         if (cvTab === "historico") archivoUI = null;       // se monta de nuevo en su hueco
         prepararTabCv();
         pintar();
@@ -16342,6 +16364,14 @@
       if (b) {
         var bq = BLOQUES.filter(function (x) { return x.id === b.getAttribute("data-bloque"); })[0];
         if (bq && bq.abre) { window.open(bq.abre, "simulador-khb"); return; }   // el simulador va en su pestaña; aquí no cambia nada
+        var aTab = EN_PESTANA[b.getAttribute("data-bloque")];
+        if (aTab) {                                   // 3-dic-2026: ya no son pantallas sueltas
+          bloque = "portada"; cvTab = aTab; matVista = null; matEditando = null;
+          if (cvTab === "historico") archivoUI = null;
+          prepararTabCv();
+          pintar();
+          return;
+        }
         bloque = b.getAttribute("data-bloque");
         if (bloque === "actividad") prepararArchivo();   // pide sus ficheros al entrar
         if (bloque === "avances") prepararAvances();
