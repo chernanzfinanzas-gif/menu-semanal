@@ -12647,8 +12647,39 @@
      leyenda, htmlBalance), en una ventana fija de tres meses y al ancho de
      media pantalla. Si algo falla, Cómo voy pinta las suyas sencillas. */
   function piezasComoVoy() {
-    var out = { forma: "", peso: "", pesoDatos: null };
+    var out = { forma: "", peso: "", vfc: "", pesoDatos: null };
     var hoy = U.hoyISO(), AZUL = "#2f5c8a", ROJO = "#b3402f", GRIS = "#8aa0b5";
+    /* LA VFC, CON EL FORMATO DE LA TARJETA «RECUPERACIÓN» (Carlos, 3-dic-2026: «la
+       VFC, el formato de la pestaña de recuperación (14 últimos días como el
+       sueño)». Le puse unas barras y no era eso: «te pedí lo segundo, me has
+       dado lo primero»). Es la MISMA gráfica de Estado Físico —la franja gris
+       de lo normal en él, la media de 7 noches en puntos verde / naranja /
+       rojo y cada noche en guiones—, con la ventana fija en 14 días. */
+    try {
+      var v14 = { desde: U.sumarDias(hoy, -13), hasta: hoy };
+      var dosV = (window.innerWidth || 0) >= 900;
+      var anchoV = dosV ? Math.round((Math.min(window.innerWidth, 1100) - 60) / 2) - 40 : anchoCaja();
+      var vfcN = serieSalud("vfc", v14);
+      var cola = serieSalud("vfc", { desde: U.sumarDias(v14.desde, -(VFC_VENTANA + 30)), hasta: v14.hasta });
+      var fr = vfcConFranja(cola, v14.desde, v14.hasta);
+      if (fr) {
+        var COLOR = { verde: VFC_VERDE, naranja: VFC_NARANJA, rojo: VFC_ROJO_C, gris: "#9aa8a2" };
+        var ser = [{ pts: vfcN, color: "#8d9a94", ancho: 1, guiones: true, marcarUltimo: false }];
+        ["gris", "verde", "naranja", "rojo"].forEach(function (e) {
+          var pts = fr.puntos.filter(function (p) { return p.e === e; });
+          if (pts.length) ser.push({ pts: pts, color: COLOR[e], soloPuntos: true, radio: 3, marcarUltimo: false });
+        });
+        var ult = fr.puntos[fr.puntos.length - 1];
+        var uInf = fr.inf.length ? fr.inf[fr.inf.length - 1].v : null, uSup = fr.sup.length ? fr.sup[fr.sup.length - 1].v : null;
+        out.vfc = grafica({ desde: v14.desde, hasta: v14.hasta, bandas: bandasFarmaco(v14), alto: 118, ancho: anchoV,
+            arriba: "VFC · ms", unidadTip: "ms", alt: "Variabilidad de la frecuencia cardíaca con su franja de referencia",
+            franja: { sup: fr.sup, inf: fr.inf, color: "#dfe4e2", opacidad: 0.85 }, series: ser }) +
+          leyenda([{ n: "equilibrada", color: VFC_VERDE }, { n: "desequilibrada", color: VFC_NARANJA }, { n: "baja", color: VFC_ROJO_C },
+                   { n: "lo normal en ti", color: "#dfe4e2" }, { n: "cada noche", color: "#8d9a94", guiones: true }]) +
+          (ult && uInf !== null ? '<p class="nota-peque" style="margin:4px 0 0">Ahora mismo: <b>' + num(ult.v) +
+            " ms</b> de media de 7 noches, con lo normal en ti entre <b>" + Math.round(uInf) + "</b> y <b>" + Math.round(uSup) + " ms</b>.</p>" : "");
+      }
+    } catch (e0) { if (window.console) console.warn("Cómo voy, VFC:", e0); }
     try {
       var v = { desde: U.sumarDias(hoy, -92), hasta: hoy };
       var dos = (window.innerWidth || 0) >= 900;
@@ -12687,9 +12718,9 @@
       }
     }
     var S = estadoSemaforo(hoy);
-    var pz = cvTab === "semana" ? piezasComoVoy() : { forma: "", peso: "", pesoDatos: null };
+    var pz = cvTab === "semana" ? piezasComoVoy() : { forma: "", peso: "", vfc: "", pesoDatos: null };
     return {
-      htmlForma: pz.forma, htmlPeso: pz.peso, pesoDatos: pz.pesoDatos,
+      htmlForma: pz.forma, htmlPeso: pz.peso, htmlVfc: pz.vfc, pesoDatos: pz.pesoDatos,
       hoy: hoy, inicio: (P.rampa && P.rampa[0]) ? P.rampa[0].desde : null,
       sem: sem ? { n: sem.n, de: (P.rampa || []).length || null, desde: sem.desde, hasta: sem.hasta, carga: sem.carga,
                    descarga: tallaDe(sem) === "B" || /DESCARGA/i.test(sem.nota || "") } : null,

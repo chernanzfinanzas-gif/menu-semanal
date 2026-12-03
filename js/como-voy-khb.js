@@ -321,10 +321,11 @@
 
     /* ----- salud junto al entreno (lo de Evolución) ----- */
     var nVfc = noches.map(function (x) { return { f: x.f, v: V("vfc", x.f) }; });
+    /* La VFC llega hecha de la app (o.htmlVfc): la gráfica de «Recuperación», 14 días.
+       Las barras sólo quedan de reserva, por si la app no pudiera dibujarla. */
     var gSalud = tarjeta("Salud", ["evolucion", "Ver Estado Físico"],
-      '<p class="cv-sub"><b>VFC de las últimas 14 noches</b>' + (banda && banda.v ? " · sombreada, tu banda normal (" + banda.v[0] + "–" + banda.v[1] + " ms)" : "") +
-        (vfc7 ? " · media de 7 días: <b>" + num(vfc7.v, 0) + " ms</b>" : "") + "</p>" +
-      barrasVfc(nVfc, banda && banda.v ? banda.v : null) +
+      '<p class="cv-sub"><b>VFC de las últimas 14 noches</b> · cada punto es la media de 7 noches; la franja gris, lo normal en ti</p>' +
+      (o.htmlVfc || barrasVfc(nVfc, banda && banda.v ? banda.v : null)) +
       '<p class="cv-sub cv-sep"><b>Sueño de las últimas 14 noches</b> · en rojo, las de menos de 6 horas</p>' + barrasSueno(noches));
 
     /* ----- hacia los 280 W ----- */
