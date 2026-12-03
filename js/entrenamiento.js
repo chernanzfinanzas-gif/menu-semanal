@@ -12580,6 +12580,58 @@
     return h + '<button type="button" class="ent-atras abajo" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>";
   }
 
+  /* ==================== CÓMO VOY (3-dic-2026) ====================
+     La pantalla de entrada de Entrenamiento. La dibuja ComoVoyKHB
+     (js/como-voy-khb.js); aquí sólo se le preparan los datos, y con las MISMAS
+     funciones que usa El Plan (semanaDe, ssDe, cargasDia, estadoSemaforo,
+     valorDia) para que los números de las dos pantallas coincidan.
+     Va entera dentro de un try: si algo falla, la portada sale como antes. */
+  var cvPedido = false;
+  function prepararComoVoy() {
+    if (cvPedido) return;
+    cvPedido = true;
+    /* el aviso llega a veces en el acto (de la caché): se repinta después,
+       nunca desde dentro del propio pintado */
+    Rodillo.cargar(function () {
+      setTimeout(function () { if (bloque === "portada") pintar(true); }, 0);
+    });
+  }
+  function datosComoVoy() {
+    var hoy = U.hoyISO(), sem = semanaDe(hoy), dias = [];
+    if (sem) {
+      for (var f = sem.desde; f <= sem.hasta; f = U.sumarDias(f, 1)) {
+        var ss = ssDe(f), c = (f <= hoy) ? cargasDia(f, ss) : null, emp = c ? c.emp : null;
+        dias.push({ f: f, hecho: c ? c.hecho : 0,
+          ses: ss.map(function (s, i) {
+            return { t: s.t, min: s.min || null, fam: s.fam || familia(s.t),
+                     carga: Math.round(costeSesion(s) || 0), sinReloj: !!sinReloj(s),
+                     hecha: !!(emp && emp.porSesion[i] !== undefined) };
+          }) });
+      }
+    }
+    var S = estadoSemaforo(hoy);
+    return {
+      hoy: hoy, inicio: (P.rampa && P.rampa[0]) ? P.rampa[0].desde : null,
+      sem: sem ? { n: sem.n, de: (P.rampa || []).length || null, desde: sem.desde, hasta: sem.hasta, carga: sem.carga,
+                   descarga: tallaDe(sem) === "B" || /DESCARGA/i.test(sem.nota || "") } : null,
+      semaforo: S ? { id: S.id, nombre: S.nombre, dice: S.dice } : null,
+      balance: S && S.razones && S.razones.balance != null ? S.razones.balance : balanceDia(hoy),
+      valor: valorDia, peso: ultimoPeso(hoy), dias: dias,
+      sesiones: (Rodillo.datos && Rodillo.datos.sesiones) || [],
+      eftp: (Rodillo.datos && Rodillo.datos.eftp) || null
+    };
+  }
+  function htmlComoVoy() {
+    if (!window.ComoVoyKHB) return "";
+    try {
+      prepararComoVoy();
+      return ComoVoyKHB.html(datosComoVoy());
+    } catch (e) {
+      if (window.console) console.warn("Cómo voy:", e);
+      return "";
+    }
+  }
+
   function htmlPortada() {
     var hoy = U.hoyISO(), sem = semanaDe(hoy), resumen;
     if (sem) {
@@ -12592,7 +12644,7 @@
       resumen = P.textos.fueraDePlan;
     }
 
-    var h = '<div class="tarjeta">' +
+    var h = htmlComoVoy() + '<div class="tarjeta">' +
       "<h2>Entrenamiento</h2>" +
       '<p class="nota-peque">' + U.esc(resumen) + "</p></div>" +
       '<div class="ent-bloques">';
