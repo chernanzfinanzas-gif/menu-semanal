@@ -31,7 +31,8 @@
 .cv-verde { color: #17635a; } .cv-ambar { color: #8a5200; } .cv-rojo { color: #a8321f; }
 .cv-gris { color: #5f6b70; } .cv-azul { color: #1d6fa5; }
 
-.cv-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; align-items: start; }
+/* las dos tarjetas de cada fila, a la misma altura (Carlos, 3-dic-2026) */
+.cv-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; align-items: stretch; }
 .cv-tarjeta { background: #fff; border: 1px solid #d9dfdd; border-radius: 14px; padding: 16px 18px;
   display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cv-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
@@ -52,6 +53,12 @@
   background: #f2f4f3; border-radius: 10px; font-size: 14px; }
 .cv-ses > span:first-child { display: flex; flex-direction: column; min-width: 0; }
 .cv-ses small { font-size: 12px; color: #4d5a5e; }
+.cv-ses small.cv-res { color: #33484a; font-weight: 600; margin-top: 2px; }
+.cv-resumen { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cv-resumen div { background: #f2f4f3; border-radius: 10px; padding: 9px 12px; display: flex; flex-direction: column; gap: 1px; }
+.cv-resumen span { font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #4d5a5e; }
+.cv-resumen b { font-size: 18px; }
+.cv-resumen small { font-size: 12px; color: #4d5a5e; }
 .cv-ses > span:last-child { color: #4d5a5e; white-space: nowrap; }
 .cv-ses.hecha { background: #e3f1ec; }
 .cv-ses.hecha b, .cv-ses.hecha > span:last-child { color: #124f47; }
@@ -104,6 +111,28 @@
 .cv-hbar i { display: block; height: 9px; background: #1d4f8f; border-radius: 5px; }
 .cv-mes { fill: #9db7c9; } .cv-mes.curso { fill: #17635a; }
 .cv-mas { margin: 4px 0 0; font-size: 15px; font-weight: 700; }
+/* el archivo, dentro de Histórico, no lleva su botón de volver */
+.cv-mas + .tarjeta #ent-archivo .ent-atras, .cv-acc #ent-archivo .ent-atras { display: none; }
+
+/* SECCIONES QUE SE PLIEGAN (3-dic-2026): título + una línea, y dentro la pantalla de siempre */
+.cv-acc { background: #fff; border: 1px solid #d9dfdd; border-radius: 14px; margin: 0 0 12px; color: #1c2629; }
+.cv-acc > summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 12px; padding: 14px 18px; flex-wrap: wrap; }
+.cv-acc > summary::-webkit-details-marker { display: none; }
+.cv-acc > summary h3 { margin: 0; font-size: 18px; font-weight: 700; color: #1c2629; }
+.cv-acc > summary span { font-size: 14px; color: #4d5a5e; flex: 1; min-width: 160px; }
+.cv-acc > summary i { width: 9px; height: 9px; border-right: 2px solid #4d5a5e; border-bottom: 2px solid #4d5a5e; transform: rotate(45deg); align-self: center; transition: transform .15s; }
+.cv-acc[open] > summary i { transform: rotate(-135deg); }
+.cv-acc[open] > summary { border-bottom: 1px solid #e6ebe9; }
+.cv-acc-c { padding: 14px 18px 16px; }
+/* la tarjeta de dentro pierde su marco y su título: ya los pone la sección */
+#vista-entreno .cv-acc-c > .tarjeta { border: 0; box-shadow: none; padding: 0; margin: 0 0 14px; background: none; }
+#vista-entreno .cv-acc-c > .tarjeta:last-child { margin-bottom: 0; }
+.cv-acc-c > .tarjeta.evo-t > .evo-cab > h2, .cv-acc-c > .tarjeta.pase > h2 { display: none; }
+.cv-acc-c > .av > .av-tarjeta:first-child { margin-top: 0; }
+.ramp-det { margin-top: 6px; }
+.ramp-det > summary { cursor: pointer; font-weight: 600; color: #2f5c8a; font-size: .92rem; padding: 6px 0; }
+.ramp-col.mes:hover rect:nth-of-type(2) { stroke: #2f5c8a; stroke-width: 1.6; }
+@media (max-width: 520px) { .cv-acc > summary { padding: 12px 14px; } .cv-acc-c { padding: 12px 14px 14px; } .cv-acc > summary h3 { font-size: 16px; } }
 
 @media (max-width: 520px) {
   .cv-hbar { width: 54px; }

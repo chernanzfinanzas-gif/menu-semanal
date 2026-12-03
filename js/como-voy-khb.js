@@ -78,7 +78,7 @@
       if (!a || a.nada || isNaN(d.getTime())) return;
       var f = iso(d);
       if (desde && f < desde) return;
-      out.push({ f: f, a: a, tipo: tipoDe(a), nota: s.nota || null,
+      out.push({ f: f, a: a, tipo: tipoDe(a), nota: s.nota || null, ef: s.eftp || null, min: s.min || null,
                  eq: a.w != null && a.ppm != null ? a.ppm - (a.w - W_REF) / PEND : null });
     });
     return out.sort(function (p, q) { return p.f < q.f ? -1 : p.f > q.f ? 1 : 0; });
@@ -251,10 +251,36 @@
     var perdidas = entreno.filter(function (x) { return !x.s.hecha && x.d.f < hoy; });
     var pct = prevista ? Math.min(100, Math.round(hecha / prevista * 100)) : 0;
     function diaSem(f) { return DIAS[fechaDe(f).getDay()]; }
+    /* CADA SESIÓN HECHA, CON SUS NÚMEROS, Y EL RESUMEN DE LA SEMANA (3-dic-2026,
+       Carlos: «puede poner en las fichas de las actividades… un resumen de
+       cómo va la semana para hacerlo tan alto como el de forma y fatiga»).
+       Los números son los del análisis de la sesión de ese día (rodillo.json):
+       rodaje → vatios, pulso, deriva y objetivos; series → vatios y pulso de
+       las series; día a tope → mejores 20 minutos. */
+    var porDia = {};
+    ses.forEach(function (s) { (porDia[s.f] = porDia[s.f] || []).push(s); });
+    var gastadas = {};
+    function resultado(x) {
+      if (!x.s.hecha || (x.s.fam && x.s.fam !== "bici" && x.s.fam !== "rodillo")) return "";
+      var l = porDia[x.d.f] || [], k = gastadas[x.d.f] || 0, s = l[k];
+      if (!s) return "";
+      gastadas[x.d.f] = k + 1;
+      var a = s.a, p = [];
+      if (s.tipo === "fuerte" || s.tipo === "test") {
+        if (s.ef && s.ef.m20) p.push("mejores 20′: " + num(s.ef.m20.w, 0) + " W a " + num(s.ef.m20.ppm, 0) + " ppm");
+        if (a.ppm_max != null) p.push("pulso máximo " + num(a.ppm_max, 0));
+      } else {
+        if (a.w != null && a.ppm != null) p.push(num(a.w, 0) + " W a " + num(a.ppm, 0) + " ppm" + (s.tipo === "series" ? " en las series" : ""));
+        if (s.tipo === "base" && a.deriva != null) p.push("deriva " + num(a.deriva, 1) + " %");
+        var ob = a.objetivos || [];
+        if (ob.length) p.push(ob.filter(function (q) { return q.ok; }).length + " de " + ob.length + " objetivos");
+      }
+      return p.length ? '<small class="cv-res">' + p.join(" · ") + "</small>" : "";
+    }
     var filas = entreno.map(function (x) {
       var cl = x.s.hecha ? "hecha" : x.d.f < hoy ? "perdida" : x.d.f === hoy ? "hoy" : "";
       return '<div class="cv-ses ' + cl + '"><span><b>' + esc(x.s.t) + (x.s.min ? " · " + x.s.min + "′" : "") + "</b>" +
-        '<small>' + diaSem(x.d.f) + " " + (+x.d.f.slice(8)) + "</small></span><span>" +
+        '<small>' + diaSem(x.d.f) + " " + (+x.d.f.slice(8)) + "</small>" + resultado(x) + "</span><span>" +
         (x.s.hecha ? "Hecho" : x.d.f < hoy ? "Sin hacer" : x.d.f === hoy ? "Hoy" : "Pendiente") +
         (x.s.carga ? " · " + x.s.carga : "") + "</span></div>";
     }).join("");
@@ -265,6 +291,24 @@
           (quedan.length ? " · " + (quedan.length === 1 ? "queda 1" : "quedan " + quedan.length) : "") +
           (perdidas.length ? " · " + perdidas.length + " sin hacer" : "") + "</p>" +
         '<div class="cv-lista">' + (filas || '<p class="cv-sub">Esta semana no hay sesiones puestas todavía.</p>') + "</div>" +
+        (function () {
+          var deSem = ses.filter(function (s) { return s.f >= sem.desde && s.f <= sem.hasta; });
+          if (!deSem.length) return "";
+          var antes = ses.filter(function (s) { return s.f >= mas(sem.desde, -7) && s.f < sem.desde; });
+          var b1 = deSem.filter(function (s) { return s.tipo === "base" && s.eq != null; }), b0 = antes.filter(function (s) { return s.tipo === "base" && s.eq != null; });
+          var min = deSem.reduce(function (t, s) { return t + (s.min || 0); }, 0);
+          var ok = 0, tot = 0;
+          deSem.forEach(function (s) { (s.a.objetivos || []).forEach(function (q) { tot++; if (q.ok) ok++; }); });
+          var e1 = media(b1.map(function (s) { return s.eq; })), e0 = media(b0.map(function (s) { return s.eq; }));
+          var w1 = media(b1.map(function (s) { return s.a.w; })), w0 = media(b0.map(function (s) { return s.a.w; }));
+          function caja(et, v, sub) { return "<div><span>" + et + "</span><b>" + v + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; }
+          return '<p class="cv-sub cv-sep"><b>Cómo va la semana</b></p><div class="cv-resumen">' +
+            caja("Tiempo en bici", horas(min), deSem.length + (deSem.length === 1 ? " sesión analizada" : " sesiones analizadas")) +
+            (tot ? caja("Objetivos cumplidos", ok + " de " + tot, Math.round(ok / tot * 100) + " %") : "") +
+            (w1 != null ? caja("Vatios en los rodajes", num(w1, 0) + " W", w0 != null ? "la semana pasada, " + num(w0, 0) : "") : "") +
+            (e1 != null ? caja("Pulso para " + W_REF + " W", num(e1, 0) + " ppm", e0 != null ? "la semana pasada, " + num(e0, 0) : "") : "") +
+            "</div>";
+        })() +
         (fuerza.length ? '<p class="cv-sub cv-sep"><b>Fuerza</b> · no puntúa en la carga</p><div class="cv-chips">' +
           fuerza.map(function (x) { return '<span class="' + (x.s.hecha ? "hecha" : "") + '">' + esc(String(x.s.t).replace(/^Fuerza\s+/i, "")) +
             " · " + diaSem(x.d.f).slice(0, 3) + (x.s.hecha ? " ✔" : "") + "</span>"; }).join("") + "</div>" : "")
@@ -368,7 +412,9 @@
         (PD && PD.ahora != null ? '<div class="cv-barra-t"><span><b>' + num(PD.ahora, 1) + " kg</b> · media de 7 días</span>" +
           (PD.objetivo ? "<span>faltan " + num(Math.max(0, PD.ahora - PD.objetivo), 1) + " kg para " + num(PD.objetivo, 0) + "</span>" : "") + "</div>" : "") +
         (o.htmlPeso || "") +
-        (PD ? '<div class="cv-lista">' + fl("Hace cuatro semanas", PD.hace4, PD.ahora) + fl("Al empezar el plan", PD.inicio, PD.ahora) + "</div>" : ""));
+        /* sin las filas de «hace cuatro semanas» y «al empezar el plan»: Carlos las quitó
+           (3-dic-2026) para que la tarjeta mida lo mismo que la de los 280 W */
+        "");
     }
 
     /* ----- las tres frases -----
@@ -433,7 +479,9 @@
     /* Estado Físico (3-dic-2026): lo que era Evolución; también lo pinta entrenamiento.js debajo */
     if (tab === "salud" || tab === "plan" || tab === "fisico") return '<div class="cv">' + cab + pest + "</div>";
     if (tab === "historico") return '<div class="cv">' + cab + pest + historico(o) + "</div>";
-    if (tab === "graficas") return '<div class="cv">' + cab + pest + graficas(o, hoy, V, banda) + "</div>";
+    /* Gráficas = el rendimiento en bici (lo pone entrenamiento.js con Mis Avances). Las de
+       salud que hubo aquí unos días están, completas, en Estado Físico: no se repiten. */
+    if (tab === "graficas") return '<div class="cv">' + cab + pest + "</div>";
     /* arriba, a dónde vas (los 280 W y el peso); debajo, la semana y el detalle */
     return '<div class="cv">' + cab + pest + frases + cifras +
       (gMeta || gPeso ? '<div class="cv-rejilla">' + gMeta + gPeso + "</div>" : "") +
@@ -448,6 +496,8 @@
   var FAMILIA = { Ride: "Bici", VirtualRide: "Rodillo", EBikeRide: "Bici", MountainBikeRide: "Bici", GravelRide: "Bici",
                   Walk: "Caminar", Hike: "Monte", Caminata: "Caminar", Run: "Correr",
                   WeightTraining: "Fuerza", Workout: "Fuerza", Yoga: "Movilidad" };
+  var DEP = { sen: "Monte", and: "Caminar", pas: "Caminar", cor: "Correr", bici: "Bici", rod: "Rodillo", fue: "Fuerza" };
+  var FAMILIA_MIN = { walking: "Caminar", hiking: "Monte", running: "Correr", cycling: "Bici" };
   function historico(o) {
     var acts = (o.todas || []).filter(function (a) { return a && a.fecha; });
     if (!acts.length) return '<section class="cv-tarjeta"><p class="cv-sub">Trayendo las actividades…</p></section>';
@@ -456,7 +506,8 @@
     acts.forEach(function (a) {
       var f = String(a.fecha).slice(0, 10), y = f.slice(0, 4), m = f.slice(0, 7);
       var min = a.min_mov || a.min_total || 0, km = a.km || 0, des = a.desnivel || 0;
-      var fm = a.rodillo === true ? "Rodillo" : (FAMILIA[a.tipo] || "Otros");
+      /* lo de 2013-2021 viene del archivo: allí manda `dep` (sen, and, cor…) y el tipo va en minúsculas o vacío */
+      var fm = a.rodillo === true ? "Rodillo" : (FAMILIA[a.tipo] || DEP[a.dep] || FAMILIA_MIN[String(a.tipo || "").toLowerCase()] || "Otros");
       if (!primero || f < primero) primero = f;
       T.n++; T.min += min; T.km += km; T.des += des;
       var A = anios[y] = anios[y] || { n: 0, min: 0, km: 0, des: 0 };

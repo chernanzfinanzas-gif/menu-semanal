@@ -12621,6 +12621,51 @@
      valorDia) para que los números de las dos pantallas coincidan.
      Va entera dentro de un try: si algo falla, la portada sale como antes. */
   var cvPedido = false, cvTab = "semana";
+  /* ORDENAR SIN PERDER NADA (3-dic-2026). Carlos, al ver el boceto: «la idea es
+     presentar datos de otra forma más ordenada, no perder datos». Las pantallas
+     de siempre (Rampa, Evolución, Historial, Casos, Mis Avances) se pintan
+     ENTERAS, con sus mismas gráficas, y aquí sólo se trocean por tarjetas
+     (`trocear`), se reparten entre las pestañas y se meten en secciones que se
+     pliegan (`accCv`). Lo que esté abierto se recuerda mientras dure la sesión. */
+  var accAbiertas = {};
+  function accCv(clave, titulo, resumen, cuerpo, abiertaDeSalida) {
+    if (!cuerpo) return "";
+    var ab = accAbiertas[clave] !== undefined ? accAbiertas[clave] : !!abiertaDeSalida;
+    return '<details class="cv-acc" data-acc="' + clave + '"' + (ab ? " open" : "") + "><summary><h3>" + U.esc(titulo) + "</h3><span>" +
+      (resumen || "") + '</span><i></i></summary><div class="cv-acc-c">' + cuerpo + "</div></details>";
+  }
+  function trocear(html) {
+    var d = document.createElement("div"), out = [];
+    d.innerHTML = html;
+    Array.prototype.forEach.call(d.children, function (e) {
+      var h2 = e.querySelector("h2"), v = e.querySelector(".evo-cab .evo-v"), u = e.querySelector(".evo-cab .evo-u");
+      out.push({ t: h2 ? h2.textContent.replace(/\s+/g, " ").trim() : "", tag: e.tagName,
+                 v: v ? v.textContent.trim() + (u ? " " + u.textContent.trim() : "") : "", html: e.outerHTML });
+    });
+    return out;
+  }
+  if (typeof document !== "undefined") document.addEventListener("toggle", function (ev) {
+    var d = ev.target;
+    if (d && d.getAttribute && d.classList && d.classList.contains("cv-acc") && d.getAttribute("data-acc")) accAbiertas[d.getAttribute("data-acc")] = d.open;
+  }, true);
+  /* Evolución, troceada: qué se queda en Estado Físico y qué pasa a Salud
+     (Carlos: «Tensión, Pulso en Reposo, QTC y ECG lo podemos pasar a Salud»;
+     «la forma y fatiga ya la tenemos en otro lado y la carga con su
+     cumplimiento también»). Lo que no se reconozca se queda en Estado Físico:
+     si mañana hay una tarjeta nueva, no desaparece. */
+  var EVO_A_SALUD = { "Tensión": 1, "Corazón en reposo": 1, "El último ECG": 1, "Para cardiología": 1 };
+  var EVO_FUERA = { "Forma y fatiga": 1, "El pase de la semana": 1 };
+  function trozosEvolucion() {
+    var fis = [], sal = [], pie = "";
+    trocear(sinVolverCv(htmlEvolucion())).forEach(function (x) {
+      if (!x.t) { if (x.tag === "DETAILS") pie += x.html; return; }     // «Las series», su nota…
+      if (EVO_FUERA[x.t]) return;
+      (EVO_A_SALUD[x.t] ? sal : fis).push(x);
+    });
+    return { fis: fis, sal: sal, pie: pie };
+  }
+  function sinVolverCv(x) { return String(x).replace(/<button type="button" class="ent-atras[^"]*" data-volver="1">[\s\S]*?<\/button>/g, ""); }
+  function clave(t) { return String(t).toLowerCase().replace(/[^a-z0-9áéíóúñ]+/g, "-"); }
   /* En qué pestaña de Cómo voy vive ahora cada bloque de antes. Quien pida
      uno de estos bloques (un enlace de El Plan, una tarjeta) va a su pestaña. */
   var EN_PESTANA = { rampa: "plan", material: "plan", evolucion: "fisico", avances: "graficas",
@@ -12704,6 +12749,16 @@
     } catch (e) { if (window.console) console.warn("Cómo voy, gráficas de la app:", e); }
     return out;
   }
+  function actividadesConArchivo() {
+    var rec = actividadesJuntas(), vistos = {}, out = rec.slice();
+    rec.forEach(function (a) { if (a && a.id != null) vistos[a.id] = 1; });
+    (Archivo.datos || []).forEach(function (a) {
+      if (!a || !a.fecha) return;
+      if (a.id != null && vistos[a.id]) return;
+      out.push(a);
+    });
+    return out;
+  }
   function datosComoVoy() {
     var hoy = U.hoyISO(), sem = semanaDe(hoy), dias = [];
     if (sem) {
@@ -12726,7 +12781,12 @@
                    descarga: tallaDe(sem) === "B" || /DESCARGA/i.test(sem.nota || "") } : null,
       semaforo: S ? { id: S.id, nombre: S.nombre, dice: S.dice } : null,
       balance: S && S.razones && S.razones.balance != null ? S.razones.balance : balanceDia(hoy),
-      tab: cvTab, todas: cvTab === "historico" ? actividadesJuntas() : null,
+      /* EL HISTÓRICO CUENTA LO MISMO QUE EL ARCHIVO (3-dic-2026, Carlos: «en
+         histórico hay más entrenamientos en el archivo actividad a actividad
+         que en año a año. El archivo cuenta más años»). A lo reciente
+         (2021-hoy) se le suma el archivo de 2013 a 2021, que es lo que ya
+         enseña la lista de debajo. */
+      tab: cvTab, todas: cvTab === "historico" ? actividadesConArchivo() : null,
       simulador: "simulador",
       valor: valorDia, peso: ultimoPeso(hoy), dias: dias,
       sesiones: (Rodillo.datos && Rodillo.datos.sesiones) || [],
@@ -12741,7 +12801,8 @@
       /* debajo de Histórico, el archivo entero (lo de Actividad); debajo de
          Gráficas, las de la bici (lo de Mis Avances) */
       if (cvTab === "historico") {
-        h += '<h3 class="cv-mas">El archivo, actividad a actividad</h3><div class="tarjeta"><div id="ent-archivo"></div></div>';
+        h += accCv("hist-archivo", "El archivo, actividad a actividad", "Año por año y mes por mes, con su ficha y su mapa",
+                   '<div class="tarjeta"><div id="ent-archivo"></div></div>');
       }
       /* SALUD (3-dic-2026, Carlos: «añadiría Salud para poner informes médicos,
          casos y pruebas médicas»): el historial médico y los casos, tal cual,
@@ -12762,20 +12823,41 @@
       if (cvTab === "plan" && matVista) {
         h += sinVolver(htmlMaterial());
       } else if (cvTab === "plan") {
-        h += sinVolver(htmlRampa());
-        if (window.AvancesKHB && Rodillo.datos) {
-          h += '<h3 class="cv-mas">Las series y los días a tope</h3><div class="tarjeta">' + cuerpoAvances(["fuerte"]) + "</div>" +
-               '<h3 class="cv-mas">Las revisiones de cada semana</h3><div class="tarjeta">' + cuerpoAvances(["rev"]) + "</div>" +
-               '<h3 class="cv-mas">Cómo se va cumpliendo</h3><div class="tarjeta">' + cuerpoAvances(["carga", "obj"]) + "</div>";
-        }
-        h += '<div style="margin-top:18px">' + sinVolver(htmlMaterial()) + "</div>";
+        /* la rampa, troceada: «Dónde estás hoy» arriba y lo demás en secciones */
+        var R_ = {}, av = !!(window.AvancesKHB && Rodillo.datos);
+        trocear(sinVolver(htmlRampa())).forEach(function (x) { if (x.t) R_[x.t] = x.html; });
+        var pase = ""; try { pase = htmlPase(); } catch (eP) { pase = ""; }
+        h += (R_["Dónde estás hoy"] || "") +
+          accCv("plan-previsto", "Previsto y conseguido", "La forma prevista y la conseguida, con el semáforo, el sueño y el balance", R_["Previsto y conseguido"], true) +
+          accCv("plan-rampa", "La rampa", "Mes a mes; pulsa un mes para ver sus semanas", R_["La rampa"]) +
+          accCv("plan-pase", "El pase de la semana", "Carga, cumplimiento, peso y recuperación de la semana, y lo que toca la siguiente", pase) +
+          accCv("plan-series", "Series y días a tope", "Los vatios de las series y los mejores 5, 10 y 20 minutos", av ? cuerpoAvances(["fuerte"]) : "") +
+          accCv("plan-revisiones", "Revisiones", "Lo que pasó cada semana y lo que se decidió", (R_["Revisiones del domingo"] || "") + (av ? cuerpoAvances(["rev"]) : "")) +
+          accCv("plan-cumple", "Cómo se va cumpliendo", "La carga hecha contra la prevista y los objetivos de cada sesión", av ? cuerpoAvances(["carga", "obj"]) : "") +
+          accCv("plan-construida", "Cómo está construida", "Por qué esta pendiente y con qué ritmos", R_["Cómo está construida"]) +
+          accCv("plan-hablar", "Hablar del plan", "", R_["Hablar del plan"]) +
+          accCv("plan-material", "Material y movimientos", "Rutinas, movimientos y material", sinVolver(htmlMaterial()));
       }
       /* ESTADO FÍSICO (3-dic-2026, Carlos: «Evolución puede ponerse una pestaña
          antes de histórico como Estado Físico»): la pantalla de Evolución
          entera (peso y cintura, VFC, pulso en reposo, sueño, vatios por kilo). */
-      if (cvTab === "fisico") h += sinVolver(htmlEvolucion());
-      if (cvTab === "salud") {
-        h += sinVolver(htmlHistorial()) + sinVolver(htmlCasos());
+      if (cvTab === "fisico" || cvTab === "salud") {
+        var EV = { fis: [], sal: [], pie: "" };
+        try { EV = trozosEvolucion(); } catch (eE) { if (window.console) console.warn("Cómo voy, Evolución:", eE); }
+        var SUB_EVO = { "Peso y composición": "Peso, media de 7 días, masa magra y grasa",
+          "Recuperación": "VFC con su franja, pulso en reposo y mínimo, sueño (nota y tiempo), la noche día a día y lo que mira el aviso M12",
+          "Variabilidad: noche y mañana": "La VFC de la noche (reloj) frente a la de la mañana (banda)",
+          "Cintura y rendimiento": "Cintura, cintura ÷ altura y vatios por kilo", "Batería y estrés": "Body Battery y estrés, de día y durmiendo",
+          "Tensión": "La alta y la baja, mañana y tarde", "Corazón en reposo": "Pulso en reposo y QTc de los ECG",
+          "El último ECG": "El registro más reciente", "Para cardiología": "Lo marcado para llevar a la consulta" };
+        var enAcc = function (l, primera) { return l.map(function (x, k) {
+          return accCv("evo-" + clave(x.t), x.t, (x.v ? "<b>" + U.esc(x.v) + "</b> · " : "") + (SUB_EVO[x.t] || ""), x.html, primera && k === 0); }).join(""); };
+        if (cvTab === "fisico") {
+          h += (EV.fis.length ? enAcc(EV.fis, true) : sinVolver(htmlEvolucion())) + EV.pie;
+        } else {
+          h += accCv("salud-historial", "Historial médico", "Patologías, tratamientos, pruebas, citas y documentos", sinVolver(htmlHistorial()), true) +
+            accCv("salud-casos", "Casos", "Los episodios medidos, uno a uno", sinVolver(htmlCasos())) + enAcc(EV.sal, false);
+        }
       }
       if (cvTab === "graficas" && window.AvancesKHB && Rodillo.datos) {
         h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + cuerpoAvances(["cab", "aviso", "fant", "deriva", "ef", "pulso", "cad", "ftp"]) + "</div>";
@@ -13446,7 +13528,8 @@
       '<b>Hecha</b> es la suma del esfuerzo de tus actividades que cuentan contra el plan: lo que emparejó ' +
       'con una sesión, más la bici y el correr enteros aunque no emparejen. <b>Extra</b> es lo que te moviste ' +
       'fuera del plan —en la práctica, caminar— y NO suma en el porcentaje: un paseo no es entrenamiento ' +
-      'incumplido ni de más. La fuerza no puntúa en ninguna de las dos.</p><div class="ramp-tabla"><table>' +
+      'incumplido ni de más. La fuerza no puntúa en ninguna de las dos.</p>' + columnasRampa(cal, hoy) +
+      '<details class="ramp-det"><summary>Ver la tabla, semana a semana</summary><div class="ramp-tabla"><table>' +
       "<tr><th>Sem</th><th>Desde</th><th>Talla</th><th class=\"d\">Objetivo</th><th class=\"d\">Hecha</th>" +
       "<th class=\"d\">Extra</th><th class=\"d\">Sesiones</th><th class=\"d\">Horas</th></tr>";
     cal.forEach(function (x, k) {
@@ -13463,7 +13546,7 @@
             : (x.factor < 1 ? "−" : "+") + Math.round(Math.abs(x.factor - 1) * 100) + "%") + "</td>" +
         '<td class="d g">' + num(x.minutos * x.factor / 60, 1) + " h</td></tr>";
     });
-    h += "</table></div></div>";
+    h += "</table></div></details></div>";
 
     /* ---- cómo está construida ---- */
     var rc = (P.ritmos || {}).caminar || {}, rb = (P.ritmos || {}).bici || {};
@@ -13515,6 +13598,58 @@
 
   /* La columna «Hecha»: lo medido de la semana contra su objetivo. En la
      semana en curso, la raya es lo que tocaría llevar a estas alturas. */
+  /* LA RAMPA EN COLUMNAS (3-dic-2026). Carlos: «La rampa puedes ponerla en
+     columnas verticales que se convierten en meses según pase el tiempo y si
+     se pincha presenta las semanas. Agrupar 4 semanas por ejemplo en barras».
+     Las semanas del mes en curso van una a una; las de los demás meses —los
+     pasados y los que vienen— se juntan en UNA columna por mes, que al
+     pincharla se abre en sus semanas (y al volver a pincharla se cierra).
+     Para poder compararlas, la columna de un mes mide la MEDIA por semana de
+     ese mes; el rótulo da el total. Clara, lo que pide la rampa; de color, lo
+     hecho. La tabla de siempre sigue debajo, plegada: no se pierde nada. */
+  var rampaMeses = {};
+  function columnasRampa(cal, hoy) {
+    var MESL = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+    var mesHoy = hoy.slice(0, 7), grupos = [], porMes = {};
+    cal.forEach(function (x) {
+      var m = x.desde.slice(0, 7);
+      if (m === mesHoy || rampaMeses[m]) { grupos.push({ sem: x, mes: m, abierta: m !== mesHoy }); return; }
+      var g = porMes[m];
+      if (!g) { g = porMes[m] = { mes: m, sems: [], carga: 0, hecha: 0, hayHecha: false }; grupos.push(g); }
+      g.sems.push(x); g.carga += x.carga || 0;
+      if (x.hecha !== null && x.hecha !== undefined) { g.hecha += x.hecha; g.hayHecha = true; }
+    });
+    var mx = 1;
+    grupos.forEach(function (g) {
+      if (g.sem) { g.a = g.sem.carga || 0; g.b = g.sem.hecha || 0; }
+      else { g.a = g.carga / g.sems.length; g.b = g.hayHecha ? g.hecha / g.sems.length : 0; }
+      mx = Math.max(mx, g.a, g.b);
+    });
+    var n = grupos.length, bw = Math.max(34, Math.min(64, Math.floor(1000 / n))), W = n * bw + 16, H = 190, base = 148, alto = 118;
+    var svg = grupos.map(function (g, i) {
+      var x = 8 + i * bw, ha = g.a / mx * alto, hb = g.b / mx * alto;
+      var esSem = !!g.sem, ahora = esSem && hoy >= g.sem.desde && hoy <= g.sem.hasta, desc = esSem && g.sem.descarga;
+      var pct = g.a > 0 && g.b > 0 ? Math.round(g.b / g.a * 100) + " %" : "";
+      var et = esSem ? "S" + g.sem.n : MESL[+g.mes.slice(5, 7) - 1] + " " + g.mes.slice(2, 4);
+      var pie = esSem ? (ahora ? "en curso" : desc ? "descarga" : fechaCorta(g.sem.desde)) : g.sems.length + " sem.";
+      var tit = esSem
+        ? "Semana " + g.sem.n + " (" + fechaCorta(g.sem.desde) + "): pide " + num(g.sem.carga, 0) + (g.sem.hecha !== null && g.sem.hecha !== undefined ? " · hecha " + num(g.sem.hecha, 0) : "") + (desc ? " · descarga" : "")
+        : MESL[+g.mes.slice(5, 7) - 1] + " " + g.mes.slice(0, 4) + " · semanas " + g.sems[0].n + " a " + g.sems[g.sems.length - 1].n + ": pide " + num(g.carga, 0) +
+          (g.hayHecha ? " · hecha " + num(g.hecha, 0) : "") + " · pulsa para ver sus semanas";
+      return '<g class="ramp-col' + (esSem ? "" : " mes") + (g.abierta ? " abierta" : "") + '" data-ramp-mes="' + g.mes + '"' + (esSem && !g.abierta ? "" : ' style="cursor:pointer"') + ">" +
+        "<title>" + U.esc(tit) + "</title>" +
+        '<rect x="' + x + '" y="6" width="' + bw + '" height="' + (H - 6) + '" fill="' + (g.abierta ? "#f1f5f9" : "transparent") + '"/>' +
+        '<rect x="' + (x + 5) + '" y="' + (base - ha).toFixed(1) + '" width="' + (bw - 10) + '" height="' + ha.toFixed(1) + '" rx="3" fill="' + (desc ? "#d7ead9" : "#cfdcea") + '"' + (esSem ? "" : ' stroke="#8fa8bf" stroke-width="1"') + "/>" +
+        (g.b > 0 ? '<rect x="' + (x + 10) + '" y="' + (base - hb).toFixed(1) + '" width="' + (bw - 20) + '" height="' + hb.toFixed(1) + '" rx="3" fill="' + (ahora ? "#2f95cc" : "#2f6b47") + '"/>' : "") +
+        '<text x="' + (x + bw / 2) + '" y="' + (base - Math.max(ha, hb) - 5).toFixed(1) + '" text-anchor="middle" font-size="10" fill="#5c6b78">' + (pct || num(esSem ? g.sem.carga : g.carga, 0)) + "</text>" +
+        '<text x="' + (x + bw / 2) + '" y="' + (base + 15) + '" text-anchor="middle" font-size="11" font-weight="700" fill="' + (esSem ? "#1c2f44" : "#2f5c8a") + '">' + et + "</text>" +
+        '<text x="' + (x + bw / 2) + '" y="' + (base + 28) + '" text-anchor="middle" font-size="9" fill="#8a97a3">' + U.esc(pie) + "</text></g>";
+    }).join("");
+    return '<div class="ramp-cols" style="overflow-x:auto"><svg viewBox="0 0 ' + W + " " + H + '" width="' + W + '" height="' + H + '" style="max-width:100%;height:auto" role="img" aria-label="La rampa en columnas">' + svg + "</svg></div>" +
+      '<p class="nota-peque" style="margin:2px 0 8px">Cada columna con borde es un mes: mide la media por semana de ese mes y el número de arriba es su total. ' +
+      "Púlsala para abrirla en sus semanas. Clara, lo que pide la rampa; verde, lo hecho; azul, la semana en curso.</p>";
+  }
+
   function celdaHecha(x) {
     if (x.hecha === null || x.hecha === undefined) return '<span style="color:#b5c0ca">—</span>';
     var pct = x.carga > 0 ? x.hecha / x.carga : 0;
@@ -16053,6 +16188,12 @@
       /* Rampa de Entreno: «Lo que llevo» o «La rampa entera» */
       var rv = t.closest ? t.closest("[data-ramp-vista]") : null;
       if (rv) { rampaVista = rv.getAttribute("data-ramp-vista"); pintarConservando(); return; }
+      var rmes = t.closest ? t.closest("[data-ramp-mes]") : null;
+      if (rmes) {
+        var cualMes = rmes.getAttribute("data-ramp-mes");
+        if (cualMes !== U.hoyISO().slice(0, 7)) { rampaMeses[cualMes] = !rampaMeses[cualMes]; pintarConservando(); }
+        return;
+      }
 
       /* --- material y movimientos: entrar en un bloque y volver a la portada --- */
       var mvIr = t.closest ? t.closest("[data-mv]") : null;
