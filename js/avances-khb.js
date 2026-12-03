@@ -548,7 +548,7 @@
       "Las series, las carreras y las salidas a tope no salen aquí: con vatios que cambian, partir la sesión en dos mitades no mide deriva. Los minutos de rampa tampoco cuentan.");
 
     var gEf = tarjeta("Vatios por pulsación",
-      "Potencia media dividida por el pulso medio del bloque principal: cuánto trabajo saca el corazón de cada latido. Subir es mejorar. Sólo rodajes de base, para comparar lo mismo con lo mismo.",
+      "Potencia media dividida por el pulso medio del bloque principal: cuánto trabajo saca el corazón de cada latido. Subir es mejorar. Sólo rodajes de base. Ojo: sube también sólo con subir los vatios, y baja al bajarlos; la tarjeta de abajo quita ese efecto.",
       grafico({ titulo: "Vatios por pulsación", puntos: P("w_ppm"), dom: dom, semanas: semFondo,
                 ref: ref ? { y: ref.wppm, et: ref.et } : null, fmt: function (v) { return num(v, 2); }, rangoMin: 0.2 }) +
       tabla(["Sesión", "W/ppm", "W", "ppm"],
@@ -556,22 +556,31 @@
       ref ? "La línea gris es tu mejor mes de rodillo antes del plan (" + ref.et + ", " + ref.n +
         " sesiones, " + num(ref.w, 0) + " W a " + num(ref.ppm, 0) + " ppm). Está medida sobre la sesión entera, así que es una referencia aproximada." : "");
 
-    /* 10-nov-2026, Carlos: «en el pulso medio del bloque principal deberían
-       verse los vatios de ese bloque, porque así se ve que bajan las
-       pulsaciones o se mantienen para mover más o menos vatios». Las dos
-       gráficas van juntas, una encima de otra y con las mismas fechas. */
-    var gPulso = tarjeta("Pulso y vatios del bloque principal",
-      "Arriba los vatios que se sostuvieron, abajo el pulso con que se sostuvieron, sesión a sesión y con las mismas fechas. " +
-      "Mejora es el pulso quieto o bajando con los vatios quietos o subiendo.",
-      '<p class="av-sub av-subgraf">Vatios</p>' +
-      grafico({ titulo: "Potencia", puntos: P("w"), dom: dom, semanas: semFondo,
-                ref: ref ? { y: ref.w, et: ref.et } : null, fmt: function (v) { return num(v, 0); }, suf: " W", rangoMin: 20 }) +
-      '<p class="av-sub av-subgraf">Pulso</p>' +
-      grafico({ titulo: "Pulso", puntos: P("ppm"), dom: dom, semanas: semFondo,
+    /* 3-dic-2026, Carlos, sobre las dos gráficas de vatios y pulso: «no tienen
+       sentido… solo vale lo de vatios/ppm… en esas gráficas no se ve la mejora».
+       Tenía razón: los vatios los pone el plan y el pulso suelto no dice a
+       cuántos vatios iba. Pero vatios/ppm también engaña: sube solo con subir
+       los vatios (el pulso no parte de cero). En las semanas 4-7 bajó de 0,88 a
+       0,81 sin que él empeorase: sólo se bajaron los vatios.
+       UNA gráfica que quita eso: el pulso que haría falta para mover SIEMPRE
+       los mismos 120 W. Se lleva cada rodaje a 120 W con la misma pendiente
+       que usa el cálculo de la FTP (eftp.py, PEND = 1,66 W por pulsación). Si
+       se cambia allí, se cambia aquí. Medido: 131 ppm en la S2, 114 en la S11. */
+    var W_REF = 120, PEND = 1.66;
+    var eq = function (s) { return s.a.w != null && s.a.ppm != null ? s.a.ppm - (s.a.w - W_REF) / PEND : null; };
+    var ptsEq = sesZ.filter(function (s) { return eq(s) != null; })
+      .map(function (s) { return { x: s.t, y: eq(s), f: s.f, et: s.nombre }; });
+    var eq1 = ptsEq.length ? ptsEq[0].y : null, eqN = ptsEq.length ? ptsEq[ptsEq.length - 1].y : null;
+    var gPulso = tarjeta("Pulso para mover " + W_REF + " W",
+      "A cuántas pulsaciones irías si todos los rodajes fueran a " + W_REF + " W. Así se comparan entre sí aunque el plan suba o baje los vatios. Bajar es mejorar.",
+      grafico({ titulo: "Pulso a " + W_REF + " W", puntos: ptsEq, dom: dom, semanas: semFondo,
                 fmt: function (v) { return num(v, 0); }, suf: " ppm", rangoMin: 15 }) +
-      tabla(["Sesión", "W", "ppm", "W/ppm"],
-            sesZ.map(function (s) { return [diaCorto(s.f) + " · " + esc(s.nombre), num(s.a.w, 0), num(s.a.ppm, 0), num(s.a.w_ppm, 2)]; })),
-      "Sólo rodajes de base, sin calentamiento ni vuelta a la calma y sin los minutos de rampa. Las series y los esfuerzos a tope van en su tarjeta, más abajo.");
+      (eq1 != null && ptsEq.length > 1 ? '<p class="av-sub">Al empezar, ' + num(eq1, 0) + " ppm; en el último rodaje, " + num(eqN, 0) + " ppm: " +
+        cambio(eq1, eqN, 0, " ppm", true) + ".</p>" : "") +
+      tabla(["Sesión", "W", "ppm", "W/ppm", "Pulso a " + W_REF + " W"],
+            sesZ.map(function (s) { return [diaCorto(s.f) + " · " + esc(s.nombre), num(s.a.w, 0), num(s.a.ppm, 0), num(s.a.w_ppm, 2), num(eq(s), 0)]; })),
+      "Sólo rodajes de base, sin calentamiento ni vuelta a la calma y sin los minutos de rampa. Es una cuenta, no una medida: supone que cada pulsación de más o de menos vale " +
+      String(PEND).replace(".", ",") + " W, la misma regla con que se calcula tu FTP.");
 
     /* 5-oct-2026: Carlos quiere recuperar la cadencia y hacerla costumbre (86
        en feb-mar 2022 y en nov-2023; 66 en 2026). Objetivo de cada semana,
