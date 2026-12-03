@@ -362,8 +362,115 @@
     var cab = '<div class="cv-titulo"><h2>Cómo voy</h2><span>' + DIAS[d.getDay()] + " " + d.getDate() + " de " +
       ["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][d.getMonth()] + "</span></div>";
 
-    return '<div class="cv">' + cab + frases + cifras +
+    var tab = o.tab === "historico" || o.tab === "graficas" ? o.tab : "semana";
+    var pest = '<div class="cv-pest">' + [["semana", "Esta semana"], ["historico", "Histórico"], ["graficas", "Gráficas"]].map(function (p) {
+      return '<button type="button" data-cv-tab="' + p[0] + '"' + (p[0] === tab ? ' class="on"' : "") + ">" + p[1] + "</button>"; }).join("") + "</div>";
+    if (tab === "historico") return '<div class="cv">' + cab + pest + historico(o) + "</div>";
+    if (tab === "graficas") return '<div class="cv">' + cab + pest + graficas(o, hoy, V, banda) + "</div>";
+    return '<div class="cv">' + cab + pest + frases + cifras +
       '<div class="cv-rejilla">' + gSemana + gForma + gBici + gSalud + gMeta + "</div></div>";
+  }
+
+  /* ==================== HISTÓRICO ====================
+     Todo lo que hay registrado, de un vistazo: totales, año a año, los
+     últimos doce meses, el reparto por deporte y las marcas. Sale de la
+     lista de actividades que ya junta la app (o.todas). El archivo completo,
+     con sus fichas y mapas, va debajo (lo monta entrenamiento.js). */
+  var FAMILIA = { Ride: "Bici", VirtualRide: "Rodillo", EBikeRide: "Bici", MountainBikeRide: "Bici", GravelRide: "Bici",
+                  Walk: "Caminar", Hike: "Monte", Caminata: "Caminar", Run: "Correr",
+                  WeightTraining: "Fuerza", Workout: "Fuerza", Yoga: "Movilidad" };
+  function historico(o) {
+    var acts = (o.todas || []).filter(function (a) { return a && a.fecha; });
+    if (!acts.length) return '<section class="cv-tarjeta"><p class="cv-sub">Trayendo las actividades…</p></section>';
+    var T = { n: 0, min: 0, km: 0, des: 0 }, anios = {}, fam = {}, meses = {}, primero = null;
+    var hoy = o.hoy || iso(new Date()), mesHoy = hoy.slice(0, 7);
+    acts.forEach(function (a) {
+      var f = String(a.fecha).slice(0, 10), y = f.slice(0, 4), m = f.slice(0, 7);
+      var min = a.min_mov || a.min_total || 0, km = a.km || 0, des = a.desnivel || 0;
+      var fm = a.rodillo === true ? "Rodillo" : (FAMILIA[a.tipo] || "Otros");
+      if (!primero || f < primero) primero = f;
+      T.n++; T.min += min; T.km += km; T.des += des;
+      var A = anios[y] = anios[y] || { n: 0, min: 0, km: 0, des: 0 };
+      A.n++; A.min += min; A.km += km; A.des += des;
+      fam[fm] = fam[fm] || { n: 0, min: 0 }; fam[fm].n++; fam[fm].min += min;
+      meses[m] = (meses[m] || 0) + min;
+    });
+    function top(campo, filtro) {
+      var mejor = null;
+      acts.forEach(function (a) { if (filtro && !filtro(a)) return; if (a[campo] != null && (!mejor || a[campo] > mejor[campo])) mejor = a; });
+      return mejor;
+    }
+    var cifras = '<div class="cv-cifras">' +
+      cifra("Actividades", num(T.n), "desde el " + diaCorto(primero) + " de " + primero.slice(0, 4)) +
+      cifra("Horas", num(T.min / 60, 0) + " h", "") +
+      cifra("Kilómetros", num(T.km, 0) + " km", "con los del rodillo") +
+      cifra("Desnivel", num(T.des, 0) + " m", "") + "</div>";
+
+    var ys = Object.keys(anios).sort(), mxH = Math.max.apply(null, ys.map(function (y) { return anios[y].min; })) || 1;
+    var gAnios = tarjeta("Año a año", null,
+      '<div class="cv-tabla"><table><thead><tr><th>Año</th><th class="cv-izq">Horas</th><th>Actividades</th><th>Km</th><th>Desnivel</th></tr></thead><tbody>' +
+      ys.slice().reverse().map(function (y) { var A = anios[y];
+        return "<tr><th>" + y + '</th><td class="cv-izq"><span class="cv-hbar"><i style="width:' + Math.round(A.min / mxH * 100) + '%"></i></span> ' + num(A.min / 60, 0) +
+          " h</td><td>" + num(A.n) + "</td><td>" + num(A.km, 0) + "</td><td>" + num(A.des, 0) + " m</td></tr>"; }).join("") +
+      "</tbody></table></div>");
+
+    var ms = [], d = fechaDe(mesHoy + "-01");
+    for (var k = 11; k >= 0; k--) { var x = new Date(d.getFullYear(), d.getMonth() - k, 1); ms.push(x.getFullYear() + "-" + dosD(x.getMonth() + 1)); }
+    var mxM = Math.max.apply(null, ms.map(function (m) { return meses[m] || 0; })) || 1;
+    var W = 520, H = 150, bw = (W - 20) / 12;
+    var gMeses = tarjeta("Los últimos doce meses", null,
+      '<p class="cv-sub">Horas de actividad cada mes.</p>' +
+      '<svg class="cv-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="Horas por mes">' + ms.map(function (m, i) {
+        var v = (meses[m] || 0) / 60, h = (meses[m] || 0) / mxM * (H - 44), x0 = 10 + i * bw;
+        return '<rect class="cv-mes' + (m === mesHoy ? " curso" : "") + '" x="' + (x0 + 4).toFixed(1) + '" y="' + (H - 24 - h).toFixed(1) + '" width="' + (bw - 8).toFixed(1) + '" height="' + h.toFixed(1) + '" rx="3"/>' +
+          '<text class="cv-eje" x="' + (x0 + bw / 2).toFixed(1) + '" y="' + (H - 28 - h).toFixed(1) + '" text-anchor="middle">' + num(v, 0) + "</text>" +
+          '<text class="cv-eje" x="' + (x0 + bw / 2).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle">' + MES[+m.slice(5) - 1] + "</text>";
+      }).join("") + "</svg>");
+
+    var fs = Object.keys(fam).sort(function (a, b) { return fam[b].min - fam[a].min; }), mxF = fam[fs[0]].min || 1;
+    var gFam = tarjeta("En qué se han ido las horas", null,
+      '<div class="cv-tabla"><table><tbody>' + fs.map(function (f) {
+        return "<tr><th>" + f + '</th><td class="cv-izq"><span class="cv-hbar"><i style="width:' + Math.round(fam[f].min / mxF * 100) + '%"></i></span> ' +
+          num(fam[f].min / 60, 0) + " h</td><td>" + num(fam[f].n) + " veces</td><td>" + Math.round(fam[f].min / T.min * 100) + " %</td></tr>"; }).join("") + "</tbody></table></div>");
+
+    var calle = function (a) { return a.rodillo !== true && a.tipo !== "VirtualRide"; };
+    var marcas = [["La más larga en kilómetros", top("km", calle), function (a) { return num(a.km, 1) + " km"; }],
+                  ["La de más desnivel", top("desnivel", calle), function (a) { return num(a.desnivel, 0) + " m"; }],
+                  ["La de más tiempo", top("min_mov"), function (a) { return horas(a.min_mov); }],
+                  ["La de más carga", top("esfuerzo"), function (a) { return num(a.esfuerzo, 0) + " puntos"; }]]
+      .filter(function (m) { return m[1]; });
+    var gMarcas = tarjeta("Marcas", null, '<div class="cv-lista">' + marcas.map(function (m) { var a = m[1], f = String(a.fecha).slice(0, 10);
+      return '<div class="cv-ses"><span><b>' + m[0] + "</b><small>" + esc(a.nombre || a.tipo || "") + " · " + diaCorto(f) + " de " + f.slice(0, 4) +
+        "</small></span><span><b>" + m[2](a) + "</b></span></div>"; }).join("") + "</div>");
+
+    return cifras + '<div class="cv-rejilla">' + gAnios + gMeses + gFam + gMarcas + "</div>";
+  }
+
+  /* ==================== GRÁFICAS ====================
+     Las de salud y carga, desde que empezó el plan. Las de la bici (deriva,
+     vatios por pulsación, pulso a 120 W, series, FTP…) son las de Mis Avances
+     y van debajo (las pone entrenamiento.js con AvancesKHB). */
+  function graficas(o, hoy, V, banda) {
+    var desde = o.inicio && o.inicio < hoy ? o.inicio : mas(hoy, -90);
+    var x1 = fechaDe(hoy).getTime(), x0 = fechaDe(desde).getTime(), n = Math.round((x1 - x0) / DIA), eje = [];
+    var paso = Math.max(1, Math.round(n / 5));
+    for (var k = n; k >= 0; k -= paso) eje.push({ x: x1 - k * DIA, et: diaCorto(mas(hoy, -k)) });
+    function serie(fn) { var p = []; for (var k = n; k >= 0; k--) p.push({ x: x1 - k * DIA, y: fn(mas(hoy, -k)) }); return p; }
+    function media7(campo, f) { var v = []; for (var j = 0; j < 7; j++) v.push(V(campo, mas(f, -j))); var m = media(v); return m; }
+    function G(tit, sub, opt) { opt.x0 = x0; opt.x1 = x1; opt.ejeX = eje; opt.titulo = tit; return tarjeta(tit, null, '<p class="cv-sub">' + sub + "</p>" + grafico(opt)); }
+    var f0 = function (v) { return num(v, 0); }, f1 = function (v) { return num(v, 1); };
+    return '<div class="cv-rejilla">' +
+      G("Forma y fatiga", "La forma (azul) es lo acumulado en seis semanas; la fatiga (naranja), lo de los últimos siete días.",
+        { fmt: f0, minY: 0, series: [{ pts: serie(function (f) { return V("atl", f); }), clase: "cv-fat" }, { pts: serie(function (f) { return V("ctl", f); }), clase: "cv-for" }] }) +
+      G("Peso", "Cada pesada, en kilos. Bajar es el objetivo.",
+        { fmt: f1, series: [{ pts: serie(function (f) { return V("peso", f); }), clase: "cv-for", suf: " kg" }] }) +
+      G("Pulso en reposo", "Media de 7 días. Baja cuando mejora la forma; sube con fatiga, mal sueño o enfermedad.",
+        { fmt: f0, series: [{ pts: serie(function (f) { return media7("fcr", f); }), clase: "cv-fat", suf: " ppm" }] }) +
+      G("VFC", "Media de 7 días" + (banda && banda.v ? ", sobre tu banda normal (" + banda.v[0] + "–" + banda.v[1] + " ms)." : "."),
+        { fmt: f0, banda: banda && banda.v ? banda.v : null, series: [{ pts: serie(function (f) { return V("vfc7", f); }), clase: "cv-vfc", suf: " ms" }] }) +
+      G("Sueño", "Horas por noche, media de 7 días. La raya marca las 6 horas.",
+        { fmt: f1, linea: { y: 6, et: "6 h" }, series: [{ pts: serie(function (f) { var m = media7("sueno_min", f); return m == null ? null : m / 60; }), clase: "cv-for", suf: " h" }] }) +
+      "</div>";
   }
 
   global.ComoVoyKHB = { html: html };

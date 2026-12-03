@@ -165,6 +165,12 @@
       '#pestanas [data-vista="entreno"]{color:#7d9cbb}',
       '#pestanas [data-vista="entreno"].activa{color:var(--azul);border-bottom-color:var(--azul)}',
       '#pestanas [data-vista="entreno"] .corta{display:none}',
+      /* el menú nuevo (3-dic-2026): los tres botones de Cocina, escondidos */
+      "nav.pestanas button.p-oculta{display:none!important}",
+      ".sub-cocina{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 12px}",
+      ".sub-cocina button{padding:8px 16px;border-radius:999px;border:1px solid var(--borde);background:var(--blanco);" +
+        "color:var(--gris);font-weight:600;font-size:.9rem}",
+      ".sub-cocina button.on{background:var(--verde);border-color:var(--verde);color:#fff}",
       /* el aviso de rutas esperando, encima del archivo de actividad */
       ".ent-rn{margin:10px 0 14px}",
       ".ent-rn-ok{font-size:.85rem;color:var(--tenue,#7d8a99);margin:6px 0 12px}",
@@ -7640,7 +7646,7 @@
         otr:  "iconos/khb/9-podio.webp"
       },
       botonVolver: '<button type="button" class="ent-atras" data-volver="1">' +
-        FLECHA + "Volver a Entrenamiento</button>",
+        FLECHA + "Volver a Cómo voy</button>",
       historico: Nombres.aplicar(Archivo.datos),
       trazos: Trazos.datos,
       zwift: Nombres.zwift,
@@ -7727,6 +7733,18 @@
     } else if (!Rodillo.datos) {
       cuerpo = '<p class="nota-peque">Trayendo las sesiones de rodillo…</p>';
     } else {
+      cuerpo = cuerpoAvances();
+    }
+    return '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Cómo voy</button>" +
+      '<div class="tarjeta"><h2>Mis Avances</h2>' +
+      '<p class="nota-peque">Cómo evolucionas dentro de este plan, sesión a sesión. Cada rodaje, serie o carrera se analiza ' +
+      'solo a los pocos minutos de acabar; el pasado sale sólo como referencia, en gris.</p>' +
+      cuerpo + "</div>" +
+      '<button type="button" class="ent-atras abajo" data-volver="1">' + FLECHA + "Volver a Cómo voy</button>";
+  }
+  function cuerpoAvances() {
+    var cuerpo;
+    {
       cuerpo = AvancesKHB.html({
         sesiones: Rodillo.datos.sesiones || [],
         /* 3-dic-2026: la FTP del plan sale del eFTP (esfuerzos fuertes), no de un test */
@@ -7740,12 +7758,7 @@
         plan: P, hoy: U.hoyISO()
       });
     }
-    return '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>" +
-      '<div class="tarjeta"><h2>Mis Avances</h2>' +
-      '<p class="nota-peque">Cómo evolucionas dentro de este plan, sesión a sesión. Cada rodaje, serie o carrera se analiza ' +
-      'solo a los pocos minutos de acabar; el pasado sale sólo como referencia, en gris.</p>' +
-      cuerpo + "</div>" +
-      '<button type="button" class="ent-atras abajo" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>";
+    return cuerpo;
   }
 
   function htmlActividad() {
@@ -7772,7 +7785,7 @@
       RutasNuevas.html() +
       '<div id="ent-archivo"></div></div>' +
       '<button type="button" class="ent-atras abajo" data-volver="1">' +
-      FLECHA + "Volver a Entrenamiento</button>";
+      FLECHA + "Volver a Cómo voy</button>";
   }
 
   /* Se llama después de cada pintado. El módulo conserva su año y su mes
@@ -7803,7 +7816,9 @@
      Cada uno repinta cuando llega, así que la pantalla se va completando en
      vez de quedarse en blanco esperando al más lento. */
   function prepararArchivo() {
-    var repinta = function () { if (bloque === "actividad") { archivoUI = null; pintar(true); } };
+    var repinta = function () {
+      if (bloque === "actividad" || (bloque === "portada" && cvTab === "historico")) { archivoUI = null; pintar(true); }
+    };
     Archivo.cargar(repinta);
     Rutas.cargar(repinta);
     RutasNuevas.cargar(repinta);
@@ -10164,7 +10179,7 @@
     var FLECHA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
       'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M15 5l-7 7 7 7"/></svg>';
-    var volver = '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>";
+    var volver = '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Cómo voy</button>";
     var h = volver;
 
     h += htmlPase();
@@ -11721,9 +11736,26 @@
     }
   }
 
+  /* Qué botón del menú va marcado. Inicio y Cómo voy comparten vista, y Cocina
+     reúne tres: app.js marca por nombre de vista, así que se repasa aquí. */
+  var cocinaUlt = "recetas";
+  function sincronizarMenu() {
+    var nav = document.getElementById("pestanas");
+    if (!nav) return;
+    function activa(id) { var v = document.getElementById("vista-" + id); return !!(v && v.classList.contains("activa")); }
+    var ent = activa("entreno"), coc = activa("recetas") || activa("despensa") || activa("compra");
+    Array.prototype.forEach.call(nav.querySelectorAll('button[data-vista="entreno"]'), function (b) {
+      var esPlan = b.getAttribute("data-ent") === "plan";
+      b.classList.toggle("activa", ent && (esPlan ? bloque === "plan" : bloque !== "plan"));
+    });
+    var bc = nav.querySelector("button.p-cocina");
+    if (bc) bc.classList.toggle("activa", coc);
+  }
+
   function pintar(mantener) {
     var cont = document.getElementById("vista-entreno");
     if (!cont || !A.estado) return;
+    sincronizarMenu();
     aplicarPases();                         // lo primero: la cola al día antes de dibujar nada
     vestir(cont.classList.contains("activa"));
     /* el aviso de Garmin, arriba de las tres pantallas que más mira */
@@ -11736,7 +11768,7 @@
       : (bloque === "historial") ? htmlHistorial()
       : (bloque === "avances") ? htmlAvances()
       : (bloque === "actividad") ? htmlActividad() : htmlPortada());
-    if (bloque === "actividad") montarArchivo();
+    if (bloque === "actividad" || (bloque === "portada" && cvTab === "historico")) montarArchivo();
     if (!mantener) window.scrollTo(0, 0);
   }
 
@@ -12430,7 +12462,7 @@
   }
 
   function htmlHistorial() {
-    var volver = '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>";
+    var volver = '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Cómo voy</button>";
     var d = hmDatos(), hoy = U.hoyISO();
     if (!d) {
       return volver + '<div class="tarjeta"><h2>Historial médico</h2><p class="nota-peque">' +
@@ -12577,7 +12609,7 @@
 
     h += '<p class="nota-peque" style="text-align:center">Actualizado el ' + U.esc(U.etiquetaFecha(d.actualizado || hoy)) +
       ". La medicación y las citas las puedes cambiar aquí; para lo demás, cuéntaselo a Claude y aparece aquí solo.</p>";
-    return h + '<button type="button" class="ent-atras abajo" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>";
+    return h + '<button type="button" class="ent-atras abajo" data-volver="1">' + FLECHA + "Volver a Cómo voy</button>";
   }
 
   /* ==================== CÓMO VOY (3-dic-2026) ====================
@@ -12586,7 +12618,13 @@
      funciones que usa El Plan (semanaDe, ssDe, cargasDia, estadoSemaforo,
      valorDia) para que los números de las dos pantallas coincidan.
      Va entera dentro de un try: si algo falla, la portada sale como antes. */
-  var cvPedido = false;
+  var cvPedido = false, cvTab = "semana";
+  function cvRepinta() { setTimeout(function () { if (bloque === "portada") pintar(true); }, 0); }
+  /* al abrir Histórico o Gráficas se piden sus ficheros, una vez cada uno */
+  function prepararTabCv() {
+    if (cvTab === "historico") { ActHistorico.cargar(cvRepinta); prepararArchivo(); }
+    if (cvTab === "graficas") { Revisiones.cargar(cvRepinta); ActHistorico.cargar(cvRepinta); Curva.cargar(cvRepinta); }
+  }
   function prepararComoVoy() {
     if (cvPedido) return;
     cvPedido = true;
@@ -12616,6 +12654,7 @@
                    descarga: tallaDe(sem) === "B" || /DESCARGA/i.test(sem.nota || "") } : null,
       semaforo: S ? { id: S.id, nombre: S.nombre, dice: S.dice } : null,
       balance: S && S.razones && S.razones.balance != null ? S.razones.balance : balanceDia(hoy),
+      tab: cvTab, todas: cvTab === "historico" ? actividadesJuntas() : null,
       valor: valorDia, peso: ultimoPeso(hoy), dias: dias,
       sesiones: (Rodillo.datos && Rodillo.datos.sesiones) || [],
       eftp: (Rodillo.datos && Rodillo.datos.eftp) || null
@@ -12625,7 +12664,16 @@
     if (!window.ComoVoyKHB) return "";
     try {
       prepararComoVoy();
-      return ComoVoyKHB.html(datosComoVoy());
+      var h = ComoVoyKHB.html(datosComoVoy());
+      /* debajo de Histórico, el archivo entero (lo de Actividad); debajo de
+         Gráficas, las de la bici (lo de Mis Avances) */
+      if (cvTab === "historico") {
+        h += '<h3 class="cv-mas">El archivo, actividad a actividad</h3><div class="tarjeta"><div id="ent-archivo"></div></div>';
+      }
+      if (cvTab === "graficas" && window.AvancesKHB && Rodillo.datos) {
+        h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + cuerpoAvances() + "</div>";
+      }
+      return h;
     } catch (e) {
       if (window.console) console.warn("Cómo voy:", e);
       return "";
@@ -12644,12 +12692,15 @@
       resumen = P.textos.fueraDePlan;
     }
 
-    var h = htmlComoVoy() + '<div class="tarjeta">' +
-      "<h2>Entrenamiento</h2>" +
-      '<p class="nota-peque">' + U.esc(resumen) + "</p></div>" +
+    /* 3-dic-2026: arriba Cómo voy; El Plan ya no está entre los bloques porque
+       es Inicio. Si Cómo voy no se pudiera dibujar, queda la tarjeta de antes. */
+    var cv = htmlComoVoy();
+    var h = cv + (cv ? '<h3 class="cv-mas" style="margin:18px 0 10px">Todo lo demás</h3>'
+      : '<div class="tarjeta"><h2>Cómo voy</h2><p class="nota-peque">' + U.esc(resumen) + "</p></div>") +
       '<div class="ent-bloques">';
 
     BLOQUES.forEach(function (b) {
+      if (b.id === "plan") return;
       if (b.soloPC && !enOrdenador()) return;
       h += '<button type="button" class="ent-bloque' + (b.listo ? "" : " pendiente") + '"' +
         (b.listo ? ' data-bloque="' + b.id + '"' : " disabled") + ">" +
@@ -13191,7 +13242,7 @@
 
   function htmlRampa() {
     if (!P || !P.rampa) return sinDatos("No hay plan cargado");
-    var volver = '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>";
+    var volver = '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Cómo voy</button>";
     var h = volver;
     var hoy = U.hoyISO(), cal = calendarioRampa(true), calO = calendarioRampa(false);
     var sem = null, i;
@@ -14032,7 +14083,7 @@
     SESIONES.forEach(function (x) { if (x.dia === hoy) toca = x; });
 
     var h = '<button type="button" class="ent-atras" data-volver="1">' +
-      FLECHA + "Volver a Entrenamiento</button>" +
+      FLECHA + "Volver a Cómo voy</button>" +
       '<div class="tarjeta"><h2>Material y movimientos</h2>' +
       '<p class="nota-peque">Lo que hay en casa, lo que se puede hacer con ello, ' +
       'y las rutinas que salen de ahí.</p></div>';
@@ -14052,7 +14103,7 @@
       "</div>";
 
     h += '<button type="button" class="ent-atras abajo" data-volver="1">' +
-      FLECHA + "Volver a Entrenamiento</button>";
+      FLECHA + "Volver a Cómo voy</button>";
     return h;
   }
 
@@ -14370,7 +14421,7 @@
 
   function htmlCasos() {
     var volver = '<button type="button" class="ent-atras" data-volver="1">' +
-      FLECHA + "Volver a Entrenamiento</button>";
+      FLECHA + "Volver a Cómo voy</button>";
     var cab = '<div class="tarjeta"><h2>Casos</h2>' +
       '<p class="nota-peque">Los episodios medidos, uno a uno, y los informes de conjunto. ' +
       "Los folios viven en el repositorio privado y se bajan al pulsar.</p></div>";
@@ -14477,7 +14528,8 @@
     var FLECHA = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
       'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M15 5l-7 7 7 7"/></svg>';
-    var volver = '<button type="button" class="ent-atras" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>";
+    /* 3-dic-2026: El Plan es la página de inicio; ya no se «vuelve» de él */
+    var volver = "";
 
     if (!sem) {
       return volver + '<div class="tarjeta"><h2>El Plan</h2><p class="nota-peque">' +
@@ -15295,7 +15347,7 @@
         diario + "</div>";
     }
 
-    h += '<button type="button" class="ent-atras abajo" data-volver="1">' + FLECHA + "Volver a Entrenamiento</button>";
+    /* (sin botón de volver abajo: El Plan es Inicio) */
 
     return h;
   }
@@ -16251,6 +16303,14 @@
         });
         return;
       }
+      var ct = t.closest ? t.closest("[data-cv-tab]") : null;
+      if (ct) {
+        cvTab = ct.getAttribute("data-cv-tab");
+        if (cvTab === "historico") archivoUI = null;       // se monta de nuevo en su hueco
+        prepararTabCv();
+        pintar();
+        return;
+      }
       var b = t.closest ? t.closest("[data-bloque]") : null;
       if (b) {
         var bq = BLOQUES.filter(function (x) { return x.id === b.getAttribute("data-bloque"); })[0];
@@ -16439,12 +16499,39 @@
         /* …salvo cuando es el arranque de la mañana quien pulsa la pestaña:
            entonces va a El Plan. Sin esta excepción la app abría en la
            portada de Entrenamiento y no en El Plan (29-sep-2026). */
-        bloque = irAlPlan ? "plan" : "portada";
+        /* EL MENÚ NUEVO (3-dic-2026, Carlos): «Inicio… y sale El Plan. En
+           segundo lugar Cómo voy… En tercer lugar Cocina (Recetas/Despensa/
+           Compra), en cuarto lugar Menú, en quinto lugar Ajustes». Inicio y
+           Cómo voy son dos botones de esta misma vista: el primero abre El
+           Plan y el segundo la portada (Cómo voy). */
+        bloque = (irAlPlan || b.getAttribute("data-ent") === "plan") ? "plan" : "portada";
         irAlPlan = false;
         diaSel = null; matEditando = null; matVista = null;
         pintar();
       }
+      var vc = b.getAttribute("data-vista");
+      if (vc === "recetas" || vc === "despensa" || vc === "compra") cocinaUlt = vc;
+      setTimeout(sincronizarMenu, 0);
     });
+    /* COCINA: un botón del menú para Recetas, Despensa y Compra. Sus tres
+       botones de siempre siguen en la barra, escondidos: pulsarlos es lo que
+       cambia de vista, así el motor de la app (app.js) no se entera de nada. */
+    document.addEventListener("click", function (e) {
+      var c = e.target.closest ? e.target.closest("[data-cocina]") : null;
+      if (!c) return;
+      var cual = c.getAttribute("data-cocina") || cocinaUlt;
+      var real = document.querySelector('#pestanas button[data-vista="' + cual + '"]');
+      if (real) real.click();
+    });
+    /* quien cambie de vista sin pasar por la barra (un botón de dentro de la
+       app) también deja el menú bien marcado */
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function () { setTimeout(sincronizarMenu, 0); });
+      Array.prototype.forEach.call(document.querySelectorAll("main > .vista"), function (v) {
+        mo.observe(v, { attributes: true, attributeFilter: ["class"] });
+      });
+    }
+    sincronizarMenu();
 
     /* ÉSTE ES EL QUE ÉL SOSPECHABA, Y ACERTABA A MEDIAS: salta con cualquier
        guardado del almacén, y también cuando la sincronización con GitHub trae
