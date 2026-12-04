@@ -303,7 +303,22 @@
 
   function esBici(a) { return a && (a.rodillo === true || a.tipo === "VirtualRide" || a.tipo === "Ride"); }
 
-  function porSemanas(acts, curvas, inicio, factor, nSem) {
+  /* v713 · 4-dic-2026 (Carlos: «¿este gráfico está bien?»). Las semanas de «ahora»
+     se cortaban cada 7 días desde el 18-sep, que fue viernes: iban de viernes a
+     jueves y no coincidían con las del plan (S1 del 18 al 27-sep, y luego de lunes
+     a domingo). El viernes salía una semana nueva a cero. Con sem2 (el lunes en
+     que empieza la S2) las semanas son LAS DEL PLAN. */
+  function semanaDe(f, inicio, sem2) {
+    var d = msDe(f);
+    if (sem2 && msDe(sem2) > msDe(inicio)) {
+      if (d < msDe(inicio)) return 0;
+      if (d < msDe(sem2)) return 1;
+      return Math.floor(Math.round((d - msDe(sem2)) / DIA) / 7) + 2;
+    }
+    return Math.floor(Math.round((d - msDe(inicio)) / DIA) / 7) + 1;
+  }
+
+  function porSemanas(acts, curvas, inicio, factor, nSem, sem2) {
     var i0 = msDe(inicio), out = [];
     for (var k = 1; k <= nSem; k++) out.push({ k: k, min: 0, n: 0, wp: [], m20: null });
     (acts || []).forEach(function (a) {
@@ -313,7 +328,7 @@
       /* M16 · 10-oct-2026: días enteros redondeados antes de partir en semanas;
          con el cambio de hora a un jueves de verano le faltaba una hora y caía
          en la semana anterior. */
-      var k = Math.floor(Math.round((msDe(f) - i0) / DIA) / 7) + 1;
+      var k = semanaDe(f, inicio, sem2);
       if (k < 1 || k > nSem) return;
       var s = out[k - 1];
       s.n++; s.min += a.min_mov || 0;
@@ -355,6 +370,13 @@
       S.puntos.forEach(function (p) { if (p.y == null) { if (cur.length) tramos.push(cur); cur = []; } else cur.push(p); });
       if (cur.length) tramos.push(cur);
       tramos.forEach(function (t) {
+        /* v713: la semana sin acabar no se une con línea continua */
+        if (S.abierta && t.length > 1 && t[t.length - 1].k === S.abierta) {
+          var a = t[t.length - 2], b = t[t.length - 1];
+          s.push('<path class="' + S.clase + '" style="stroke-dasharray:3 4;opacity:.7" d="M' + X(a.k).toFixed(1) + " " + Y(a.y).toFixed(1) +
+            "L" + X(b.k).toFixed(1) + " " + Y(b.y).toFixed(1) + '"/>');
+          t = t.slice(0, -1);
+        }
         if (t.length > 1) s.push('<path class="' + S.clase + '" d="' + t.map(function (p, i) {
           return (i ? "L" : "M") + X(p.k).toFixed(1) + " " + Y(p.y).toFixed(1); }).join("") + '"/>');
       });
@@ -362,21 +384,23 @@
       S.puntos.forEach(function (p) {
         if (p.y == null) return; ult = p;
         s.push('<g><circle class="av-hit" cx="' + X(p.k).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="10"/>' +
-          '<circle class="' + S.clase + '-dot" cx="' + X(p.k).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (S.clase === "av-fant" ? 3 : 4.5) + '"/>' +
-          "<title>" + esc(S.nombre + " · semana " + p.k + ": " + o.fmt(p.y) + (o.suf || "")) + "</title></g>");
+          '<circle class="' + S.clase + '-dot" cx="' + X(p.k).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="' + (S.clase === "av-fant" ? 3 : 4.5) + '"' +
+          (S.abierta === p.k ? ' style="fill:#fff;stroke:var(--azul,#2f5c8a)"' : "") + '/>' +
+          "<title>" + esc(S.nombre + " · semana " + p.k + ": " + o.fmt(p.y) + (o.suf || "") + (S.abierta === p.k ? " (semana sin acabar)" : "")) + "</title></g>");
       });
-      if (ult) s.push('<text class="av-et-pt ' + S.clase + '-t" x="' + (X(ult.k) + 7).toFixed(1) + '" y="' + (Y(ult.y) + 4).toFixed(1) + '">' + S.nombre + "</text>");
+      if (ult) s.push('<text class="av-et-pt ' + S.clase + '-t" x="' + (X(ult.k) + 7).toFixed(1) + '" y="' + (Y(ult.y) + 4).toFixed(1) + '">' + S.nombre +
+        (S.abierta === ult.k ? " (semana sin acabar)" : "") + "</text>");
     });
     return '<svg class="av-svg" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="' + esc(o.titulo) + '">' + s.join("") + "</svg>";
   }
 
-  function htmlFantasma(o, inicioPlan, hoy) {
+  function htmlFantasma(o, inicioPlan, hoy, sem2) {
     if (!o.todas || !o.todas.length) return "";
     var F = FANTASMA;
-    var hoyK = Math.floor(Math.round((msDe(hoy) - msDe(inicioPlan)) / DIA) / 7) + 1;
+    var hoyK = semanaDe(hoy, inicioPlan, sem2);
     var K = Math.max(hoyK + 6, 12);
     var ent = porSemanas(o.todas, o.curvas, F.inicio, F.factor, 120);
-    var aho = porSemanas(o.todas, o.curvas, inicioPlan, 1, K);
+    var aho = porSemanas(o.todas, o.curvas, inicioPlan, 1, K, sem2);
     if (!ent.some(function (s) { return s.n; })) return "";
     var entK = ent.slice(0, K);
     function serie(lista, campo, hasta) {
@@ -389,7 +413,7 @@
                { nombre: "ahora", clase: "av-ahora", puntos: serie(aho, "wppm", hoyK) }] });
     var g2 = graficoSem({ titulo: "Horas de bici por semana", K: K, hoyK: hoyK, fmt: function (v) { return num(v, 0); }, suf: " h", rangoMin: 4, minY: 0,
       series: [{ nombre: F.et, clase: "av-fant", puntos: entK.map(function (s) { return { k: s.k, y: s.h }; }) },
-               { nombre: "ahora", clase: "av-ahora", puntos: aho.map(function (s) { return { k: s.k, y: s.k <= hoyK ? s.h : null }; }) }] });
+               { nombre: "ahora", clase: "av-ahora", abierta: hoyK, puntos: aho.map(function (s) { return { k: s.k, y: s.k <= hoyK ? s.h : null }; }) }] });
     var g3 = graficoSem({ titulo: "Mejores 20 minutos", K: K, hoyK: hoyK, fmt: function (v) { return num(v, 0); }, suf: " W", rangoMin: 40,
       series: [{ nombre: F.et, clase: "av-fant", puntos: serie(entK, "m20") },
                { nombre: "ahora", clase: "av-ahora", puntos: serie(aho, "m20", hoyK) }] });
@@ -420,7 +444,7 @@
       }
     }
     return tarjeta("Tú ahora y tú en " + F.et,
-      "Las dos subidas alineadas por semanas desde su primer día. No es para competir con aquel: es para ver si el ritmo de mejora se parece. " +
+      "Las dos subidas alineadas por semanas desde su primer día (las de ahora son las semanas del plan, de lunes a domingo). No es para competir con aquel: es para ver si el ritmo de mejora se parece. " +
       F.aviso,
       leyenda +
       '<h4 class="av-h4">Vatios por pulsación</h4>' + g1 +
@@ -814,7 +838,7 @@
     var aviso = ses.length < 3 ? '<p class="av-aviso">Con ' + ses.length + (ses.length === 1 ? " sesión" : " sesiones") +
       " todavía no hay tendencia: los gráficos se van llenando con cada sesión. Una sesión suelta dice cómo fue ese día, no hacia dónde vas.</p>" : "";
 
-    var gFant = htmlFantasma(o, inicio, hoy);
+    var gFant = htmlFantasma(o, inicio, hoy, r[1] ? r[1].desde : null);
     var gRev = htmlRevisiones(o.revisiones, o.revisionesEstado);
     /* 3-dic-2026: «Cómo voy» reparte estas tarjetas entre dos pestañas (Plan
        Entrenamiento y Gráficas). `o.partes` dice cuáles y en qué orden; sin
