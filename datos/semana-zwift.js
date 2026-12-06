@@ -10,450 +10,336 @@
 (function (global) {
   "use strict";
   global.SEMANA_ZWIFT = {
-    "semana": 11,
-    "nombre": "Rampa a 302 · primera carrera",
-    "desde": "2026-11-30",
-    "hasta": "2026-12-06",
-    "generado": "2026-11-29",
-    "total": 296,
+    "semana": 12,
+    "nombre": "Descarga · carrera corta que calibra",
+    "desde": "2026-12-07",
+    "hasta": "2026-12-13",
+    "generado": "2026-12-06",
+    "total": 208,
     "sesiones": [
       {
-        "id": "s11-1",
+        "id": "s12-1",
         "t": "Rodillo 1 de 4",
-        "min": 55,
-        "pts": 42,
+        "min": 45,
+        "pts": 29,
         "fam": "bici",
         "largo": false,
         "hueco": 1,
-        "ftp": 182,
+        "ftp": 195,
         "perfil": [
           [
-            600,
-            45,
-            62
+            480,
+            40,
+            66
           ],
           [
             540,
-            73,
-            73
+            66,
+            66
           ],
           [
             60,
-            73,
-            73
-          ],
-          [
-            60,
-            47,
-            47
+            66,
+            66
           ],
           [
             540,
-            73,
-            73
+            66,
+            66
           ],
           [
             60,
-            73,
-            73
-          ],
-          [
-            60,
-            47,
-            47
+            66,
+            66
           ],
           [
             540,
-            73,
-            73
+            66,
+            66
           ],
           [
             60,
-            73,
-            73
+            66,
+            66
           ],
           [
-            60,
-            47,
-            47
-          ],
-          [
-            420,
-            73,
-            73
+            120,
+            66,
+            66
           ],
           [
             300,
-            55,
+            66,
             40
           ]
         ],
-        "w": 133,
-        "pct": 73,
-        "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
-        "pulso": "el pulso manda hasta 135",
-        "nota": "Arranque del bloque. Liso, centro de tu Z2. SI AMANECES CON EL REPOSO EN 52 O MAS: bajas con el boton - y me lo dices. Lo que buscamos esta semana es dormir mejor.",
-        "dia": "2026-11-30",
+        "w": 129,
+        "pct": 66,
+        "persigue": "Sumar tiempo en la bici recuperando, sin cansar.",
+        "pulso": "el pulso manda hasta 125",
+        "nota": "Ligero, de descarga. Primera sesion con FTP 195: los vatios suben un poco aunque el esfuerzo es el mismo. Si el pulso pasa de 125, baja con el boton -.",
+        "dia": "2026-12-07",
         "corto": "Bici"
       },
       {
-        "id": "s11-2",
-        "t": "Rodillo 2 de 4",
-        "min": 60,
-        "pts": 49,
+        "id": "s12-2",
+        "t": "Carrera Amateur · Quebrantaherraduras",
+        "min": 50,
+        "pts": 52,
         "fam": "bici",
         "largo": false,
         "hueco": 2,
-        "ftp": 182,
-        "perfil": [
-          [
-            600,
-            45,
-            62
-          ],
-          [
-            540,
-            75,
-            75
-          ],
-          [
-            60,
-            75,
-            75
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            75,
-            75
-          ],
-          [
-            60,
-            75,
-            75
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            75,
-            75
-          ],
-          [
-            60,
-            75,
-            75
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            75,
-            75
-          ],
-          [
-            60,
-            75,
-            75
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            60,
-            75,
-            75
-          ],
-          [
-            300,
-            55,
-            40
-          ]
-        ],
-        "w": 136,
-        "pct": 75,
-        "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
-        "pulso": "el pulso manda hasta 137",
-        "nota": "El bloque grande de Z2 antes de la carrera. Su deriva se compara con el 4,9 % del 26-nov. Mañana es la carrera: no aprietes de mas.",
-        "dia": "2026-12-01",
-        "corto": "Bici"
-      },
-      {
-        "id": "s11-3",
-        "t": "Carrera Amateur · Cerro de San Pedro",
-        "min": 50,
-        "pts": 75,
-        "fam": "bici",
-        "largo": false,
-        "hueco": 3,
-        "ftp": 182,
+        "ftp": 195,
         "perfil": [],
         "w": null,
         "pct": null,
         "persigue": "La carrera de la semana: sustituye a la sesión de intensidad o a la larga, y si llegas a tope a tu umbral te recalibra el FTP.",
-        "pulso": "a tope en la subida final: ahi el pulso tiene que llegar a tu umbral (158) o mas",
-        "nota": "TU PRIMERA CARRERA y tu primera calibracion. En el simulador: catalogo, Cerro de San Pedro desde Guadalix de la Sierra (unos 46'), Carrera con bots, Categoria 5 · Amateur. Calienta 10' antes. Si en los ultimos 20' vas a tope y el pulso llega a 155 o mas, te recalibra el FTP solo. Si el lunes o el martes amaneces con el reposo en 52 o mas: carrera a ritmo, sin ir a tope, y me lo dices.",
-        "dia": "2026-12-02",
+        "pulso": "a tope en la subida: el pulso de tus 5 minutos mas duros tiene que llegar a 155",
+        "nota": "LA CARRERA QUE HACE DE TEST. Simulador: catalogo, Collado de Quebrantaherraduras desde Manzanares el Real (unos 25' de subida), Carrera con bots, Categoria 5 · Amateur. Calienta 10'. Sal a 195-200 W y aguanta parejo; los ultimos 5' lo que quede. El 2-dic saliste a 220 y te apagaste. Regla nueva: si fuiste a tope (pulso 155 en los 5' mas duros) el FTP sale del 95 % de tus mejores 20'; si va relajado, no baja nada. Si esa mañana amaneces con el reposo en 52 o mas: a ritmo, sin ir a tope.",
+        "dia": "2026-12-09",
         "corto": "🏁 Carrera"
       },
       {
-        "id": "s11-4",
+        "id": "s12-3",
         "t": "Rodillo 3 de 4",
-        "min": 50,
-        "pts": 35,
+        "min": 60,
+        "pts": 40,
         "fam": "bici",
         "largo": false,
-        "hueco": 4,
-        "ftp": 182,
+        "hueco": 3,
+        "ftp": 195,
         "perfil": [
           [
-            600,
-            45,
-            62
+            480,
+            40,
+            67
           ],
           [
             540,
-            70,
-            70
+            67,
+            67
           ],
           [
             60,
-            70,
-            70
-          ],
-          [
-            60,
-            47,
-            47
+            67,
+            67
           ],
           [
             540,
-            70,
-            70
+            67,
+            67
           ],
           [
             60,
-            70,
-            70
-          ],
-          [
-            60,
-            47,
-            47
+            67,
+            67
           ],
           [
             540,
-            70,
-            70
+            67,
+            67
           ],
           [
             60,
-            70,
-            70
+            67,
+            67
+          ],
+          [
+            540,
+            67,
+            67
           ],
           [
             60,
-            47,
-            47
+            67,
+            67
           ],
           [
-            120,
-            70,
-            70
+            420,
+            67,
+            67
           ],
           [
             300,
-            55,
-            40
-          ]
-        ],
-        "w": 127,
-        "pct": 70,
-        "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
-        "pulso": "el pulso manda hasta 130",
-        "nota": "Suave, de recuperar la carrera. Sin apretar nada.",
-        "dia": "2026-12-03",
-        "corto": "Bici"
-      },
-      {
-        "id": "s11-5",
-        "t": "Rodillo largo",
-        "min": 120,
-        "pts": 95,
-        "fam": "bici",
-        "largo": true,
-        "hueco": 5,
-        "ftp": 182,
-        "perfil": [
-          [
-            600,
-            45,
-            62
-          ],
-          [
-            540,
-            72,
-            72
-          ],
-          [
-            60,
-            72,
-            72
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            72,
-            72
-          ],
-          [
-            60,
-            72,
-            72
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            72,
-            72
-          ],
-          [
-            60,
-            72,
-            72
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            72,
-            72
-          ],
-          [
-            60,
-            72,
-            72
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            72,
-            72
-          ],
-          [
-            60,
-            72,
-            72
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            72,
-            72
-          ],
-          [
-            60,
-            72,
-            72
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            72,
-            72
-          ],
-          [
-            60,
-            72,
-            72
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            72,
-            72
-          ],
-          [
-            60,
-            72,
-            72
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            540,
-            72,
-            72
-          ],
-          [
-            60,
-            72,
-            72
-          ],
-          [
-            60,
-            47,
-            47
-          ],
-          [
-            360,
-            72,
-            72
-          ],
-          [
-            300,
-            55,
+            67,
             40
           ]
         ],
         "w": 131,
+        "pct": 67,
+        "persigue": "Sumar tiempo en la bici recuperando, sin cansar.",
+        "pulso": "el pulso manda hasta 128",
+        "nota": "Suave, de recuperar la carrera. Sin apretar nada.",
+        "dia": "2026-12-10",
+        "corto": "Bici"
+      },
+      {
+        "id": "s12-4",
+        "t": "Rodillo 4 de 4",
+        "min": 115,
+        "pts": 87,
+        "fam": "bici",
+        "largo": true,
+        "hueco": 4,
+        "ftp": 195,
+        "perfil": [
+          [
+            600,
+            45,
+            62
+          ],
+          [
+            540,
+            72,
+            72
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            72,
+            72
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            72,
+            72
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            72,
+            72
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            72,
+            72
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            72,
+            72
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            72,
+            72
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            72,
+            72
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            72,
+            72
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            60,
+            72,
+            72
+          ],
+          [
+            300,
+            55,
+            40
+          ]
+        ],
+        "w": 140,
         "pct": 72,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "por debajo de 135 ppm",
-        "nota": "El largo de la semana. La grupeta de 2 h derivo un 8 %: este es el que construye la base de las dos horas. Bebe cada 15'. Si la carrera salio muy cara, se puede acortar a 90'.",
-        "dia": "2026-12-04",
+        "nota": "El mas largo de la descarga, liso. Primera vez a estos vatios con FTP 195 (140 W, el 72 %): su deriva dira si la base aguanta la subida de 130 a 135 W. Si pasa de 135 ppm, baja.",
+        "dia": "2026-12-11",
         "corto": "Larga"
       }
     ]
