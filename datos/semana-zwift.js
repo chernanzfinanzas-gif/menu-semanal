@@ -14,81 +14,17 @@
     "nombre": "Descarga · carrera corta que calibra",
     "desde": "2026-12-07",
     "hasta": "2026-12-13",
-    "generado": "2026-12-06",
-    "total": 208,
+    "generado": "2026-12-08",
+    "total": 200,
     "sesiones": [
       {
         "id": "s12-1",
-        "t": "Rodillo 1 de 4",
-        "min": 45,
-        "pts": 29,
-        "fam": "bici",
-        "largo": false,
-        "hueco": 1,
-        "ftp": 195,
-        "perfil": [
-          [
-            480,
-            40,
-            66
-          ],
-          [
-            540,
-            66,
-            66
-          ],
-          [
-            60,
-            66,
-            66
-          ],
-          [
-            540,
-            66,
-            66
-          ],
-          [
-            60,
-            66,
-            66
-          ],
-          [
-            540,
-            66,
-            66
-          ],
-          [
-            60,
-            66,
-            66
-          ],
-          [
-            120,
-            66,
-            66
-          ],
-          [
-            300,
-            66,
-            40
-          ]
-        ],
-        "w": 129,
-        "pct": 66,
-        "persigue": "Sumar tiempo en la bici recuperando, sin cansar.",
-        "pulso": "el pulso manda hasta 125",
-        "nota": "Ligero, de descarga. Primera sesion con FTP 195: los vatios suben un poco aunque el esfuerzo es el mismo. Si el pulso pasa de 125, baja con el boton -.",
-        "dia": "2026-12-07",
-        "corto": "Bici"
-      },
-      {
-        "id": "s12-2",
         "t": "Carrera Amateur · Quebrantaherraduras",
         "min": 50,
         "pts": 52,
         "fam": "bici",
         "largo": false,
-        "hueco": 2,
+        "hueco": 1,
         "ftp": 195,
         "perfil": [],
         "w": null,
@@ -100,87 +36,127 @@
         "corto": "🏁 Carrera"
       },
       {
-        "id": "s12-3",
-        "t": "Rodillo 3 de 4",
-        "min": 60,
-        "pts": 40,
+        "id": "s12-2",
+        "t": "Rodillo 1 de 2",
+        "min": 80,
+        "pts": 54,
         "fam": "bici",
         "largo": false,
-        "hueco": 3,
+        "hueco": 2,
         "ftp": 195,
         "perfil": [
           [
-            480,
-            40,
-            67
+            600,
+            45,
+            62
           ],
           [
             540,
-            67,
-            67
+            69,
+            69
           ],
           [
             60,
-            67,
-            67
+            69,
+            69
+          ],
+          [
+            60,
+            44,
+            44
           ],
           [
             540,
-            67,
-            67
+            69,
+            69
           ],
           [
             60,
-            67,
-            67
+            69,
+            69
+          ],
+          [
+            60,
+            44,
+            44
           ],
           [
             540,
-            67,
-            67
+            69,
+            69
           ],
           [
             60,
-            67,
-            67
+            69,
+            69
+          ],
+          [
+            60,
+            44,
+            44
           ],
           [
             540,
-            67,
-            67
+            69,
+            69
           ],
           [
             60,
-            67,
-            67
+            69,
+            69
           ],
           [
-            420,
-            67,
-            67
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            69,
+            69
+          ],
+          [
+            60,
+            69,
+            69
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            69,
+            69
+          ],
+          [
+            60,
+            69,
+            69
           ],
           [
             300,
-            67,
+            55,
             40
           ]
         ],
-        "w": 131,
-        "pct": 67,
-        "persigue": "Sumar tiempo en la bici recuperando, sin cansar.",
-        "pulso": "el pulso manda hasta 128",
-        "nota": "Suave, de recuperar la carrera. Sin apretar nada.",
+        "w": 135,
+        "pct": 69,
+        "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
+        "pulso": "el pulso manda hasta 130",
+        "nota": "El dia despues de la carrera, alargado porque el lunes no hubo bici. Liso y comodo, en la parte baja de tu Z2. Si las piernas vienen cargadas de la carrera o el pulso pasa de 130, baja con el boton -: mejor quedarse corto que llegar roto al viernes.",
         "dia": "2026-12-10",
         "corto": "Bici"
       },
       {
-        "id": "s12-4",
-        "t": "Rodillo 4 de 4",
-        "min": 115,
-        "pts": 87,
+        "id": "s12-3",
+        "t": "Rodillo 2 de 2",
+        "min": 125,
+        "pts": 94,
         "fam": "bici",
         "largo": true,
-        "hueco": 4,
+        "hueco": 3,
         "ftp": 195,
         "perfil": [
           [
@@ -324,9 +300,19 @@
             44
           ],
           [
+            540,
+            72,
+            72
+          ],
+          [
             60,
             72,
             72
+          ],
+          [
+            60,
+            44,
+            44
           ],
           [
             300,
@@ -338,7 +324,7 @@
         "pct": 72,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "por debajo de 135 ppm",
-        "nota": "El mas largo de la descarga, liso. Primera vez a estos vatios con FTP 195 (140 W, el 72 %): su deriva dira si la base aguanta la subida de 130 a 135 W. Si pasa de 135 ppm, baja.",
+        "nota": "El largo, tercer dia seguido. Primera vez a estos vatios con FTP 195 (140 W, el 72 %): su deriva dira si la base aguanta la subida desde 130 W. Si pasa de 135 ppm, baja; si llegas muy cansado, cortalo en 100' y me lo dices.",
         "dia": "2026-12-11",
         "corto": "Larga"
       }
