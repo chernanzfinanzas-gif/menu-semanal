@@ -3785,6 +3785,26 @@
      Si se quedara pegado, él mueve el bloque a mañana —que es como corrige
      cuando la app se equivoca— y el paseo de hoy seguiría apuntado a una
      sesión que ya no está ahí. */
+  /* v714 · 11-dic-2026. Carlos, con captura: la carrera de 50 min salió emparejada con
+     una prueba de 5 min («Simulador · KHB S12-1 · Suave 1 de 2») y su carrera de verdad
+     (Montejo, 50 min) quedó en «Además hiciste». El «KHB» del nombre ganaba siempre.
+     Ahora el nombre sólo da prioridad si NO nombra a OTRA sesión: los nombres del
+     simulador nuevo traen el título detrás de «KHB Sxx-n · »; si ese título no es el de
+     esta sesión, la actividad compite por minutos como cualquier otra. Los nombres
+     antiguos («KHB S07 · Rodillo largo · 120'»), sin «-n», siguen como estaban. */
+  function khbLlano(t) {
+    return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-z0-9]+/g, " ").trim();
+  }
+  function khbDeEsta(nombre, titulo) {
+    nombre = nombre || "";
+    if (!/khb/i.test(nombre)) return false;
+    var m = /khb\s+s\d+-\d+\s*·\s*([^·]+)/i.exec(nombre);
+    if (!m || !titulo) return true;
+    var suyo = khbLlano(m[1]), esta = khbLlano(titulo);
+    return !suyo || !esta || esta.indexOf(suyo) >= 0 || suyo.indexOf(esta) >= 0;
+  }
+
   function emparejaDia(iso, ss) {
     if (!ss) ss = ssDe(iso);
     var act = fusionadas(iso), porSesion = {}, usado = {}, pares = [];
@@ -3808,7 +3828,7 @@
           : (a.fam === fam);
         if (!vale) return;
         pares.push({ i: i, j: j,
-                     pts: (/khb/i.test(a.nombre || "") ? 0 : 1000) +
+                     pts: (khbDeEsta(a.nombre, sx.t) ? 0 : 1000) +
                           Math.abs((a.min || 0) - (sx.min || 0)) });
       });
     });
