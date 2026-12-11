@@ -1326,16 +1326,30 @@ window.PLANTAS_ESTADIOS = {"metropolitano": {"ext": [128.8, 130.1, 131.8, 134.6,
     if (typeof obraEdif === 'function' && typeof casaCarlos === 'function') { const O = obraEdif(), c = FINCA.casa, hx = c.largo / 2, hz = c.ancho / 2; casaCarlos(O, -hx, -hz, hx, hz);
       const H = grupoSingular({ partes: O.cerrar(Object.assign({}, matsCasa(), { mampuesto: matMampuesto() })) }), [x, z] = local(c.lat, c.lon); H.position.set(x, hR(x, z) - 0.05, z); H.rotation.y = (90 - c.rumbo) * Math.PI / 180; G.add(H); }
     // el cobertizo, paralelo a la pared del NO y apoyado en ella: paredes blancas y tejado de teja a un agua que vierte hacia dentro
+    /* 9-dic (Carlos: «el tejado del cobertizo está despegado de las paredes»): el tejado a un agua arranca a la altura del alero (fuera de las paredes) y no tenía hastiales: quedaba un hueco todo alrededor.
+       Ahora las paredes tienen el perfil exacto de la pendiente y llegan al tejado, y bajan 1 m bajo el suelo para no flotar en la ladera */
     { const k = FINCA.cobertizo, W = lado(k.lado), t0 = k.desde / W.L, tm = t0 + k.largo / 2 / W.L, [gx, gz] = W.en(tm, 0.3 + k.fondo / 2), y = hR(gx, gz), rot = (90 - W.rumbo) * Math.PI / 180;
-      const caja = U.caja(k.largo, k.alto, k.fondo, new THREE.MeshLambertMaterial({ color: 0xf1efe9 }), gx, y + k.alto / 2, gz); caja.rotation.y = rot; caja.castShadow = caja.receiveShadow = true; G.add(caja);
-      const t = U.tejado({ w: k.largo + 0.5, d: k.fondo + 0.5, h: 0.7, forma: 'una', vuelo: 0.3, tipo: 'tejaVieja', semilla: 4 }); t.position.set(gx, y + k.alto, gz); t.rotation.y = rot; G.add(t); }
-    // sabinas jóvenes y arizónicas en fila junto al muro
+      const dT = k.fondo + 0.5, vu = 0.3, D = dT / 2 + vu, hh = 0.7 * (2 * D) / dT, yR = z => hh * (D - z) / (2 * D), f = k.fondo / 2;
+      const sh = new THREE.Shape(); sh.moveTo(f, -1); sh.lineTo(f, k.alto + yR(f) - 0.02); sh.lineTo(-f, k.alto + yR(-f) - 0.02); sh.lineTo(-f, -1); sh.closePath();
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: k.largo, bevelEnabled: false }); geo.translate(0, 0, -k.largo / 2); geo.rotateY(-Math.PI / 2);
+      const C = new THREE.Group(); C.position.set(gx, y, gz); C.rotation.y = rot;
+      const caja = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0xf1efe9 })); caja.castShadow = caja.receiveShadow = true; C.add(caja);
+      const t = U.tejado({ w: k.largo + 0.5, d: dT, h: 0.7, forma: 'una', vuelo: vu, tipo: 'tejaVieja', semilla: 4 }); t.position.y = k.alto; C.add(t); G.add(C); }
+    /* sabinas jóvenes y arizónicas en fila junto al muro. 9-dic (Carlos: «los árboles de la finca hay que ponerlos de los que tenemos»): las sabinas del probador (arboles-nuevos.js);
+       si aún no han cargado, se ven las de antes y se cambian solas en cuanto llegan */
     { const gA = new THREE.ConeGeometry(1, 1, 9), gS = new THREE.IcosahedronGeometry(1, 1), gT = new THREE.CylinderGeometry(0.08, 0.12, 1, 6),
         mA = new THREE.MeshLambertMaterial({ color: 0x5e786a }), mS = new THREE.MeshLambertMaterial({ color: 0x3f5638 }), mT = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
+      const VIEJOS = new THREE.Group(), PTS = []; G.add(VIEJOS);
       let k = 0; for (const f of FINCA.arboles) { const W = lado(f.lado), paso = 2.2 / W.L;
-        for (let t = f.t0; t <= f.t1; t += paso, k++) { const [x, z] = W.en(t, 1.4), y = hR(x, z), r = Math.sin(k * 12.9898) * 43758.5453 % 1, q = Math.abs(r);
-          if (k % 2 === 0) { const h = 4.2 + q * 1.6, a = new THREE.Mesh(gA, mA); a.scale.set(0.95 + q * 0.3, h, 0.95 + q * 0.3); a.position.set(x, y + 0.3 + h / 2, z); G.add(a); const tr = new THREE.Mesh(gT, mT); tr.scale.y = 0.6; tr.position.set(x, y + 0.3, z); G.add(tr); }
-          else { const h = 1.3 + q * 0.9; for (let j = 0; j < 3; j++) { const b = new THREE.Mesh(gS, mS), s = h * (0.42 - j * 0.07); b.scale.set(s * (1.1 - q * 0.2), s * 1.2, s); b.position.set(x + (j - 1) * 0.15 * h, y + s + j * h * 0.28, z + ((j * 7) % 3 - 1) * 0.12 * h); G.add(b); } } } } }
+        for (let t = f.t0; t <= f.t1; t += paso, k++) { const [x, z] = W.en(t, 1.4), y = hR(x, z), r = Math.sin(k * 12.9898) * 43758.5453 % 1, q = Math.abs(r); PTS.push([x, y, z, k % 2 === 0, q, k]);
+          if (k % 2 === 0) { const h = 4.2 + q * 1.6, a = new THREE.Mesh(gA, mA); a.scale.set(0.95 + q * 0.3, h, 0.95 + q * 0.3); a.position.set(x, y + 0.3 + h / 2, z); VIEJOS.add(a); const tr = new THREE.Mesh(gT, mT); tr.scale.y = 0.6; tr.position.set(x, y + 0.3, z); VIEJOS.add(tr); }
+          else { const h = 1.3 + q * 0.9; for (let j = 0; j < 3; j++) { const b = new THREE.Mesh(gS, mS), s = h * (0.42 - j * 0.07); b.scale.set(s * (1.1 - q * 0.2), s * 1.2, s); b.position.set(x + (j - 1) * 0.15 * h, y + s + j * h * 0.28, z + ((j * 7) % 3 - 1) * 0.12 * h); VIEJOS.add(b); } } } }
+      const poblar = () => { const AN = window.ARBOLES_NUEVOS; if (!AN || !AN.partes) return false; const NU = new THREE.Group(); NU.name = 'sabinas finca';
+        for (const [x, y, z, alta, q, kk] of PTS) { const r = AN.partes('sabina', 'verano', alta ? 2 : 1); if (!r) return false; const L = Array.isArray(r) ? r : r.partes; if (!L || !L.length) return false;
+          const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = (kk * 2.399) % 6.283; g.scale.setScalar(alta ? 1.0 + q * 0.3 : 0.8 + q * 0.4); const MV = AN.matVar ? AN.matVar('sabina', alta ? 2 : 1) : null;   /* las piezas vienen a 1 m de alto: la altura va en matVar */
+          for (const p of L) { const m = new THREE.Mesh(p.geo, p.mat || p.src); if (MV) { m.matrixAutoUpdate = false; m.matrix.copy(MV); } m.castShadow = m.receiveShadow = true; g.add(m); } NU.add(g); }
+        G.remove(VIEJOS); G.add(NU); return true; };
+      if (!poblar()) { let n = 0; const iv = setInterval(() => { n++; let ok = false; try { ok = poblar(); } catch (e) {} if (ok || n > 120) clearInterval(iv); }, 1000); } }
     G.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     G.userData = { nombre: 'Finca de Carlos (Ventosilla)' }; return G; }
 
