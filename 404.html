@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><title>KHB</title>
+<!-- 11-dic-2026: el simulador se mudó a su propio repositorio (chernanzfinanzas-gif.github.io/simulador/).
+     Cualquier dirección vieja /menu-semanal/simulador/... se reenvía a la misma página en la dirección nueva,
+     así siguen valiendo los accesos guardados en el móvil, la tablet o el escritorio. -->
+<script>
+(function () {
+  var p = location.pathname, m = p.match(/\/menu-semanal\/simulador(\/.*)?$/);
+  if (m) location.replace('/simulador' + (m[1] || '/') + location.search + location.hash);
+})();
+</script>
+<style>body{font-family:system-ui,sans-serif;background:#0d1117;color:#e8eaed;display:flex;align-items:center;justify-content:center;height:100vh;margin:0}a{color:#c6f432}</style>
+</head><body><p>Esta página no existe. <a href="/menu-semanal/">Volver a la app</a></p></body></html>
