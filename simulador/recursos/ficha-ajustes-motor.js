@@ -72,6 +72,10 @@
     return [['Intervals', 'La clave solo se guarda en este navegador. Solo sube Carlos.', [
         ['icu', 'Clave de la API', ic ? '✅ conectado' + (ic.nombre ? ' · ' + esc(ic.nombre) : '') + ' · B para cambiarla' : 'sin conectar · B para ponerla'],
         ['subir', 'Subir al terminar', '‹ ' + (leer('simulador-icu-subir', 'si') === 'no' ? 'no' : 'sí') + ' ›']]],
+      ['Tus salidas', 'Se guardan también en tu repositorio privado, como en la versión vieja', (() => { const SM = window.SYNC_MOTOR; return [
+        ['sync', 'Guardar en tu repositorio', SM ? esc(SM.estado()) + (SM.hayClave() ? ' · B sincronizar ahora' : '') : 'no cargado'],
+        ['exportar', 'Exportar mis salidas', 'B · descarga un fichero con todas'],
+        ['importar', 'Importar salidas', 'B · elige el fichero exportado en otro aparato']]; })()],
       ['Ventanas al rodar', '', [
         ['hud', 'Ventanas', '‹ ' + (localStorage.getItem('simulador-hud-clasico') === '1' ? 'clásicas (marcador pequeño)' : 'grandes') + ' ›'],
         ['recolocar', 'Recolocar ventanas', 'B · vuelven a su sitio'],
@@ -114,6 +118,9 @@
     else if (b === 'izq' || b === 'der') { if (cambiar(k, b === 'der' ? 1 : -1)) pintar(); }
     else if (b === 'Z') cerrar();
     else if (b === 'B') { if (/^h\d+$/.test(k)) { verFicha(historial()[+k.slice(1)]); return; } if (cambiar(k, 1)) { pintar(); return; }
+      if (k === 'sync' && window.SYNC_MOTOR) { aviso('Sincronizando…'); SYNC_MOTOR.sincronizar(false).then(ok => { aviso(ok ? 'Salidas guardadas en tu repositorio' : SYNC_MOTOR.estado()); pintar(); }); return; }   /* 11-dic: sincronización del viejo */
+      if (k === 'exportar' && window.SYNC_MOTOR) { SYNC_MOTOR.exportar().then(r => aviso('Exportadas ' + r.salidas + ' salidas y ' + r.fichas + ' fichas: mira en Descargas')).catch(e => aviso('No se ha podido exportar: ' + e.message)); return; }
+      if (k === 'importar' && window.SYNC_MOTOR) { SYNC_MOTOR.importar().then(r => { if (r) aviso('Importadas: ' + r.nuevas + ' salidas nuevas y ' + r.fichas + ' fichas'); pintar(); }).catch(e => aviso('No se ha podido importar: ' + e.message)); return; }
       if (k === 'icu') { E.form = true; pintar(); } else if (k === 'recolocar') { if (window.HUD_MOTOR) HUD_MOTOR.recolocar(); aviso('Ventanas en su sitio'); }
       else if (k === 'bici' && window.APARATOS) APARATOS.conectarBici(); else if (k === 'pulso' && window.APARATOS) APARATOS.conectarPulso(); else if ((k === 'playI' || k === 'playD') && window.APARATOS) APARATOS.conectarPlay(k === 'playI' ? 'I' : 'D'); } }
   function abrir(modo, volver) { if (modo === 'ficha' && window.FICHA_VIEJA) { FICHA_VIEJA.abrir(volver); return; }   /* 10-dic: la ficha completa del viejo */
