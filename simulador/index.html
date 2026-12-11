@@ -1278,7 +1278,15 @@ header .sz-logo{white-space:nowrap}.sz-volver{white-space:nowrap}.sz-logo{font:8
     else return; marcarOrd(); ev.preventDefault(); ev.stopImmediatePropagation(); }, true);   /* 10-dic: teclas del viejo: Mayús+J relevos ([ ] = dificultad del rodillo) */
   const FRENO = { tec: false, bici: {}, v: 0 }; window.FRENANDO_SIM = () => FRENO.tec || Object.values(FRENO.bici).some(t => t && Date.now() - t > 250);   /* 10-dic noche: para el modelo del viejo con grupo */
   addEventListener('keyup', ev => { if (ev.key === '<') FRENO.tec = false; });
-  let LIMPIA = false; function pantallaLimpia() { LIMPIA = !LIMPIA; for (const id of ['marcador', 'calle', 'ayuda', 'rivales3d', 'clasifPanel', 'ordenes3d']) { const e = $(id); if (e) e.style.visibility = LIMPIA ? 'hidden' : ''; }   /* 10-dic: como el viejo (body.limpia), también la clasificación y las órdenes */ if (MAPA.cv && !MAPA.embebido) MAPA.cv.style.visibility = LIMPIA ? 'hidden' : '';   /* 10-dic (Carlos: «doy Z y tengo que dar cuatro veces K»): como el viejo, Z limpia también el mapa y el panel de carrera */ if ($('marcador')) $('marcador').dataset.limpia = LIMPIA ? '1' : ''; aviso(LIMPIA ? 'Pantalla limpia · Z para volver' : 'Datos a la vista'); }
+  /* 11-dic (Carlos: «la Z no limpia la pantalla… ha de quitar todas las ventanas»): la lista fija dejaba fuera las ventanas añadidas después
+     (grupo, sectores, Seguir a…, ERG, señales…). Ahora Z esconde TODO lo que haya encima del paisaje, también lo que aparezca mientras está limpia;
+     solo se libran el paisaje, el menú, el diálogo de salir y los avisos. Otra Z lo devuelve todo como estaba. */
+  const LIBRES_Z = new Set(['menuRodar', 'dlgSalir', 'avisoVuelta', 'ayudaMandos', 'salida']);
+  function esconderTodo() { if (!LIMPIA) return; const cv = r && r.domElement; for (const e of document.body.children) { if (e === cv || e.contains(cv) || LIBRES_Z.has(e.id) || e.tagName === 'SCRIPT' || e.tagName === 'STYLE') continue;
+      if (e.dataset.limpiaZ !== undefined) continue; const cs = getComputedStyle(e); if (cs.display === 'none' || cs.visibility === 'hidden') continue; e.dataset.limpiaZ = e.style.visibility || ''; e.style.visibility = 'hidden'; } }
+  function devolverTodo() { for (const e of document.querySelectorAll('[data-limpia-z]')) { e.style.visibility = e.dataset.limpiaZ; delete e.dataset.limpiaZ; } }
+  setInterval(esconderTodo, 300);
+  let LIMPIA = false; function pantallaLimpia() { LIMPIA = !LIMPIA; if (LIMPIA) esconderTodo(); else devolverTodo(); for (const id of ['marcador', 'calle', 'ayuda', 'rivales3d', 'clasifPanel', 'ordenes3d']) { const e = $(id); if (e) e.style.visibility = LIMPIA ? 'hidden' : ''; }   /* 10-dic: como el viejo (body.limpia), también la clasificación y las órdenes */ if (MAPA.cv && !MAPA.embebido) MAPA.cv.style.visibility = LIMPIA ? 'hidden' : '';   /* 10-dic (Carlos: «doy Z y tengo que dar cuatro veces K»): como el viejo, Z limpia también el mapa y el panel de carrera */ if ($('marcador')) $('marcador').dataset.limpia = LIMPIA ? '1' : ''; aviso(LIMPIA ? 'Pantalla limpia · Z para volver' : 'Datos a la vista'); }
   /* menú rodando (Y): cámara, hora, tiempo y época; se maneja con las flechas y A (o el ratón) */
   const MENU = { abierto: false, f: 0 };
   const FILAS_MENU = () => [['Cámara', NOMCAM.map((n, i) => [i, n.replace(/^Cámara \d: /, '')]), VISTA.modo, v => ponerCamara(+v)],
@@ -1488,7 +1496,7 @@ header .sz-logo{white-space:nowrap}.sz-volver{white-space:nowrap}.sz-logo{font:8
     else if (k === ',' || k === '.') { const s = k === ',' ? 1 : -1; VISTA.giro += 0.26 * s; guardarCam(); }   /* girar la vista: , . como el simulador viejo */
     else if (k === 'i' || k === 'I') { VISTA.dist = Math.max(0.3, VISTA.dist / 1.3); guardarCam(); } else if (k === 'u' || k === 'U') { VISTA.dist = Math.min(8, VISTA.dist * 1.3); guardarCam(); }   /* acercar / alejar: I / U como el simulador viejo */
     else if (k === 'k' || k === 'K') { const H_ = document.getElementById('hud3d'); if (window.HUD_MAPA && H_ && H_.style.display === 'block') { try { avisoVuelta('Mapa: ' + HUD_MAPA.siguiente()); } catch (e) { HUD_MAPA.siguiente(); } } else MAPA.alternar(); }   /* 10-dic (Carlos): con el panel, K cambia el mapa de la ventana (1·3·8 km / entero / oculto) */   /* mapa en pantalla: K (te sigue / mapa entero) */
-    else if (k === 'z' || k === 'Z') { if (MENU.abierto) cerrarMenu(); else if ($('mapa') && $('mapa').style.display === 'block') MAPA.cerrar(); else pantallaLimpia(); }   /* Z: cerrar lo abierto; si no hay nada, pantalla limpia */
+    else if (k === 'z' || k === 'Z') { if (MENU.abierto) cerrarMenu(); else if (MAPA.cv && MAPA.cv.style.display === 'block' && (MAPA.modo >= 4 || MAPA.embebido || MAPA.elegir)) MAPA.cerrar(); else pantallaLimpia(); }   /* 11-dic: el mapa pequeño ya no se come la Z: solo se cierra antes el mapa grande */   /* Z: cerrar lo abierto; si no hay nada, pantalla limpia */
     else if (k === 'y' || k === 'Y') abrirMenu();
     else if (k === 'a' || k === 'A') aviso('Ritmo y vatios fijos: llegan con las sesiones');
     else if (k === 'g' || k === 'G') aviso('Grabar: todavía no');
@@ -1796,7 +1804,7 @@ header .sz-logo{white-space:nowrap}.sz-volver{white-space:nowrap}.sz-logo{font:8
 <div id="rivales3d"></div>
 <script src="recursos/bots.js"></script>
 <script src="recursos/grupo-motor.js?v=GR38"></script>
-<script src="recursos/ficha-ajustes-motor.js?v=FA9"></script>
+<script src="recursos/ficha-ajustes-motor.js?v=FA10"></script>
 <script src="recursos/ecg-motor.js?v=EC1"></script>
 <script src="recursos/menus-motor.js?v=ME10"></script>
 <script src="recursos/semana-motor.js?v=S3"></script>
