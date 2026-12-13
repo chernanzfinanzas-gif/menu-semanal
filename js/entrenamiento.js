@@ -3820,6 +3820,12 @@
         if (/^(rodillo|bici)/.test(sx.modo) || /rodillo/i.test(sx.t || "")) famLargo = "bici";
         else if (/^pie/.test(sx.modo)) famLargo = "caminar";
       }
+      /* v716 · 13-dic-2026. Carlos: «me has contado un paseo de esta mañana como la
+         ruta larga de dos horas de ciclismo». El largo de la semana (semana-zwift.js)
+         viene con fam «bici» pero sin `modo`, así que caía en «libre» y aceptaba un
+         paseo de 52 min. Si el largo dice que es de bici —por familia o por llamarse
+         rodillo—, sólo vale bici, tenga modo o no. */
+      if (!famLargo && sx.largo && (fam === "bici" || /rodillo/i.test(sx.t || ""))) famLargo = "bici";
       var libre = !famLargo && (sx.grande || sx.largo || !fam || fam === "otra");
       act.forEach(function (a, j) {
         var vale = famLargo ? (a.fam === famLargo)
