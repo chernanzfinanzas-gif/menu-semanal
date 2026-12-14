@@ -14,8 +14,8 @@
     "nombre": "Crucero 1 de 3 · carrera que calibra",
     "desde": "2026-12-14",
     "hasta": "2026-12-20",
-    "generado": "2026-12-13",
-    "total": 320,
+    "generado": "2026-12-14",
+    "total": 332,
     "sesiones": [
       {
         "id": "s13-1",
@@ -355,8 +355,8 @@
       {
         "id": "s13-5",
         "t": "Rodaje del domingo",
-        "min": 75,
-        "pts": 56,
+        "min": 90,
+        "pts": 68,
         "fam": "bici",
         "largo": false,
         "hueco": 5,
@@ -443,7 +443,22 @@
             44
           ],
           [
-            300,
+            540,
+            73,
+            73
+          ],
+          [
+            60,
+            73,
+            73
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
             73,
             73
           ],
@@ -457,7 +472,7 @@
         "pct": 73,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "el pulso manda hasta 130",
-        "nota": "Por la tarde. Liso y comodo, para cerrar la semana cerca de los 340 sin cargar ningun dia. Si el viernes salio caro, hazlo de 60'.",
+        "nota": "Por la tarde. Liso y comodo. Son 15' mas de lo previsto para recuperar la carga que falto el lunes (el simulador pidio menos vatios de la cuenta). Si el viernes salio caro, hazlo de 60'.",
         "dia": "2026-12-20",
         "corto": "Bici"
       }
