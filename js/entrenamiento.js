@@ -9591,6 +9591,19 @@
       porque += " Hubo " + sal.parar + " días marcados, pero la semana está dentro de " +
         nombreTratamiento(sem, hasta) + ": el plan ya venía rebajado y no se cuenta dos veces.";
     }
+    /* LO DECIDIDO EN LA REVISIÓN MANDA SOBRE LA CUENTA (14-dic-2026, v718).
+       Carlos: «no va la app de acuerdo con lo que decidimos». La semana 12 cerró
+       al 94 % —un punto bajo el 95 %— y el pase dictó «repetir», cuando en la
+       revisión del domingo se había decidido subir a la 13 y sus sesiones ya
+       estaban montadas con esa carga. Si `pase.decididos` de datos/plan.js trae
+       un veredicto para la semana que empieza en esa fecha, ése es el que vale,
+       y el porqué dice las dos cosas: lo que salió y lo que se decidió. Sólo
+       para semanas cerradas: a media semana se sigue viendo la cuenta. */
+    var dec = P.pase.decididos && P.pase.decididos[sem.desde];
+    if (dec && dec.v && cerrada && v !== "pronto" && P.pase.veredictos[dec.v]) {
+      if (dec.v !== v && dec.porque) porque += " " + dec.porque;
+      v = dec.v;
+    }
     return { v: v, porque: porque, pct: pct, pctAnt: pctAnt, carga: carga,
              cump: cump, sal: sal, porAsistencia: porAsistencia, cerrada: cerrada };
   }

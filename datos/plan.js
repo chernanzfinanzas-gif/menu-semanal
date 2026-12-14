@@ -670,6 +670,15 @@
          aplica solo: si el pase dice repetir, se repite. 0 = sigue la rampa;
          -1 = se queda donde estaba; -2 = retrocede un peldaño. */
       desfases: { subir: 0, repetir: -1, bajar: -2, parar: -1, pronto: 0 },
+      /* LO QUE SE DECIDIÓ EN LA REVISIÓN DEL DOMINGO, cuando no coincide con la
+         cuenta. Clave: el lunes en que EMPIEZA la semana juzgada. La app aplica
+         este veredicto en vez del calculado y añade el porqué al aviso.
+         · 2026-12-07 (semana 12, descarga con resfriado): cerró en 201 de 213,
+           el 94 %, un punto bajo el umbral. Revisión del 13-dic: se sube a la 13
+           (340) repartida en lunes, martes, miércoles, viernes y domingo. */
+      decididos: {
+        "2026-12-07": { v: "subir", porque: "En la revisión del domingo 13 se decidió subir igualmente: era la descarga, con un resfriado en medio, y se quedó a un punto del 95 %." }
+      },
       avisoAplicado: {
         subir:   "Semana cumplida. Esta sube según la rampa.",
         repetir: "La semana anterior se quedó corta, así que ésta repite la misma carga en vez de subir.",
