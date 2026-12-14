@@ -9677,6 +9677,42 @@
     return nuevos;
   }
 
+  /* HASTA DÓNDE LLEGA LO QUE VES (14-dic-2026, v720).
+     Carlos, el 10-dic: «¿no me has dicho que ha subido a la app lo entrenado
+     hoy?… no veo nada». Y el 14, la misma sesión daba 75, 64 y 60 de carga
+     según quién la contara. Dos líneas pequeñas bajo la semana (la tabla de
+     «Hasta dónde llega cada medida» de Evolución es otra cosa: las medidas, no las actividades):
+     · cuál es la última actividad que ha llegado y cuándo se trajeron los
+       datos: si acabas de entrenar y no sale aquí, es que aún no ha llegado,
+       no que se haya perdido;
+     · si intervals mide con un FTP distinto del que usa el plan, se dice, con
+       cuánto se nota. Sólo sale cuando no coinciden. */
+  function htmlUltimaActividad() {
+    var D = Salud.datos, acts = (D && D.actividades) || [], out = [];
+    if (!acts.length) return "";
+    var u = acts[acts.length - 1], f = String(u.fecha || ""), dia = f.slice(0, 10), hora = f.slice(11, 16);
+    var hace = diasEntre(dia, U.hoyISO());
+    var cuando = (hace <= 1 ? U.hace(hace) : "el " + U.etiquetaFecha(dia)) + (hora ? " a las " + hora : "");
+    var traido = "";
+    if (Salud.traidoEl) {
+      var m = Math.round((Date.now() - new Date(Salud.traidoEl).getTime()) / 60000);
+      if (m >= 0) traido = " Datos traídos " + (m < 2 ? "ahora mismo" : m < 90 ? "hace " + m + " min" : m < 2880 ? "hace " + Math.round(m / 60) + " h" : "hace " + Math.round(m / 1440) + " días") + ".";
+    }
+    out.push("<b>Última actividad recibida:</b> " + U.esc(cuando) + " · " + U.esc(u.nombre || u.tipo || "actividad") +
+      (u.min_mov ? " (" + Math.round(u.min_mov) + " min)" : "") + ". Lo que hayas hecho después todavía no ha llegado." + traido);
+    var SZ = global.SEMANA_ZWIFT, fPlan = null, fInt = null, i;
+    if (SZ && SZ.sesiones) for (i = 0; i < SZ.sesiones.length; i++) if (SZ.sesiones[i].ftp) { fPlan = +SZ.sesiones[i].ftp; break; }
+    for (i = acts.length - 1; i >= 0; i--) if (acts[i].ftp_est) { fInt = +acts[i].ftp_est; break; }
+    if (fPlan && fInt && fPlan !== fInt) {
+      var pc = Math.round(Math.abs(1 - (fPlan / fInt) * (fPlan / fInt)) * 100);
+      out.push("<b>Dos FTP:</b> intervals mide tus sesiones con " + fInt + " W y el plan trabaja con " + fPlan +
+        " W. La misma sesión puntúa aquí un " + pc + " % " + (fInt > fPlan ? "menos" : "más") +
+        " que en el simulador. El plan de arriba ya está convertido, así que previsto y hecho se comparan bien; se quita poniendo " +
+        fPlan + " W en intervals.");
+    }
+    return '<p class="nota-peque" style="margin-top:6px">' + out.join("<br>") + "</p>";
+  }
+
   /* el pase que dio forma a la semana en curso */
   function paseVigente(sem) {
     if (!sem) return null;
@@ -15168,6 +15204,7 @@
       '<span><u class="a"></u>fuera del plan</span>' +
       "<span>margen del 10 %</span></p>";
     h += '<p class="nota-peque" style="margin-top:6px">' + U.esc(P.suelo) + "</p>";
+    h += htmlUltimaActividad();
     /* EL PLANIFICADOR DEL DÍA (7-oct-2026): el balance, la salida y los avisos
        pasan a 2/3 del ancho y el planificador ocupa el 1/3 derecho. En el móvil
        el planificador no se pinta: sale el botón, que lo abre para mirar. */
