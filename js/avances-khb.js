@@ -247,6 +247,13 @@
         d += (i ? "L" : "M") + xa.toFixed(1) + " " + Y(e.y).toFixed(1) + "L" + xb.toFixed(1) + " " + Y(e.y).toFixed(1);
       });
       s.push('<path class="av-linea" d="' + d + '"/>');
+      /* 14-dic-2026 (Carlos: «ese 185 W encima de la línea está mal»). El número
+         grande era el del último PUNTO (la estimación del último día fuerte, 185),
+         pintado encima de la línea del plan (195): parecía que la FTP era 185.
+         Con escalones, el número que se escribe es el de la LÍNEA, al final de
+         ella; los puntos se quedan sin número (lo dan al pasar por encima). */
+      var eU = o.escalones[o.escalones.length - 1];
+      if (eU) s.push('<text class="av-et-pt" text-anchor="end" x="' + (X(x1) - 4).toFixed(1) + '" y="' + (Y(eU.y) - 8).toFixed(1) + '">' + o.fmt(eU.y) + (o.suf || "") + "</text>");
     } else if (pts.length > 1) {
       s.push('<path class="av-linea" d="' + pts.map(function (p, i) {
         return (i ? "L" : "M") + X(p.x).toFixed(1) + " " + Y(p.y).toFixed(1);
@@ -257,7 +264,7 @@
       s.push('<g class="av-pt' + (p.mal ? " av-mal" : "") + '"><circle class="av-hit" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="12"/>' +
         '<circle class="av-dot" cx="' + X(p.x).toFixed(1) + '" cy="' + Y(p.y).toFixed(1) + '" r="4.5"/>' +
         "<title>" + esc(diaCorto(p.f) + " · " + p.et + ": " + o.fmt(p.y) + (o.suf || "")) + "</title></g>" +
-        (ult ? '<text class="av-et-pt" x="' + (X(p.x) + 8).toFixed(1) + '" y="' + (Y(p.y) - 8).toFixed(1) + '">' + o.fmt(p.y) + (o.suf || "") + "</text>" : ""));
+        (ult && !o.escalones ? '<text class="av-et-pt" x="' + (X(p.x) + 8).toFixed(1) + '" y="' + (Y(p.y) - 8).toFixed(1) + '">' + o.fmt(p.y) + (o.suf || "") + "</text>" : ""));
     });
     if (!pts.length && !o.escalones) {
       s.push('<text class="av-vacio" x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle">Sin sesiones analizadas todavía</text>');
