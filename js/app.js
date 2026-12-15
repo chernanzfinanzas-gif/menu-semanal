@@ -1528,6 +1528,24 @@ function saciedadFicha(r, k) {
     return 0.6 * Math.min(1, (nu.p || 0) * 4 / k) + 0.4 * Math.min(1, gr / k / 1.5);
   } catch (e) { return 0; }
 }
+function enEscalera(id) {
+  var c = MOTOR && A.estado.config && A.estado.config.meriendaEscalera;
+  if (!c) return false;
+  return (c.saciantes || []).concat(c.proteicos || [], c.concentrados || []).indexOf(id) >= 0;
+}
+/* LA ESCALERA DE HOY (15-dic-2026). Carlos: «como por la tarde ya habré
+   entrenado, sabré cuántos lotes tocan ese día». El motor mira lo que falta
+   para el objetivo del día (con el entreno ya medido) y propone los bloques:
+   dos saciantes —o proteicos si el día va corto de proteína— y concentrados
+   del tercero en adelante. */
+function escaleraHoy(f) {
+  if (!MOTOR || !A.escaleraMerienda) return [];
+  try {
+    return A.escaleraMerienda(f).map(function (id) {
+      var r = A.receta(id); return { id: id, n: r ? (r.corto || r.n) : id, k: kcalDe(r) };
+    });
+  } catch (e) { return []; }
+}
 function bloquesDe(tm, busca) {
   if (!MOTOR) return { bloques: [], piezas: [], bebidas: [], otras: [] };
   var q = (busca || '').trim().toLowerCase();
@@ -1543,6 +1561,9 @@ function bloquesDe(tm, busca) {
        642 kcal entre los frutos secos al buscar algo de 100 para merendar. */
     if (esRestaurante(r)) return;
     var unaCosa = (r.grupo === 'suelto' && (r.ing || []).length === 1);
+    /* Los bloques de la escalera de merienda (15-dic-2026) van con los de 100
+       aunque lleven varios ingredientes (queso batido con miel y chía…). */
+    if (enEscalera(r.id)) { out.bloques.push(it); return; }
     if (unaCosa && k >= 88 && k <= 122) out.bloques.push(it);
     else if (unaCosa && (k > 122 || (k >= 25 && k < 88))) out.piezas.push(it);
     else out.otras.push(it);
@@ -2816,7 +2837,7 @@ var API = { grupos: function () { return PL().grupos; }, topeSal: topeSal, topeF
                  caprichoAMano: caprichoAMano, caprichosVistos: caprichosVistos, nombreVivo: nombreVivo,
                  hayReal: hayReal, quienDe: quienDe, ponerQuien: ponerQuien, QUIEN: QUIEN, ETIQ_QUIEN: ETIQ_QUIEN,
                  sanearGrupos: sanearGrupos,
-                 platosDe: platosDe, quitadosDe: quitadosDe, anadirA: anadirA,
+                 platosDe: platosDe, quitadosDe: quitadosDe, anadirA: anadirA, escaleraHoy: escaleraHoy,
                  bloquesDe: bloquesDe, fichasRestaurante: fichasRestaurante,
                  estimacionFuera: estimacionFuera, kcalFicha: kcalFicha, quitarPlato: quitarPlato, cuotaToma: cuotaToma,
                  fueraComido: function (f, tm) { try { return !!A.fueraComido(f, tm); } catch (e) { return false; } },
@@ -5487,6 +5508,29 @@ function pintarPicoteo() {
     ch.appendChild(b);
   });
   fl.appendChild(ch); m.appendChild(fl);
+  /* Propuesta de la escalera, arriba y con un solo botón (15-dic-2026). */
+  if (pic.modo === 'bloques' && pic.tm === 'merienda' && !pic.busca) {
+    var esc = P.escaleraHoy(pic.f);
+    var caja = el('div', 'rec');
+    caja.style.cssText = 'display:block;border:1px solid var(--borde,#ccc);border-radius:10px;padding:10px;margin:6px 0';
+    if (!esc.length) {
+      caja.innerHTML = '<div class="n">Hoy no hace falta merienda</div>' +
+        '<div class="m">El día ya está en su objetivo o le faltan menos de 60 kcal.</div>';
+    } else {
+      var tot = esc.reduce(function (a, x) { return a + (x.k || 0); }, 0);
+      caja.innerHTML = '<div class="n">Lo que toca hoy: ' + esc.length + (esc.length === 1 ? ' bloque' : ' bloques') +
+        ' · ' + mil(tot) + ' kcal</div><div class="m">' +
+        esc.map(function (x) { return x.n + ' (' + mil(x.k) + ')'; }).join(' + ') + '</div>';
+      var bp = el('button', 'btng', 'Poner estos');
+      bp.style.marginTop = '8px';
+      bp.onclick = function () {
+        esc.forEach(function (x) { P.anadirA(pic.f, 'merienda', x.id); });
+        pic = null; pintarDia(); pintarPicoteo(); aviso2('Merienda puesta · ' + mil(tot) + ' kcal');
+      };
+      caja.appendChild(bp);
+    }
+    m.appendChild(caja);
+  }
   var lista = el('div', 'modlista'); lista.id = 'piclista'; m.appendChild(lista);
   m.appendChild(el('div', 'modpie', '<span id="picpie"></span>'));
   var cerrar = el('button', 'mini', EQUIS);
