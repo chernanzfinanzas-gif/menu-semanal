@@ -1517,6 +1517,17 @@ function kcalFicha(r) {
   if (!MOTOR) return 0;
   try { return Math.round((A.nutrReceta(r) || {}).k || 0); } catch (e) { return 0; }
 }
+/* Cuánto llena una ficha, de 0 a 1: 60 % la parte de las calorías que es
+   proteína, 40 % los gramos por caloría (1,5 g/kcal o más cuenta entero). */
+function saciedadFicha(r, k) {
+  try {
+    if (!k) return 0;
+    var nu = A.nutrReceta(r) || {}, gr = 0;
+    (r.ing || []).forEach(function (l) { gr += A.gramosLineaCon(l, null, r) || 0; });
+    gr = gr / (r.raciones || 1);
+    return 0.6 * Math.min(1, (nu.p || 0) * 4 / k) + 0.4 * Math.min(1, gr / k / 1.5);
+  } catch (e) { return 0; }
+}
 function bloquesDe(tm, busca) {
   if (!MOTOR) return { bloques: [], piezas: [], bebidas: [], otras: [] };
   var q = (busca || '').trim().toLowerCase();
@@ -1526,7 +1537,7 @@ function bloquesDe(tm, busca) {
     if ((r.tipo || []).indexOf(tm) < 0) return;
     if (q && ((r.corto || '') + ' ' + r.n).toLowerCase().indexOf(q) < 0) return;
     var k = kcalFicha(r);
-    var it = { id: r.id, n: r.corto || r.n, k: k, llevable: !!r.llevable };
+    var it = { id: r.id, n: r.corto || r.n, k: k, llevable: !!r.llevable, sac: saciedadFicha(r, k) };
     if (esBebidaFicha(r)) { out.bebidas.push(it); return; }
     /* Lo de bar no sale aquí: va a la lista de «fuera». Carlos veía un Whopper de
        642 kcal entre los frutos secos al buscar algo de 100 para merendar. */
@@ -1536,8 +1547,12 @@ function bloquesDe(tm, busca) {
     else if (unaCosa && (k > 122 || (k >= 25 && k < 88))) out.piezas.push(it);
     else out.otras.push(it);
   });
+  /* ORDEN POR LO QUE SACIA · 15-dic-2026. Carlos: «mi fallo ha sido meter
+     meriendas muy calóricas para poco volumen y eso no calma el hambre». Arriba
+     lo que llena: mucha proteína por caloría y mucho volumen por caloría. Los
+     frutos secos y la fruta desecada caen solos al final. No se quita nada. */
   ['bloques','piezas','bebidas','otras'].forEach(function (s) {
-    out[s].sort(function (a, b) { return a.n.localeCompare(b.n); });
+    out[s].sort(function (a, b) { return (b.sac - a.sac) || a.n.localeCompare(b.n); });
   });
   return out;
 }
@@ -2014,6 +2029,7 @@ function cadenaObjetivo(f) {
              base: Math.round(A.gastoBase()),
              entreno: e ? e.suben : 0,
              deficit: Math.round(A.deficitDiario()),
+             ajuste: Math.round(((A.estado.perfil || {}).ajusteKcal) || 0),
              objetivo: A.objetivoDelDia(f),
              suelo: A.objetivoEnSuelo ? A.objetivoEnSuelo(f) : false };
   } catch (err) { return null; }
@@ -2097,9 +2113,13 @@ function ejercicioDia(f) {
   var dev = typeof cfg.devolucionEjercicio === 'number' ? cfg.devolucionEjercicio : 0.7;
   var pre = typeof cfg.previsionEjercicio === 'number' ? cfg.previsionEjercicio : 0.5;
   var suben = 0, partes = [];
-  if (kp.real) { suben += kp.real; partes.push(Math.round(kp.real) + ' medidas por el reloj'); }
-  if (kp.previsto) { suben += kp.previsto * pre; partes.push(Math.round(kp.previsto * pre) + ' del plan, todavía por hacer'); }
-  if (kp.apuntado) { suben += kp.apuntado * dev; partes.push(Math.round(kp.apuntado * dev) + ' de lo que añadiste (el ' + Math.round(dev * 100) + ' %)'); }
+  /* 15-dic-2026: cada entreno devuelve según su familia (bici, monte y fuerza
+     la mitad; caminar nada). Los «Dev» los calcula el motor: aquí no se rehace. */
+  var rD = kp.realDev != null ? kp.realDev : kp.real, pD = kp.previstoDev != null ? kp.previstoDev : kp.previsto,
+      aD = kp.apuntadoDev != null ? kp.apuntadoDev : kp.apuntado;
+  if (kp.real) { suben += rD; partes.push(Math.round(rD) + ' de ' + Math.round(kp.real) + ' medidas por el reloj'); }
+  if (kp.previsto) { suben += pD * pre; partes.push(Math.round(pD * pre) + ' del plan, todavía por hacer'); }
+  if (kp.apuntado) { suben += aD * dev; partes.push(Math.round(aD * dev) + ' de lo que añadiste'); }
   var total = 0;
   try { total = Math.round(A.kcalActividad(f) || 0); } catch (e) {}
   return { lista: lista.map(function (x, i) { return { i: i, a: x.a, n: (cat[x.a] || {}).n || x.a, min: x.min, ref: x.ref }; }),
@@ -3245,7 +3265,7 @@ function resumenDia(f) {
   a.innerHTML = '<span class="rot">LO QUE GASTAS</span>' +
     (cad ? '<span class="big">' + mil(cad.gasto) + '<small>kcal</small></span>' +
            '<span class="sub">' + mil(cad.base) + ' de base' +
-           (cad.entreno ? ' + <b>' + mil(cad.entreno) + '</b> de entreno' : '') + '</span>'
+           (cad.entreno ? ' + <b>' + mil(cad.entreno) + '</b> de entreno (la mitad; los paseos no suman)' : '') + '</span>'
          : '<span class="big">—</span><span class="sub">falta tu perfil</span>');
   g.appendChild(a);
 
@@ -3254,7 +3274,8 @@ function resumenDia(f) {
   bq.innerHTML = '<span class="rot">A COMER / PLANIFICADO</span>' +
     '<span class="big">' + mil(obj) + '<small>/ ' + mil(hay) + ' kcal</small></span>' +
     (cad ? '<span class="sub">' + mil(cad.gasto) + ' − ' + mil(cad.deficit) +
-           ' de déficit</span>' : '') +
+           ' de déficit' + (cad.ajuste ? ' (incluye ' + (cad.ajuste < 0 ? '−' : '+') + mil(Math.abs(cad.ajuste)) +
+           ' de la revisión de la báscula)' : '') + '</span>' : '') +
     '<span class="sub est">' + (cl === 'cuadra' ? 'el día cuadra'
       : cl === 'falta' ? 'faltan ' + mil(Math.abs(dif)) + ' kcal por poner'
       : 'sobran ' + mil(Math.abs(dif)) + ' kcal') + '</span>';

@@ -716,6 +716,14 @@
         e.config.fueraEstimado.cena = { k: 1200, sal: 3.0, p: 57, g: 51, h: 123 };
         e.arreglos["2026-12-15-fuera-1200"] = true;
       }
+      if (!e.arreglos["2026-12-15-calculo-nuevo"]) {
+        if (!e.config) e.config = {};
+        e.config.devolucionFamilia = { bici: 0.5, sender: 0.5, caminar: 0, fuerza: 0.5, movilidad: 0, otra: 0.5 };
+        if (!e.perfil) e.perfil = {};
+        if (!e.perfil.ajusteDesde) e.perfil.ajusteDesde = "2027-01-04";
+        e.arreglos["2026-12-15-calculo-nuevo"] = true;
+      }
+      try { if (Almacen.revisarAjuste(e)) escribirEstado(e); } catch (_r) {}
       if (!e.arreglos["2026-10-03-ruta27"]) {
         var l27 = (e.actividad || {})["2026-09-27"];
         if (l27) {
@@ -8165,14 +8173,17 @@
 
     /* Lo que suma cada procedencia, ya descontado lo tapado y lo caducado. */
     kcalPorProcedencia: function (fecha) {
-      var r = { real: 0, previsto: 0, apuntado: 0, tapado: 0, caducado: 0 };
+      var r = { real: 0, previsto: 0, apuntado: 0, tapado: 0, caducado: 0,
+                realDev: 0, previstoDev: 0, apuntadoDev: 0 };
+      var self = this;
       this.entrenoDelDia(fecha).forEach(function (e) {
         if (e.pisada) return;
         if (e.tapada) { r.tapado += e.kcal; return; }
         if (e.caducada) { r.caducado += e.kcal; return; }
-        if (e.clase === "real") r.real += e.kcal;
-        else if (e.clase === "previsto") r.previsto += e.kcal;
-        else r.apuntado += e.kcal;
+        var fd = self.factorFamilia(e.fam);
+        if (e.clase === "real") { r.real += e.kcal; r.realDev += e.kcal * fd; }
+        else if (e.clase === "previsto") { r.previsto += e.kcal; r.previstoDev += e.kcal * fd; }
+        else { r.apuntado += e.kcal; r.apuntadoDev += e.kcal * fd; }
       });
       return r;
     },
@@ -8199,10 +8210,76 @@
       return a ? a.n : x.a;
     },
 
-    /* Déficit diario que sale del ritmo de pérdida elegido (1 kg de grasa ≈ 7.700 kcal). */
+    /* CUÁNTO DEL EJERCICIO SE DEVUELVE PARA COMER, POR FAMILIA · 15-dic-2026
+       Carlos: el ejercicio de más no debe darle más comida. La báscula llevaba
+       diez semanas quieta devolviendo el 100 % de lo medido, y la hora de bici
+       ya está en parte dentro del gasto de base. Decidido: bici, monte, fuerza
+       y lo demás devuelven la MITAD; caminar (los paseos) NADA. */
+    factorFamilia: function (fam) {
+      var t = (this.estado.config || {}).devolucionFamilia;
+      if (!t) t = { bici: 0.5, sender: 0.5, caminar: 0, fuerza: 0.5, movilidad: 0, otra: 0.5 };
+      var v = t[fam];
+      if (typeof v !== "number") v = (typeof t.otra === "number") ? t.otra : 0.5;
+      return v;
+    },
+
+    /* Déficit diario que sale del ritmo de pérdida elegido (1 kg de grasa ≈ 7.700 kcal),
+       más el ajuste que deja la revisión de cada 4 semanas (`perfil.ajusteKcal`:
+       negativo = comer menos). */
     deficitDiario: function () {
       var p = this.estado.perfil || {};
-      return (p.ritmo || 0) * 7700 / 7;
+      return (p.ritmo || 0) * 7700 / 7 - (p.ajusteKcal || 0);
+    },
+
+    /* REVISIÓN AUTOMÁTICA CADA 4 SEMANAS · 15-dic-2026
+       Carlos lo aprobó: la app mira la báscula y corrige sola el objetivo, sin
+       pedirle nada. Compara la media de pesadas de la primera semana del tramo
+       con la de la cuarta (3 semanas de distancia). Si baja menos de 0,3 kg por
+       semana, quita 150 kcal; si baja más de 0,7, devuelve 150. Solo decide si
+       hay al menos 2 pesadas en cada una de esas semanas y 24 de los 28 días
+       con comida y cena apuntadas; si no, lo anota y no toca nada.
+       Topes del ajuste acumulado: −450 y +300. Empieza el 4-ene-2027 (no se
+       mide sobre Navidad). Cada revisión queda en `perfil.ajustes`. */
+    revisarAjuste: function (e) {
+      e = e || this.estado;
+      var p = e.perfil || (e.perfil = {});
+      if (!p.ajusteDesde) return false;
+      function mas(f, n) { var d = new Date(f + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+      function media(a, b) {
+        var v = (e.pesos || []).filter(function (x) { return x.f >= a && x.f < b && x.kg > 0; })
+                               .map(function (x) { return x.kg; });
+        return { n: v.length, m: v.length ? v.reduce(function (s, x) { return s + x; }, 0) / v.length : null };
+      }
+      var hoy = (new Date()).toISOString().slice(0, 10), cambiado = false;
+      var ini = p.ajusteUltima || p.ajusteDesde;
+      while (mas(ini, 28) <= hoy) {
+        var fin = mas(ini, 28);
+        var w1 = media(ini, mas(ini, 7)), w4 = media(mas(ini, 21), fin);
+        var apunt = 0;
+        for (var i = 0; i < 28; i++) {
+          var c = (e.comido || {})[mas(ini, i)];
+          if (c && c.comida && c.comida.length && c.cena && c.cena.length) apunt++;
+        }
+        var reg = { f: fin, desde: ini, apuntados: apunt, cambio: 0 };
+        if (w1.n < 2 || w4.n < 2) reg.motivo = "faltan pesadas";
+        else if (apunt < 24) reg.motivo = "faltan días apuntados (" + apunt + " de 28)";
+        else {
+          var ritmo = (w1.m - w4.m) / 3;
+          reg.ritmo = Math.round(ritmo * 100) / 100;
+          var antes = p.ajusteKcal || 0, nuevo = antes;
+          if (ritmo < 0.3) nuevo = antes - 150;
+          else if (ritmo > 0.7) nuevo = antes + 150;
+          nuevo = Math.max(-450, Math.min(300, nuevo));
+          reg.cambio = nuevo - antes;
+          reg.motivo = reg.cambio < 0 ? "bajas menos de 0,3 kg/semana"
+                     : reg.cambio > 0 ? "bajas más de 0,7 kg/semana" : "ritmo dentro de lo previsto";
+          p.ajusteKcal = nuevo;
+        }
+        p.ajustes = (p.ajustes || []).concat([reg]);
+        p.ajusteUltima = fin;
+        ini = fin; cambiado = true;
+      }
+      return cambiado;
     },
 
     /* Lo que GASTAS ese día: el gasto de estar vivo más el ejercicio.
@@ -8222,7 +8299,8 @@
          que mide un reloj». Aplicárselo a una medida del reloj es descontarle
          un 30% a un dato bueno: una ruta de 900 kcal medidas contaba 630.
          Lo medido cuenta entero; lo estimado, descontado. */
-      return this.gastoBase() + k.real + k.apuntado * dev + k.previsto * pre;
+      /* 15-dic-2026: cada entreno suma según su familia (ver `factorFamilia`). */
+      return this.gastoBase() + k.realDev + k.apuntadoDev * dev + k.previstoDev * pre;
     },
 
     /* Lo que deberías COMER ese día = lo que gastas menos el déficit programado.
