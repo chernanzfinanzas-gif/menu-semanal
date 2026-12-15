@@ -8545,6 +8545,30 @@
         }
       }
 
+      /* 5. CON EL RÉGIMEN, LA CUOTA ES LO PLANIFICADO (15-dic-2026). Carlos: «el
+         día que entreno pones almuerzo 284 / 284 y merienda 0 / 0; merienda
+         tiene previsto si hay exceso de esos 284 con el gasto previsto». Los
+         platos los fija la plantilla, así que cada toma con algo puesto tiene
+         de cuota lo que lleva; la merienda se queda con lo que sobra del día
+         (objetivo − todo lo demás) y, si son menos de 60 kcal, con nada. */
+      var esc = c.meriendaEscalera;
+      if (esc) {
+        var otras = 0;
+        ["desayuno", "almuerzo", "comida", "cena"].forEach(function (t) {
+          if (!activa[t]) { q[t] = 0; return; }
+          if (!fuera[t]) {
+            var kp = 0;
+            try { kp = self.nutrToma(fecha, t, false).k || 0; } catch (eP) { kp = 0; }
+            if (kp > 0) q[t] = kp;
+          }
+          otras += q[t];
+        });
+        if (activa.merienda) {
+          var resto = objetivo - otras;
+          q.merienda = resto >= (esc.minimo || 60) ? resto : 0;
+        }
+      }
+
       Object.keys(q).forEach(function (k) { q[k] = Math.round(q[k]); });
       return q;
     },

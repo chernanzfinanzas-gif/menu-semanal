@@ -1546,6 +1546,11 @@ function escaleraHoy(f) {
     });
   } catch (e) { return []; }
 }
+/* Lo que le falta al DÍA para su objetivo (con el entreno, previsto o hecho). */
+function faltaDia(f) {
+  if (!MOTOR) return null;
+  try { return Math.round((A.objetivoDelDia(f) || 0) - (A.nutrDia(f).k || 0)); } catch (e) { return null; }
+}
 function bloquesDe(tm, busca) {
   if (!MOTOR) return { bloques: [], piezas: [], bebidas: [], otras: [] };
   var q = (busca || '').trim().toLowerCase();
@@ -2837,7 +2842,7 @@ var API = { grupos: function () { return PL().grupos; }, topeSal: topeSal, topeF
                  caprichoAMano: caprichoAMano, caprichosVistos: caprichosVistos, nombreVivo: nombreVivo,
                  hayReal: hayReal, quienDe: quienDe, ponerQuien: ponerQuien, QUIEN: QUIEN, ETIQ_QUIEN: ETIQ_QUIEN,
                  sanearGrupos: sanearGrupos,
-                 platosDe: platosDe, quitadosDe: quitadosDe, anadirA: anadirA, escaleraHoy: escaleraHoy,
+                 platosDe: platosDe, quitadosDe: quitadosDe, anadirA: anadirA, escaleraHoy: escaleraHoy, faltaDia: faltaDia,
                  bloquesDe: bloquesDe, fichasRestaurante: fichasRestaurante,
                  estimacionFuera: estimacionFuera, kcalFicha: kcalFicha, quitarPlato: quitarPlato, cuotaToma: cuotaToma,
                  fueraComido: function (f, tm) { try { return !!A.fueraComido(f, tm); } catch (e) { return false; } },
@@ -5347,7 +5352,9 @@ function tarjetaToma(f, tm) {
                et + ' <b>' + gr + ' g</b>' + (pc == null ? '' : ' \u00b7 ' + pc + ' %') + '</span>';
       }).join('') + '</span>' : '') +
     (P.deMochila(f, tm) ? '<span class="mochila" title="Día de salida: esta toma va en la mochila">de mochila</span>' : '') +
-    ((tm === 'almuerzo' || tm === 'merienda') ? '<span class="peque">solo si entrenas</span>' : '');
+    /* 15-dic-2026: con el régimen ya no son «solo si entrenas». */
+    (tm === 'almuerzo' ? '<span class="peque">batido si entrenas · fruta si no</span>' :
+     tm === 'merienda' ? '<span class="peque">por la tarde, según lo que falte</span>' : '');
   var der = el('div', 'der');
   if (!cerrado) {
     var np = P.pax(f, tm);
@@ -5484,12 +5491,16 @@ function pintarPicoteo() {
   capa.className = 'capa'; capa.innerHTML = '';
   var m = el('div', 'modal');
   var falta = P.cuotaToma(pic.f, pic.tm) - P.kcalToma(pic.f, pic.tm);
+  /* En la merienda manda el DÍA, no la cuota fija de la toma (15-dic-2026):
+     Carlos veía «te faltan 124 kcal» encima de «hoy no hace falta merienda». */
+  var esMer = pic.modo === 'bloques' && pic.tm === 'merienda';
+  if (esMer) { var fd = P.faltaDia(pic.f); if (fd != null) falta = fd; }
   m.appendChild(el('div', 'modcab', '<div style="flex:1"><div class="t">' +
     (pic.modo === 'fuera' ? 'Apuntar lo que comes fuera' : 'Añadir a ' + (pic.tm === 'almuerzo' ? 'el almuerzo' : 'la merienda')) +
     '</div><div class="s">' + (pic.modo === 'fuera'
       ? 'Elige del catálogo de restaurante o de tus propias fichas: lo que apuntes manda sobre la estimación.'
-      : 'Te ' + (falta >= 0 ? 'faltan <b>' + mil(falta) + ' kcal</b>' : 'sobran <b>' + mil(-falta) + ' kcal</b>') +
-        ' para la cuota de esta toma. Ve sumando bloques y para cuando quieras.') +
+      : 'Al día ' + (falta >= 0 ? 'le faltan <b>' + mil(falta) + ' kcal</b>' : 'le sobran <b>' + mil(-falta) + ' kcal</b>') +
+        (esMer ? ' para su objetivo, contando el entreno del día.' : ' para la cuota de esta toma. Ve sumando bloques y para cuando quieras.')) +
     '</div></div>'));
 
   var fl = el('div', 'modfil');
@@ -5514,8 +5525,12 @@ function pintarPicoteo() {
     var caja = el('div', 'rec');
     caja.style.cssText = 'display:block;border:1px solid var(--borde,#ccc);border-radius:10px;padding:10px;margin:6px 0';
     if (!esc.length) {
-      caja.innerHTML = '<div class="n">Hoy no hace falta merienda</div>' +
-        '<div class="m">El día ya está en su objetivo o le faltan menos de 60 kcal.</div>';
+      var fd2 = P.faltaDia(pic.f);
+      caja.innerHTML = '<div class="n">Hoy no toca merienda</div>' +
+        '<div class="m">' + (fd2 != null && fd2 < 0
+          ? 'Con lo que ya hay puesto el día se pasa ' + mil(-fd2) + ' kcal de su objetivo.'
+          : 'Al día le faltan solo ' + mil(fd2 || 0) + ' kcal: no llega a un bloque.') +
+        ' Si tienes hambre, puedes añadir algo de la lista igualmente.</div>';
     } else {
       var tot = esc.reduce(function (a, x) { return a + (x.k || 0); }, 0);
       caja.innerHTML = '<div class="n">Lo que toca hoy: ' + esc.length + (esc.length === 1 ? ' bloque' : ' bloques') +
