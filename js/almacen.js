@@ -716,6 +716,109 @@
         e.config.fueraEstimado.cena = { k: 1200, sal: 3.0, p: 57, g: 51, h: 123 };
         e.arreglos["2026-12-15-fuera-1200"] = true;
       }
+      /* EL PAN PASA AL TOSTADO DE SUSANA (15-dic-2026). Carlos: el panecillo sin
+         sal «es complejo logísticamente... ocupa mucho congelador... un panecillo
+         es muchas calorías, he intentado comer medio pero no soy capaz»;
+         «sacrificaría un poco de sal por tomar lo de Susana». Su fijo de comida
+         y cena pasa a `pan_tostado_carlos_mesa` (3 rebanadas classic Hacendado,
+         137 kcal y 0,62 g de sal; el panecillo eran 208 y 0). Igual que el
+         30-oct: en los días desde mañana sin marcar como comidos se cambia; lo
+         pasado no se toca. El panecillo se queda en el recetario. */
+      if (!e.arreglos["2026-12-15-pan-tostado"]) {
+        if (!e.config) e.config = {};
+        (e.config.fijos || []).forEach(function (f) { if (f.r === "pan_panecillo_mesa") f.r = "pan_tostado_carlos_mesa"; });
+        var hoyPT = Util.hoyISO(), ahoraPT = new Date().toISOString();
+        Object.keys(e.plan || {}).forEach(function (f) {
+          if (f <= hoyPT) return;
+          var d = e.plan[f], cambia = false;
+          if (!d) return;
+          ["comida", "cena"].forEach(function (t) {
+            if (!Array.isArray(d[t])) return;
+            var com = ((e.comido || {})[f] || {})[t] || [];
+            if (com.indexOf("pan_panecillo_mesa") >= 0) return;
+            d[t] = d[t].map(function (id) {
+              if (id !== "pan_panecillo_mesa") return id;
+              cambia = true; return "pan_tostado_carlos_mesa";
+            });
+          });
+          if (d.quitados) Object.keys(d.quitados).forEach(function (t) {
+            d.quitados[t] = d.quitados[t].map(function (id) { return id === "pan_panecillo_mesa" ? "pan_tostado_carlos_mesa" : id; });
+          });
+          if (cambia) { if (!e.selloDia) e.selloDia = {}; e.selloDia[f] = ahoraPT; }
+        });
+        if (!e.recetaVista) e.recetaVista = {};
+        e.recetaVista["pan_tostado_carlos_mesa"] = { v: "ok", f: Util.hoyISO() };
+        e.arreglos["2026-12-15-pan-tostado"] = true;
+      }
+      /* DESAYUNO DE 200 ML Y MENÚ LIGERO (15-dic-2026). Carlos: «el desayuno
+         siempre será café con leche desnatada calcio (200 ml)». El fijo pasa de
+         `des_cafe_leche_carlos` (250 ml, hasta el 15-dic) a
+         `des_cafe_leche_carlos_200` (80 kcal) desde el 16-dic; en los días
+         planificados desde mañana sin marcar como comidos se cambia. Además se
+         dan por vistas las 10 fichas del menú ligero diseñadas con él ese día
+         (4 comidas y 6 cenas, `menu_*`): son suyas, no propuestas mías. */
+      if (!e.arreglos["2026-12-15-desayuno-200-y-menu"]) {
+        if (!e.config) e.config = {};
+        if (!e.config.fijos) e.config.fijos = [];
+        e.config.fijos.forEach(function (f) {
+          if (f.r === "des_cafe_leche_carlos" && !f.hasta) f.hasta = "2026-12-15";
+        });
+        if (!e.config.fijos.some(function (f) { return f.r === "des_cafe_leche_carlos_200"; }))
+          e.config.fijos.push({ r: "des_cafe_leche_carlos_200", tomas: ["desayuno"], desde: "2026-12-16", papel: "desayuno" });
+        var hoyD2 = Util.hoyISO(), ahoraD2 = new Date().toISOString();
+        Object.keys(e.plan || {}).forEach(function (f) {
+          if (f <= hoyD2) return;
+          var d = e.plan[f];
+          if (!d || !Array.isArray(d.desayuno)) return;
+          var com = ((e.comido || {})[f] || {}).desayuno || [];
+          if (com.indexOf("des_cafe_leche_carlos") >= 0) return;
+          var k = d.desayuno.indexOf("des_cafe_leche_carlos");
+          if (k >= 0) { d.desayuno.splice(k, 1, "des_cafe_leche_carlos_200"); if (!e.selloDia) e.selloDia = {}; e.selloDia[f] = ahoraD2; }
+        });
+        if (!e.recetaVista) e.recetaVista = {};
+        ["des_cafe_leche_carlos_200", "menu_entrecot_panaderas", "menu_lomo_tomates", "menu_solomillo_gajos", "menu_pechuga_pina", "menu_caprese", "menu_lubina_cachelos", "menu_lacon_cachelos", "menu_ensalada_mango_cottage", "menu_ensalada_atun_tomate", "menu_tortilla_calabacin_3h"].forEach(function (id) { e.recetaVista[id] = { v: "ok", f: Util.hoyISO() }; });
+        e.arreglos["2026-12-15-desayuno-200-y-menu"] = true;
+      }
+      /* PLAN DE RÉGIMEN (15-dic-2026). Lo decidido con Carlos en el chat del cambio
+         de objetivo:
+         · Almuerzo y merienda existen también los días sin entreno (soloSiEntreno
+           false): el almuerzo es batido si hay entreno y fruta si no; la merienda
+           se compone por la tarde con «Completar» según lo que falte.
+         · Merienda en ESCALERA de bloques de ~100 kcal: los dos primeros
+           saciantes (o proteicos si el día va corto de proteína), del tercero en
+           adelante concentrados.
+         · Plantillas Régimen A y B alternándose desde el lunes 28-dic-2026.
+         · La revisión de la báscula cuenta desde el mismo día. */
+      if (!e.arreglos["2026-12-15-regimen"]) {
+        if (!e.config) e.config = {};
+        if (!e.config.tomasEspeciales) e.config.tomasEspeciales = {};
+        ["almuerzo", "merienda"].forEach(function (tr) {
+          if (!e.config.tomasEspeciales[tr]) e.config.tomasEspeciales[tr] = { comensales: 1 };
+          e.config.tomasEspeciales[tr].soloSiEntreno = false;
+        });
+        e.config.regimen = { inicio: "2026-12-28", plantillas: ["regimen_A", "regimen_B"], semanasVista: 4 };
+        e.config.almuerzoRegimen = { entreno: "bat_evowhey_desnatada",
+          fruta: ["solo_platano_1", "solo_manzana_reineta_1", "solo_pera_1", "solo_mandarina_2"] };
+        e.config.meriendaEscalera = {
+          minimo: 60, maxBloques: 6, umbralProteina: 110,
+          saciantes: ["blq_queso_batido_miel_chia", "blq_flan_mandarina", "blq_leche_prot_cacao",
+                      "blq_activia_frambuesa_chia", "solo_manzana_reineta_1", "solo_pera_1", "blq_queso_crema_kiwi"],
+          proteicos: ["k100_evowhey", "blq_2_flanes", "blq_leche_prot_cacao", "blq_queso_batido_miel_chia"],
+          concentrados: ["k100_almendras", "k100_cacahuetes_sinsal", "k100_mango_deshidratado",
+                         "k100_nueces", "k100_datiles", "k100_chocolate_negro"]
+        };
+        if (!e.perfil) e.perfil = {};
+        if (!e.perfil.ajusteUltima) e.perfil.ajusteDesde = "2026-12-28";
+        if (!e.recetaVista) e.recetaVista = {};
+        ["menu_arroz_tinta", "menu_macarrones_gorgonzola_pollo", "menu_bacalao_setas_panaderas", "menu_tostas_sardinillas", "menu_secreto_berenjena_cherry", "menu_cous_setas_langostinos", "menu_tostas_queso_crema", "menu_albondigas_panaderas", "menu_dorada_gajos", "menu_pasta_carne_picada", "menu_risotto_queso_batido", "blq_queso_batido_miel_chia", "blq_flan_mandarina", "blq_leche_prot_cacao", "blq_activia_frambuesa_chia", "blq_2_flanes", "blq_queso_crema_kiwi"].forEach(function (id) { e.recetaVista[id] = { v: "ok", f: Util.hoyISO() }; });
+        e.arreglos["2026-12-15-regimen"] = true;
+      }
+      try { Almacen.rellenarRegimen(); } catch (_rr) { if (global.console) console.log("rellenarRegimen: " + _rr.message); }
+      if (!e.arreglos["2026-12-15-menu-B"]) {
+        if (!e.recetaVista) e.recetaVista = {};
+        ["menu_ensalada_cherry_pera", "menu_salmon_tomates", "menu_revuelto_boletus", "menu_ensalada_sardinillas_mango", "menu_tostas_guacamole_gambon", "menu_parrillada_cottage_trufa"].forEach(function (id) { e.recetaVista[id] = { v: "ok", f: Util.hoyISO() }; });
+        e.arreglos["2026-12-15-menu-B"] = true;
+      }
       if (!e.arreglos["2026-12-15-calculo-nuevo"]) {
         if (!e.config) e.config = {};
         e.config.devolucionFamilia = { bici: 0.5, sender: 0.5, caminar: 0, fuerza: 0.5, movilidad: 0, otra: 0.5 };
@@ -3600,6 +3703,22 @@
       if (n === porDefecto) delete d.comensales[toma];
       else d.comensales[toma] = n;
       if (!Object.keys(d.comensales).length) delete d.comensales;
+      /* LOS FIJOS DE SUSANA SIGUEN AL NÚMERO (15-dic-2026). Carlos: «arregla lo
+         de Susana los miércoles, o el día que ponga que come 1». Al bajar una
+         toma a 1 se quitan sus fijos (su pan, su café…) salvo lo ya marcado como
+         comido; al volver a 2, `ponerFijos` los repone. Días pasados no se tocan. */
+      if (!this.esPasado(fecha)) {
+        var self = this;
+        if (this.comensales(fecha, toma) < 2) {
+          (this.estado.config.fijos || []).forEach(function (f) {
+            if (!self.esDeOtro(f.r) || !d[toma]) return;
+            var i = d[toma].indexOf(f.r);
+            if (i >= 0 && !self.estaComido(fecha, toma, f.r)) d[toma].splice(i, 1);
+          });
+        } else {
+          this.ponerFijos(fecha);
+        }
+      }
       this.ultimoReajuste = this.reajustarToma(fecha, toma);
       this.guardar("comensales");
     },
@@ -8744,6 +8863,24 @@
         var idx = Util.diasEntre(Util.lunesDe(fecha), fecha);
         molde = p.dias[idx] || p.dias[0];
       }
+      /* CENA FUERA DESDE LA PLANTILLA (15-dic-2026). Carlos: «el día libre que
+         ceno fuera de casa es los viernes». Un día del molde puede traer
+         `fuera: ["cena"]`: esa toma se marca fuera (igual que el botón) si
+         está vacía, y así no se planifica ni entra en la compra. */
+      if (molde && Array.isArray(molde.fuera)) molde.fuera.forEach(function (tf) {
+        if (!(d[tf] || []).length && !self.esFuera(fecha, tf)) self.ponerFuera(fecha, tf, true);
+      });
+      /* COMENSALES DESDE LA PLANTILLA (15-dic-2026). Carlos come solo la comida
+         del día que Susana trabaja (en el régimen, el miércoles). El molde puede
+         traer `comensales: {comida: 1}`; se aplica sólo a una toma vacía y sin
+         número puesto a mano. Si otra semana come solo otro día, basta con poner
+         «1» en esa toma: los fijos de Susana se quitan solos (ponerComensales). */
+      if (molde && molde.comensales) Object.keys(molde.comensales).forEach(function (tc) {
+        if ((d[tc] || []).length) return;
+        if (d.comensales && d.comensales[tc] > 0) return;
+        if (!d.comensales) d.comensales = {};
+        d.comensales[tc] = molde.comensales[tc];
+      });
 
       Util.TOMAS.forEach(function (t) {
         if ((d[t.k] || []).length) return;                 // ya hay algo puesto: no se toca
@@ -8764,6 +8901,11 @@
           return;
         }
 
+        /* Almuerzo del régimen: batido si hay entreno, fruta si no (15-dic-2026). */
+        if (t.k === "almuerzo" && !ficha.ruta && self.estado.config.almuerzoRegimen) {
+          var alR = self.almuerzoRegimen(fecha);
+          if (alR) { d[t.k] = [alR]; puesto++; return; }
+        }
         /* Se come en casa. En día de ruta, el desayuno va a por el más fuerte. */
         if (ficha.ruta && t.k === "desayuno") {
           var fuerte = self.masCalorica("desayuno");
@@ -9200,6 +9342,96 @@
        más dos propios: cuantas menos piezas mejor, y pasarse de la cuota pesa
        más que quedarse corto, porque una merienda se queda corta y no pasa nada.
        `cuantas` es cuántas ideas distintas se devuelven, para poder ofrecerlas. */
+    /* ALMUERZO DEL RÉGIMEN (15-dic-2026). Carlos: «por la mañana batido de
+       proteína con leche con proteína de Mercadona, eso cada día que entrene. Si
+       no entreno almuerzo una pieza de fruta». Entreno = bici o monte del día
+       (real o previsto, que no haya caducado). La fruta rota por fecha. */
+    almuerzoRegimen: function (fecha) {
+      var c = (this.estado.config || {}).almuerzoRegimen;
+      if (!c) return null;
+      var entreno = false;
+      try {
+        entreno = this.entrenoDelDia(fecha).some(function (x) {
+          return !x.caducada && !x.pisada && (x.fam === "bici" || x.fam === "sender");
+        });
+      } catch (e) {}
+      if (entreno && this.receta(c.entreno)) return c.entreno;
+      var fr = (c.fruta || []).filter(function (id) { return !!this.receta(id); }, this);
+      if (!fr.length) return null;
+      var s = Util.diasEntre("2026-01-01", fecha);
+      return fr[((s % fr.length) + fr.length) % fr.length];
+    },
+
+    /* MERIENDA EN ESCALERA (15-dic-2026). Carlos: «que tengan un lote que sea de
+       100 kcal saciante que se ofrezca primero; si hacen falta 200 se añade otro
+       lote de 100 saciante; y si hacen falta 300 se sacan las 100 de un producto
+       calórico que no tenga volumen» — «y lo mismo si hicieran falta 400».
+       Los días cortos de proteína (lo planificado no llega a `umbralProteina`)
+       los dos primeros salen de los proteicos (EvoWhey con agua, 2 flanes…).
+       Se calcula con lo que ya hay en el día: por eso se pide por la tarde, con
+       el entreno medido. Rota por fecha y no repite bloque en el mismo día. */
+    escaleraMerienda: function (fecha) {
+      var c = (this.estado.config || {}).meriendaEscalera;
+      if (!c) return [];
+      var self = this;
+      var nu = this.nutrDia(fecha) || { k: 0, p: 0 };
+      var falta = (this.objetivoDelDia(fecha) || 0) - (nu.k || 0);
+      if (falta < (c.minimo || 60)) return [];
+      /* Redondeo hacia abajo salvo que falten menos de 30 kcal para el siguiente
+         bloque: mejor quedarse un poco corto que pasarse. */
+      var n = Math.min(c.maxBloques || 6, Math.max(1, Math.floor((falta + 30) / 100)));
+      var corto = (nu.p || 0) < (c.umbralProteina || 110);
+      var primeros = (corto ? c.proteicos : c.saciantes) || [];
+      var s = 0;
+      for (var i = 0; i < fecha.length; i++) s = (s * 31 + fecha.charCodeAt(i)) % 100000;
+      var usados = {}, out = [];
+      function coge(lista, k) {
+        for (var j = 0; j < lista.length; j++) {
+          var id = lista[(k + j) % lista.length];
+          if (!usados[id] && self.receta(id)) { usados[id] = true; return id; }
+        }
+        return null;
+      }
+      for (var b = 0; b < n; b++) {
+        var id = coge(b < 2 ? primeros : (c.concentrados || []), s + b);
+        if (id) out.push(id);
+      }
+      return out;
+    },
+
+    /* LAS PLANTILLAS DEL RÉGIMEN SE PONEN SOLAS (15-dic-2026). Carlos: «se
+       empieza ya el 28 de diciembre, ¿se puede poner una plantilla completa en el
+       planificador?». Cada arranque mira las próximas semanas desde el inicio:
+       la que esté VACÍA del todo se rellena con A o B según toque (alternando
+       desde el inicio). Una semana con algo puesto no se toca nunca, y cada
+       semana se hace una sola vez (`regimenRelleno`). */
+    rellenarRegimen: function () {
+      var c = (this.estado.config || {}).regimen;
+      if (!c || !c.plantillas || !c.plantillas.length) return 0;
+      var hoy = Util.hoyISO();
+      var desde = Util.lunesDe(hoy > c.inicio ? hoy : c.inicio);
+      if (!this.estado.regimenRelleno) this.estado.regimenRelleno = {};
+      var hecho = this.estado.regimenRelleno, plan = this.estado.plan || {}, n = 0;
+      var vista = c.semanasVista || 4;
+      for (var w = 0; w < vista + 1; w++) {
+        var lunes = Util.sumarDias(desde, 7 * w);
+        if (Util.diasEntre(hoy, lunes) > 7 * vista) break;
+        if (hecho[lunes]) continue;
+        var vacia = true;
+        for (var i = 0; i < 7 && vacia; i++) {
+          var dd = plan[Util.sumarDias(lunes, i)];
+          if (dd && Util.TOMAS.some(function (t) { return (dd[t.k] || []).length; })) vacia = false;
+        }
+        if (!vacia) { hecho[lunes] = "ya tenía plan"; continue; }
+        var sem = Math.round(Util.diasEntre(c.inicio, lunes) / 7);
+        var pl = c.plantillas[((sem % c.plantillas.length) + c.plantillas.length) % c.plantillas.length];
+        this.rellenarSemana(lunes, pl);
+        hecho[lunes] = pl; n++;
+      }
+      if (n) escribirEstado(this.estado);
+      return n;
+    },
+
     componerMerienda: function (fecha, toma, busco, opc) {
       opc = opc || {};
       var self = this;
@@ -9360,6 +9592,12 @@
       var orden = Util.TOMAS.slice().sort(function (a, b) {
         return (cuotas[b.k] || 0) - (cuotas[a.k] || 0);
       });
+      /* Con la escalera, la merienda va la ÚLTIMA: sus bloques salen de lo que
+         falta cuando todo lo demás ya está puesto (15-dic-2026). */
+      if (this.estado.config.meriendaEscalera) {
+        orden = orden.filter(function (t) { return t.k !== "merienda"; })
+                     .concat(orden.filter(function (t) { return t.k === "merienda"; }));
+      }
 
       /* Los fijos NO cuentan como «la toma ya está puesta»: una comida con el yogur y
          el pan sigue sin tener plato. Antes se daba por llena y el día se quedaba mil
@@ -9372,7 +9610,28 @@
         if (!self.tomaActiva(fecha, t.k)) return;
         var puestosYa = (d[t.k] || []);
         var propios = puestosYa.filter(function (id) { return !esFijo[id]; });
+        /* Almuerzo del régimen: si lo que hay es el batido o una fruta de la
+           rotación y el entreno del día ha cambiado, se cambia (sin tocar lo
+           ya marcado como comido). */
+        var cAl = self.estado.config.almuerzoRegimen;
+        if (t.k === "almuerzo" && cAl && !(pool && ficha.mochila.indexOf("almuerzo") >= 0)) {
+          var quiero = self.almuerzoRegimen(fecha);
+          var delReg = [cAl.entreno].concat(cAl.fruta || []);
+          var comAl = ((self.estado.comido || {})[fecha] || {}).almuerzo || [];
+          if (quiero && propios.length === 1 && delReg.indexOf(propios[0]) >= 0 &&
+              propios[0] !== quiero && comAl.indexOf(propios[0]) < 0) {
+            d[t.k] = puestosYa.map(function (id) { return id === propios[0] ? quiero : id; });
+            puestos++; return;
+          }
+          if (!propios.length && quiero) { d[t.k] = [quiero].concat(puestosYa); puestos++; return; }
+        }
         if (propios.length) return;                        // ya hay plato: no se toca
+        if (t.k === "merienda" && self.estado.config.meriendaEscalera &&
+            !(pool && ficha.mochila.indexOf("merienda") >= 0)) {
+          var esc = self.escaleraMerienda(fecha);
+          if (esc.length) { d[t.k] = esc.concat(puestosYa); puestos++; }
+          return;
+        }
 
         /* lo que los fijos ya ocupan de la cuota de esta toma */
         var yaEnLaToma = 0;

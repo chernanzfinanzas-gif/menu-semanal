@@ -1117,11 +1117,11 @@ function fijosNuevos() {
   var d = fijosDeConfig();
   if (d) return d;
   return {
-    desayuno: { yo: { desayuno: { t: 'r', id: 'des_cafe_leche_carlos', desde: null } },
+    desayuno: { yo: { desayuno: { t: 'r', id: 'des_cafe_leche_carlos_200', desde: null } },
                 ella: { desayuno: { t: 'r', id: 'des_cafe_leche_susana', desde: null } } },
     almuerzo: { yo: {}, ella: {} },
     comida: {
-      yo:   { pan: { t: 'r', id: 'pan_panecillo_mesa', desde: null },
+      yo:   { pan: { t: 'r', id: 'pan_tostado_carlos_mesa', desde: null },
               bebida: { t: 'r', id: 'beb_agua_gas_limon_750', desde: null },
               postre: { t: 'r', id: 'postre_yogur_avena', desde: null } },
       ella: { pan: { t: 'r', id: 'pan_ortiz_mesa', desde: null },
@@ -1130,7 +1130,7 @@ function fijosNuevos() {
     },
     merienda: { yo: {}, ella: {} },
     cena: {
-      yo:   { pan: { t: 'r', id: 'pan_panecillo_mesa', desde: null },
+      yo:   { pan: { t: 'r', id: 'pan_tostado_carlos_mesa', desde: null },
               bebida: { t: 'r', id: 'beb_agua_gas_limon_750', desde: null },
               postre: { t: 'r', id: 'postre_yogur_avena', desde: null } },
       ella: { pan: { t: 'r', id: 'pan_ortiz_mesa', desde: null },
