@@ -3379,7 +3379,20 @@
        descolocar la semana actual». Un bloque que NUNCA estuvo en el reparto
        (clave ausente) se coloca solo; uno que él dejó en la bandeja (null) se
        respeta. Lo colocado no se mueve. */
-    nuevos.forEach(function (x) { mapa[x.id] = diaParaNuevo(sem, mapa, x); });
+    /* SI EL PLAN TRAE SU DÍA, ÉSE ES SU DÍA  ·  15-dic-2026 (v727). Carlos: «hoy
+       ponía rodaje suave de 45 minutos pero la app pone 90» y «me has contado
+       dos veces el ejercicio de hoy». La semana 13 tenía un reparto guardado el
+       domingo con los ids de antes (rod-1…) y la fuerza en la bandeja; como la
+       fuerza sí casaba, las sesiones de la revisión (s13-1…) entraban por aquí
+       como «bloques nuevos» y `diaParaNuevo` las pone DE HOY EN ADELANTE, sin
+       mirar el día que les dio la revisión. Como no se guardaba, cada mañana
+       la del lunes saltaba al día en curso: el martes salían el rodaje de 90'
+       y el suave de 45' juntos, el lunes en «descanso» con su sesión hecha, y
+       el menú contaba las calorías del día dos veces. La propuesta automática
+       ya respetaba `x.dia`; aquí faltaba. */
+    nuevos.forEach(function (x) {
+      mapa[x.id] = (x.dia && !noHabilDe(x.dia)) ? x.dia : diaParaNuevo(sem, mapa, x);
+    });
     /* RED DE SEGURIDAD: si algo quedó guardado en un día que ahora es no hábil,
        se recoloca al vuelo. `ponerNoHabil` ya los mueve y lo guarda, pero esto
        cubre el caso de que el estado llegue descuadrado de otro aparato. */
