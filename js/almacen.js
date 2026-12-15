@@ -383,9 +383,9 @@
           fueraEstimado: {
             desayuno: { k: 320, sal: 1.2, p: 10, g: 12, h: 42 },
             almuerzo: { k: 200, sal: 0.7, p: 5,  g: 9,  h: 24 },
-            comida:   { k: 900, sal: 3.5, p: 40, g: 38, h: 95 },
+            comida:   { k: 1200, sal: 3.5, p: 53, g: 51, h: 127 },
             merienda: { k: 260, sal: 0.8, p: 7,  g: 11, h: 32 },
-            cena:     { k: 800, sal: 3.0, p: 38, g: 34, h: 82 }
+            cena:     { k: 1200, sal: 3.0, p: 57, g: 51, h: 123 }
           },
 
           github: { usuario: "", repo: "", rama: "main", token: "" }
@@ -706,6 +706,16 @@
          planificada del 27-sep, que nunca se hizo. Sólo esa, y sólo si sigue
          sin confirmar y no viene del reloj. */
       if (!e.arreglos) e.arreglos = {};
+      /* ARREGLO DE UNA VEZ (15-dic-2026): Carlos sube la estimación de comer
+         y cenar fuera a 1.200 kcal cada una («es más realista»). La sal se deja
+         como estaba; proteína, grasa e hidratos suben en proporción. */
+      if (!e.arreglos["2026-12-15-fuera-1200"]) {
+        if (!e.config) e.config = {};
+        if (!e.config.fueraEstimado) e.config.fueraEstimado = {};
+        e.config.fueraEstimado.comida = { k: 1200, sal: 3.5, p: 53, g: 51, h: 127 };
+        e.config.fueraEstimado.cena = { k: 1200, sal: 3.0, p: 57, g: 51, h: 123 };
+        e.arreglos["2026-12-15-fuera-1200"] = true;
+      }
       if (!e.arreglos["2026-10-03-ruta27"]) {
         var l27 = (e.actividad || {})["2026-09-27"];
         if (l27) {
@@ -2753,9 +2763,9 @@
         e.config.fueraEstimado = {
           desayuno: { k: 320, sal: 1.2, p: 10, g: 12, h: 42 },
           almuerzo: { k: 200, sal: 0.7, p: 5,  g: 9,  h: 24 },
-          comida:   { k: 900, sal: 3.5, p: 40, g: 38, h: 95 },
+          comida:   { k: 1200, sal: 3.5, p: 53, g: 51, h: 127 },
           merienda: { k: 260, sal: 0.8, p: 7,  g: 11, h: 32 },
-          cena:     { k: 800, sal: 3.0, p: 38, g: 34, h: 82 }
+          cena:     { k: 1200, sal: 3.0, p: 57, g: 51, h: 123 }
         };
         añadidos.push("estimación de lo que se come fuera");
       }
