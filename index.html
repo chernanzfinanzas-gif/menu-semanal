@@ -8,11 +8,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="iconos/icono.svg">
-<link rel="stylesheet" href="css/estilos.css?v=725">
-<link rel="stylesheet" href="css/actividad-khb.css?v=725">
-<link rel="stylesheet" href="css/avances-khb.css?v=725">
-<link rel="stylesheet" href="css/como-voy-khb.css?v=725">
-<link rel="stylesheet" href="css/menu.css?v=725">
+<link rel="stylesheet" href="css/estilos.css?v=726">
+<link rel="stylesheet" href="css/actividad-khb.css?v=726">
+<link rel="stylesheet" href="css/avances-khb.css?v=726">
+<link rel="stylesheet" href="css/como-voy-khb.css?v=726">
+<link rel="stylesheet" href="css/menu.css?v=726">
 </head>
 <body>
 
@@ -205,7 +205,12 @@
             <option value="siguiente">La semana que viene</option>
             <option value="hasta14">De hoy a fin de la semana que viene</option>
             <option value="todo">De hoy a todo lo planificado</option>
+            <option value="fechas">Entre dos fechas</option>
           </select>
+          <div id="compra-fechas" style="margin:2px 0 6px">
+            <label>Desde <input type="date" id="compra-desde"></label>
+            <label style="margin-left:8px">hasta <input type="date" id="compra-hasta"></label>
+          </div>
           <strong id="compra-rango" style="display:inline-block; white-space:nowrap"></strong>
           <div class="nota-peque">Cantidades para <span id="compra-personas"></span>.
             <b>Los días ya pasados nunca entran</b>, ni lo que ya has marcado como comido.</div>
@@ -579,23 +584,23 @@
 </div>
 <div class="toast" id="toast"></div>
 
-<script src="datos/ingredientes.js?v=725"></script>
-<script src="datos/recetas.js?v=725"></script>
-<script src="datos/nuevos.js?v=725"></script>
-<script src="datos/hogar.js?v=725"></script>
-<script src="datos/plantillas.js?v=725"></script>
-<script src="datos/actividades.js?v=725"></script>
-<script src="datos/plan.js?v=725"></script>
-<script src="datos/semana-zwift.js?v=725"></script>
-<script src="datos/compra-recibida.js?v=725"></script>
-<script src="js/util.js?v=725"></script>
-<script src="js/almacen.js?v=725"></script>
-<script src="js/github.js?v=725"></script>
-<script src="js/app.js?v=725"></script>
-<script src="js/grafico-sesion.js?v=725"></script>
-<script src="js/actividad-khb.js?v=725"></script>
-<script src="js/avances-khb.js?v=725"></script>
-<script src="js/como-voy-khb.js?v=725"></script>
-<script src="js/entrenamiento.js?v=725"></script>
+<script src="datos/ingredientes.js?v=726"></script>
+<script src="datos/recetas.js?v=726"></script>
+<script src="datos/nuevos.js?v=726"></script>
+<script src="datos/hogar.js?v=726"></script>
+<script src="datos/plantillas.js?v=726"></script>
+<script src="datos/actividades.js?v=726"></script>
+<script src="datos/plan.js?v=726"></script>
+<script src="datos/semana-zwift.js?v=726"></script>
+<script src="datos/compra-recibida.js?v=726"></script>
+<script src="js/util.js?v=726"></script>
+<script src="js/almacen.js?v=726"></script>
+<script src="js/github.js?v=726"></script>
+<script src="js/app.js?v=726"></script>
+<script src="js/grafico-sesion.js?v=726"></script>
+<script src="js/actividad-khb.js?v=726"></script>
+<script src="js/avances-khb.js?v=726"></script>
+<script src="js/como-voy-khb.js?v=726"></script>
+<script src="js/entrenamiento.js?v=726"></script>
 </body>
 </html>

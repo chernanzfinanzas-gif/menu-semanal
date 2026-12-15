@@ -789,6 +789,15 @@
            adelante concentrados.
          · Plantillas Régimen A y B alternándose desde el lunes 28-dic-2026.
          · La revisión de la báscula cuenta desde el mismo día. */
+      /* LA MAHOU DEJA DE SER «NO DEBE FALTAR» (15-dic-2026). Carlos: «Susana ha
+         decidido no tomar en casa cerveza y saldría siempre». Pasa a «lo pide
+         el menú»; el 7 y el 12 se quedan guardados (ver `ponerModoPedir`). */
+      if (!e.arreglos["2026-12-15-sin-cerveza"]) {
+        (e.ingredientes || []).forEach(function (g) {
+          if (g && g.id === "cerveza") { g.pedir = "menu"; g.editado = true; g.tocado = new Date().toISOString(); }
+        });
+        e.arreglos["2026-12-15-sin-cerveza"] = true;
+      }
       if (!e.arreglos["2026-12-15-regimen"]) {
         if (!e.config) e.config = {};
         if (!e.config.tomasEspeciales) e.config.tomasEspeciales = {};
@@ -10046,7 +10055,32 @@
          domingo de la semana que viene. Ésta acaba en el último día que tenga
          algún plato puesto, y nunca antes que la de «fin de la semana que
          viene», para que no se quede corta en una semana a medio planificar. */
-      todo:     { n: "De hoy a todo lo planificado", desde: "hoy", hasta: "ultimo" }
+      todo:     { n: "De hoy a todo lo planificado", desde: "hoy", hasta: "ultimo" },
+      /* ENTRE DOS FECHAS (15-dic-2026). Carlos: «compra lo necesario desde
+         (fecha) a (fecha), contando el stock y lo planificado hasta la segunda
+         fecha… que no pida cosas durante todo el tiempo que tenemos
+         planificado». Con el régimen hay cuatro semanas puestas y «todo lo
+         planificado» las pedía de golpe. Las fechas viven en
+         `config.compraFechas`; lo de casa lo gastan primero los días anteriores
+         al «desde» (ver `comprometidoTodo` en `generarCompra`). */
+      fechas:   { n: "Entre dos fechas", desde: "elegido", hasta: "elegido" }
+    },
+
+    fechasCompra: function () {
+      var hoy = Util.hoyISO();
+      var cf = (this.estado.config || {}).compraFechas || {};
+      var desde = cf.desde && cf.desde >= hoy ? cf.desde : hoy;
+      var hasta = cf.hasta && cf.hasta >= desde ? cf.hasta : Util.sumarDias(desde, 7);
+      return { desde: desde, hasta: hasta };
+    },
+    ponerFechasCompra: function (desde, hasta) {
+      if (!this.estado.config) this.estado.config = {};
+      var cf = this.estado.config.compraFechas || {};
+      if (desde) cf.desde = desde;
+      if (hasta) cf.hasta = hasta;
+      if (cf.desde && cf.hasta && cf.hasta < cf.desde) cf.hasta = cf.desde;
+      this.estado.config.compraFechas = cf;
+      this.guardar("compraFechas");
     },
 
     /* El último día, de hoy en adelante, con algún plato PUESTO POR ÉL.
@@ -10076,6 +10110,11 @@
     rangoCompra: function (clave) {
       var hoy = Util.hoyISO();
       var lunes = Util.lunesDe(hoy);
+      if (clave === "fechas") {
+        var fc = this.fechasCompra();
+        return { desde: fc.desde, hasta: fc.hasta, dias: Util.diasEntre(fc.desde, fc.hasta) + 1,
+                 n: this.RANGOS_COMPRA.fechas.n };
+      }
       var r = this.RANGOS_COMPRA[clave] || this.RANGOS_COMPRA.resto;
       var desde = r.desde === "hoy" ? hoy : Util.sumarDias(lunes, 7);
       var hasta = r.hasta === "finSemana" ? Util.sumarDias(lunes, 6) : Util.sumarDias(lunes, 13);

@@ -48,7 +48,7 @@
        compra era semanal. Ahora el pedido llega el miercoles y lo que hay en
        casa tiene que durar hasta el siguiente, asi que el rango util es siempre
        el largo. Las otras tres opciones siguen en el desplegable. */
-    cuandoCompra: "todo",
+    cuandoCompra: "fechas",   /* 15-dic-2026: con el régimen, «todo» eran 4 semanas */
     tRuta: null,            // espera antes de repintar al teclear las horas de una ruta
     /* Días pasados que ha desbloqueado a mano para corregir algo. Vive solo en
        memoria: al recargar vuelven a estar cerrados, que es lo que se quiere. */
@@ -9775,6 +9775,12 @@ function pintarTodo() {
     compraActual = datos;
     var pers = Almacen.estado.config.personas || 1;
     $("#compra-cuando").value = UI.cuandoCompra;
+    var cajaF = document.getElementById("compra-fechas");
+    if (cajaF) {
+      cajaF.style.display = UI.cuandoCompra === "fechas" ? "" : "none";
+      $("#compra-desde").value = r.desde; $("#compra-desde").min = Util.hoyISO();
+      $("#compra-hasta").value = r.hasta; $("#compra-hasta").min = r.desde;
+    }
     $("#compra-rango").textContent = Util.etiquetaFecha(r.desde) + " \u2013 " + Util.etiquetaFecha(r.hasta) +
                                      " \u00b7 " + r.dias + (r.dias === 1 ? " d\u00eda" : " d\u00edas");
     $("#compra-personas").textContent = pers === 1 ? "1 persona" : pers + " personas";
@@ -12152,6 +12158,15 @@ function pintarTodo() {
     $("#compra-cuando").addEventListener("change", function (e) {
       UI.cuandoCompra = e.target.value;
       pintarCompra();
+    });
+    ["compra-desde", "compra-hasta"].forEach(function (idF) {
+      var inF = document.getElementById(idF);
+      if (!inF) return;
+      inF.addEventListener("change", function () {
+        if (idF === "compra-desde") Almacen.ponerFechasCompra(inF.value, null);
+        else Almacen.ponerFechasCompra(null, inF.value);
+        pintarCompra();
+      });
     });
     /* HA LLEGADO LA COMPRA.
        Lo normal es que todo lo pedido haya llegado, así que no se repasa nada:
