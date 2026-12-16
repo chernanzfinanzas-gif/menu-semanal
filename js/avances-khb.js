@@ -135,7 +135,8 @@
         if (f >= w.desde && f <= w.hasta && a.esfuerzo != null) { hecha += a.esfuerzo; n++; }
       });
       return { n: w.n, desde: w.desde, hasta: w.hasta, prevista: w.carga, hecha: hecha, act: n,
-               descarga: /DESCARGA/i.test(w.nota || ""), test: /test/i.test(w.nota || ""),
+               /* 16-dic-2026: sólo si la nota EMPIEZA por «descarga». La semana 13 dice «tres semanas y la cuarta de descarga» y salía sombreada como si lo fuera. */
+               descarga: /^\s*DESCARGA/i.test(w.nota || ""), test: /test/i.test(w.nota || ""),
                curso: hoy >= w.desde && hoy <= w.hasta, futura: hoy < w.desde };
     });
   }
@@ -805,6 +806,68 @@
       "En las series, los vatios y el pulso son los de las propias series, sin los 10 segundos de subida. " +
       "En los días a tope, los de la parte principal; los mejores 5, 10 y 20 minutos se buscan en toda la sesión.") : "";
 
+    /* VO2 DE CARRERA (16-dic-2026, v728). Carlos: «me da igual que sea preciso o
+       no, que lo llamemos VO2max o de otra forma, pero que use la carrera y los
+       cinco minutos mejores de la carrera… con la potencia y el peso de la
+       carrera», «contando sólo las carreras» y «puede haber más de una carrera
+       a la semana». Un punto por CARRERA: sus mejores 5 minutos (los da eftp.py,
+       s.eftp.m5) entre el peso de ese día (la última pesada hasta entonces),
+       con la fórmula de siempre para pasar vatios por kilo a consumo de oxígeno:
+       10,8 × W/kg + 7. No es un VO2máx de laboratorio —los 5 minutos salen de
+       dentro de una subida más larga, no de un esfuerzo de 5 a muerte—: es el
+       mismo cálculo cada vez, para seguirlo.
+       QUÉ ES UNA CARRERA: una salida del simulador que no es una sesión KHB con
+       ficha (ni test, ni series, ni rodaje) y en la que el pulso de la segunda
+       mitad de esos 5 minutos llega a 10 pulsaciones del umbral. Un rodar libre
+       suave no llega; una carrera, sí. */
+    var umbVo2 = (EF && EF.actual && EF.actual.umbral) || 158;
+    var pesosVo2 = (o.pesos || []).filter(function (p) { return p && p.f && +p.kg > 30; })
+      .sort(function (p, q) { return p.f < q.f ? -1 : p.f > q.f ? 1 : 0; });
+    var pesoDe = function (f) {
+      var r = null, i;
+      for (i = 0; i < pesosVo2.length; i++) { if (pesosVo2[i].f <= f) r = pesosVo2[i]; else break; }
+      return r || pesosVo2[0] || null;
+    };
+    var carreras = [];
+    (o.sesiones || []).forEach(function (s) {
+      var e = s.eftp, m5 = e && e.m5, d = fechaDe(s.inicio), a = s.analisis || {};
+      if (!m5 || !m5.w || !d) return;
+      var f = iso(d);
+      if (f < inicio) return;
+      if (s.app && s.app !== "simulador") return;
+      if (a.sesion || a.plantilla || a.tipo === "test" || a.tipo === "series" || a.tipo === "base") return;
+      if (!(m5.ppm2 >= umbVo2 - 10)) return;
+      var p = pesoDe(f);
+      if (!p) return;
+      var wkg = m5.w / p.kg;
+      carreras.push({ t: d.getTime(), f: f, ruta: s.ruta ? String(s.ruta).split(" desde ")[0].split(" (")[0] : "Carrera",
+                      w: m5.w, ppm: m5.ppm2, kg: +p.kg, fPeso: p.f, wkg: wkg, v: 10.8 * wkg + 7 });
+    });
+    carreras.sort(function (p, q) { return p.t - q.t; });
+    /* DOS CARRERAS EL MISMO DÍA (pasó el 16-dic): la segunda sale ya cansado y
+       no mide lo mismo. Al gráfico va la mejor de cada día; en la tabla están
+       todas, y la que no entra lo dice. Carreras en días distintos de la misma
+       semana entran las dos. */
+    var mejorDia = {};
+    carreras.forEach(function (c) { if (!mejorDia[c.f] || c.v > mejorDia[c.f].v) mejorDia[c.f] = c; });
+    carreras.forEach(function (c) { c.fuera = mejorDia[c.f] !== c; });
+    var carrG = carreras.filter(function (c) { return !c.fuera; });
+    var cPri = carrG[0], cUlt = carrG[carrG.length - 1];
+    var gVo2 = carreras.length ? tarjeta("VO2 de carrera",
+      "Los mejores 5 minutos de cada carrera y tu peso de ese día, convertidos en un solo número. No es un VO2máx de laboratorio: es siempre la misma cuenta, para seguirla carrera a carrera. Sube si salen más vatios o si pesas menos.",
+      grafico({ titulo: "VO2 de carrera", puntos: carrG.map(function (c) { return { x: c.t, y: c.v, f: c.f, et: c.ruta }; }),
+                dom: dom, semanas: semFondo, fmt: function (v) { return num(v, 1); }, suf: "", rangoMin: 6 }) +
+      tabla(["Carrera", "Mejores 5′", "Pulso al final", "Peso", "W/kg", "VO2 de carrera"],
+            carreras.map(function (c) {
+              return [diaCorto(c.f) + " · " + esc(c.ruta) + (c.fuera ? " (otra carrera del mismo día: no va al gráfico)" : ""), num(c.w, 0) + " W", num(c.ppm, 0),
+                      num(c.kg, 1) + " kg" + (c.fPeso !== c.f ? " (" + diaCorto(c.fPeso) + ")" : ""),
+                      num(c.wkg, 2), num(c.v, 1)]; })) +
+      (carrG.length > 1
+        ? '<p class="av-sub">Del ' + diaCorto(cPri.f) + " al " + diaCorto(cUlt.f) + ": de " + num(cPri.v, 1) + " a " + num(cUlt.v, 1) +
+          " (" + num(cPri.w, 0) + " → " + num(cUlt.w, 0) + " W, " + num(cPri.kg, 1) + " → " + num(cUlt.kg, 1) + " kg).</p>"
+        : '<p class="av-sub">Con una sola carrera todavía no hay tendencia.</p>'),
+      "VO2 de carrera = 10,8 × vatios por kilo + 7 (ml/kg/min). El peso es el de la última pesada hasta el día de la carrera; entre paréntesis, de qué día es si no es el mismo.") : "";
+
     /* FTP: escalones (declarada, luego la del plan cada vez que cambia) y el objetivo */
     var esc0 = ftpD ? [{ x: x0, y: ftpD.w }] : [];
     var ptsFtp;
@@ -851,8 +914,8 @@
        Entrenamiento y Gráficas). `o.partes` dice cuáles y en qué orden; sin
        él, todas, como siempre. */
     var PARTES = { cab: cab, aviso: aviso, rev: gRev, fant: gFant, deriva: gDeriva, ef: gEf, pulso: gPulso, cad: gCad,
-                   fuerte: gFuerte, obj: gObj, carga: gCarga, ftp: gFtp };
-    var orden = o.partes || ["cab", "aviso", "rev", "fant", "deriva", "ef", "pulso", "cad", "fuerte", "obj", "carga", "ftp"];
+                   fuerte: gFuerte, vo2: gVo2, obj: gObj, carga: gCarga, ftp: gFtp };
+    var orden = o.partes || ["cab", "aviso", "rev", "fant", "deriva", "ef", "pulso", "cad", "fuerte", "vo2", "obj", "carga", "ftp"];
     return '<div class="av">' + orden.map(function (k) { return PARTES[k] || ""; }).join("") + "</div>";
   }
 

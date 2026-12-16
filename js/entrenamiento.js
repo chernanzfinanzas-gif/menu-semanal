@@ -7789,6 +7789,8 @@
         sesiones: Rodillo.datos.sesiones || [],
         /* 3-dic-2026: la FTP del plan sale del eFTP (esfuerzos fuertes), no de un test */
         eftp: Rodillo.datos.eftp || null,
+        /* 16-dic-2026: las pesadas, para el «VO2 de carrera» (vatios de 5 minutos por kilo) */
+        pesos: A.estado.pesos || [],
         actividades: (Salud.datos && Salud.datos.actividades) || [],
         todas: actividadesJuntas(),
         curvas: (Curva.datos && Curva.datos.curvas) || null,
@@ -12919,7 +12921,7 @@
           accCv("plan-previsto", "Previsto y conseguido", "La forma prevista y la conseguida, con el semáforo, el sueño y el balance", R_["Previsto y conseguido"], true) +
           accCv("plan-rampa", "La rampa", "Mes a mes; pulsa un mes para ver sus semanas", R_["La rampa"]) +
           accCv("plan-pase", "El pase de la semana", "Carga, cumplimiento, peso y recuperación de la semana, y lo que toca la siguiente", pase) +
-          accCv("plan-series", "Series y días a tope", "Los vatios de las series y los mejores 5, 10 y 20 minutos", av ? cuerpoAvances(["fuerte"]) : "") +
+          accCv("plan-series", "Series, carreras y días a tope", "El VO2 de carrera, los vatios de las series y los mejores 5, 10 y 20 minutos", av ? cuerpoAvances(["vo2", "fuerte"]) : "") +
           accCv("plan-revisiones", "Revisiones", "Lo que pasó cada semana y lo que se decidió", (R_["Revisiones del domingo"] || "") + (av ? cuerpoAvances(["rev"]) : "")) +
           accCv("plan-cumple", "Cómo se va cumpliendo", "La carga hecha contra la prevista y los objetivos de cada sesión", av ? cuerpoAvances(["carga", "obj"]) : "") +
           accCv("plan-construida", "Cómo está construida", "Por qué esta pendiente y con qué ritmos", R_["Cómo está construida"]) +
@@ -12948,7 +12950,7 @@
         }
       }
       if (cvTab === "graficas" && window.AvancesKHB && Rodillo.datos) {
-        h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + cuerpoAvances(["cab", "aviso", "fant", "deriva", "ef", "pulso", "cad", "ftp"]) + "</div>";
+        h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + cuerpoAvances(["cab", "aviso", "fant", "deriva", "ef", "pulso", "cad", "vo2", "ftp"]) + "</div>";
       }
       return h;
     } catch (e) {
