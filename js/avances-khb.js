@@ -510,7 +510,20 @@
     var EF = o.eftp || null, efH = [], efPasos = [], efPts = [];
     if (EF && EF.historia) {
       var visto = {};
-      EF.historia.forEach(function (h) { if (h && h.fecha && h.fecha >= inicio) visto[h.fecha] = h; });
+      /* 16-dic-2026 (Carlos: «y el esfuerzo de FTP me ha puesto el último»). Dos
+         carreras el mismo día dejan dos entradas con la misma fecha (197 y 175)
+         y aquí se quedaba la última. El dato del día es el MEJOR: antes el
+         fiable que el orientativo y, entre iguales, el más alto. La FTP del
+         plan sí es la de la última entrada del día. */
+      EF.historia.forEach(function (h) {
+        if (!h || !h.fecha || h.fecha < inicio) return;
+        var v0 = visto[h.fecha];
+        var mejor = !v0 || (!!h.fiable && !v0.fiable) || (!!h.fiable === !!v0.fiable && (h.eftp || 0) > (v0.eftp || 0));
+        var c = {}, k, base = mejor ? h : v0;
+        for (k in base) if (base.hasOwnProperty(k)) c[k] = base[k];
+        if (h.ftp_plan != null) c.ftp_plan = h.ftp_plan;
+        visto[h.fecha] = c;
+      });
       efH = Object.keys(visto).sort().map(function (k) { return visto[k]; });
       var dentro = false, ultY = null;
       efH.forEach(function (h) {
