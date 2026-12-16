@@ -12950,7 +12950,7 @@
         }
       }
       if (cvTab === "graficas" && window.AvancesKHB && Rodillo.datos) {
-        h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + cuerpoAvances(["cab", "aviso", "fant", "deriva", "ef", "pulso", "cad", "vo2", "ftp"]) + "</div>";
+        h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + /* 16-dic-2026 (Carlos: «¿y esas gráficas no estarían más visibles en Gráficas también?»): las de series, carreras y días a tope, además de en el Plan */ cuerpoAvances(["cab", "aviso", "fant", "deriva", "ef", "pulso", "cad", "fuerte", "vo2", "ftp"]) + "</div>";
       }
       return h;
     } catch (e) {
