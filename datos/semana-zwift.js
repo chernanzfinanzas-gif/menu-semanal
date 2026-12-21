@@ -14,81 +14,17 @@
     "nombre": "Crucero 2 de 3 · Navidad",
     "desde": "2026-12-21",
     "hasta": "2026-12-27",
-    "generado": "2026-12-20",
-    "total": 361,
+    "generado": "2026-12-21",
+    "total": 348,
     "sesiones": [
       {
         "id": "s14-1",
-        "t": "Suave",
-        "min": 45,
-        "pts": 28,
+        "t": "Rodaje de base",
+        "min": 100,
+        "pts": 74,
         "fam": "bici",
         "largo": false,
         "hueco": 1,
-        "ftp": 195,
-        "perfil": [
-          [
-            480,
-            40,
-            64
-          ],
-          [
-            540,
-            64,
-            64
-          ],
-          [
-            60,
-            64,
-            64
-          ],
-          [
-            540,
-            64,
-            64
-          ],
-          [
-            60,
-            64,
-            64
-          ],
-          [
-            540,
-            64,
-            64
-          ],
-          [
-            60,
-            64,
-            64
-          ],
-          [
-            120,
-            64,
-            64
-          ],
-          [
-            300,
-            64,
-            40
-          ]
-        ],
-        "w": 125,
-        "pct": 64,
-        "persigue": "Sumar tiempo en la bici recuperando, sin cansar.",
-        "pulso": "por debajo de 120 ppm",
-        "nota": "Suave por el freno: el domingo amaneciste con el reposo en 53. Sin apretar nada. Si hoy vuelve a estar en 52 o mas, se queda en 30' o no se hace.",
-        "dia": "2026-12-21",
-        "corto": "Bici"
-      },
-      {
-        "id": "s14-2",
-        "t": "Rodaje de base",
-        "min": 90,
-        "pts": 67,
-        "fam": "bici",
-        "largo": false,
-        "hueco": 2,
         "ftp": 195,
         "perfil": [
           [
@@ -192,6 +128,21 @@
             70
           ],
           [
+            60,
+            70,
+            70
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            480,
+            70,
+            70
+          ],
+          [
             300,
             55,
             40
@@ -201,7 +152,81 @@
         "pct": 70,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "el pulso manda hasta 130",
-        "nota": "Liso, en la parte baja de tu Z2 (unos 130-136 W). El jueves 17 a 134 W derivaste un 5,8 %: aqui buscamos que no pase del 5. Si el pulso pasa de 130, baja con el boton -.",
+        "nota": "Hoy, con la VFC recuperada (57). Liso, en la parte baja de tu Z2 (unos 130-136 W). En los primeros 20', si el pulso va mas de 5 por encima de lo normal a estos vatios (mas de 125), bajalo a suave y cortalo en 45'.",
+        "dia": "2026-12-21",
+        "corto": "Bici"
+      },
+      {
+        "id": "s14-2",
+        "t": "Suave",
+        "min": 55,
+        "pts": 34,
+        "fam": "bici",
+        "largo": false,
+        "hueco": 2,
+        "ftp": 195,
+        "perfil": [
+          [
+            480,
+            40,
+            63
+          ],
+          [
+            540,
+            63,
+            63
+          ],
+          [
+            60,
+            63,
+            63
+          ],
+          [
+            540,
+            63,
+            63
+          ],
+          [
+            60,
+            63,
+            63
+          ],
+          [
+            540,
+            63,
+            63
+          ],
+          [
+            60,
+            63,
+            63
+          ],
+          [
+            540,
+            63,
+            63
+          ],
+          [
+            60,
+            63,
+            63
+          ],
+          [
+            120,
+            63,
+            63
+          ],
+          [
+            300,
+            63,
+            40
+          ]
+        ],
+        "w": 123,
+        "pct": 63,
+        "persigue": "Sumar tiempo en la bici recuperando, sin cansar.",
+        "pulso": "por debajo de 120 ppm",
+        "nota": "El dia antes de la carrera: muy suave, sin apretar nada. Solo soltar piernas.",
         "dia": "2026-12-22",
         "corto": "Bici"
       },
@@ -226,8 +251,8 @@
       {
         "id": "s14-4",
         "t": "Rodaje de Nochebuena",
-        "min": 60,
-        "pts": 42,
+        "min": 80,
+        "pts": 56,
         "fam": "bici",
         "largo": false,
         "hueco": 4,
@@ -240,28 +265,13 @@
           ],
           [
             540,
-            69,
-            69
+            68,
+            68
           ],
           [
             60,
-            69,
-            69
-          ],
-          [
-            60,
-            44,
-            44
-          ],
-          [
-            540,
-            69,
-            69
-          ],
-          [
-            60,
-            69,
-            69
+            68,
+            68
           ],
           [
             60,
@@ -270,13 +280,13 @@
           ],
           [
             540,
-            69,
-            69
+            68,
+            68
           ],
           [
             60,
-            69,
-            69
+            68,
+            68
           ],
           [
             60,
@@ -285,13 +295,13 @@
           ],
           [
             540,
-            69,
-            69
+            68,
+            68
           ],
           [
             60,
-            69,
-            69
+            68,
+            68
           ],
           [
             60,
@@ -299,9 +309,44 @@
             44
           ],
           [
+            540,
+            68,
+            68
+          ],
+          [
             60,
-            69,
-            69
+            68,
+            68
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            68,
+            68
+          ],
+          [
+            60,
+            68,
+            68
+          ],
+          [
+            60,
+            44,
+            44
+          ],
+          [
+            540,
+            68,
+            68
+          ],
+          [
+            60,
+            68,
+            68
           ],
           [
             300,
@@ -309,116 +354,22 @@
             40
           ]
         ],
-        "w": 135,
-        "pct": 69,
+        "w": 133,
+        "pct": 68,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "el pulso manda hasta 128",
-        "nota": "Por la mañana, antes de Nochebuena. Comodo, de soltar la carrera de ayer.",
+        "nota": "Por la mañana, antes de Nochebuena. Comodo, de soltar la carrera de ayer. Lleva 20' mas porque el 25 y el 26 son libres.",
         "dia": "2026-12-24",
         "corto": "Bici"
       },
       {
         "id": "s14-5",
-        "t": "Rodaje del sabado",
-        "min": 60,
-        "pts": 40,
-        "fam": "bici",
-        "largo": false,
-        "hueco": 5,
-        "ftp": 195,
-        "perfil": [
-          [
-            600,
-            45,
-            62
-          ],
-          [
-            540,
-            67,
-            67
-          ],
-          [
-            60,
-            67,
-            67
-          ],
-          [
-            60,
-            44,
-            44
-          ],
-          [
-            540,
-            67,
-            67
-          ],
-          [
-            60,
-            67,
-            67
-          ],
-          [
-            60,
-            44,
-            44
-          ],
-          [
-            540,
-            67,
-            67
-          ],
-          [
-            60,
-            67,
-            67
-          ],
-          [
-            60,
-            44,
-            44
-          ],
-          [
-            540,
-            67,
-            67
-          ],
-          [
-            60,
-            67,
-            67
-          ],
-          [
-            60,
-            44,
-            44
-          ],
-          [
-            60,
-            67,
-            67
-          ],
-          [
-            300,
-            55,
-            40
-          ]
-        ],
-        "w": 131,
-        "pct": 67,
-        "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
-        "pulso": "el pulso manda hasta 128",
-        "nota": "El dia despues de Navidad, comodo y corto: mañana es el largo. Si la cena del 25 te ha dejado el reposo en 52 o mas, hazlo de 45' muy suave.",
-        "dia": "2026-12-26",
-        "corto": "Bici"
-      },
-      {
-        "id": "s14-6",
         "t": "Largo variado",
         "min": 150,
         "pts": 109,
         "fam": "bici",
         "largo": true,
-        "hueco": 6,
+        "hueco": 5,
         "ftp": 195,
         "perfil": [
           [
@@ -566,7 +517,7 @@
         "pct": 66,
         "persigue": "La base de las dos horas, variada: la deriva se mide entre los dos bloques de control.",
         "pulso": "por debajo de 135 ppm",
-        "nota": "El largo variado que esta pendiente desde la semana 13: bloques distintos, minutos a 100 y a 70 rpm, unos minutos fuertes en el centro y dos bloques de control iguales; la deriva se mide entre los dos controles. No pases de 150'. Bebe cada 15'. Si llegas muy cansado, cortalo tras el segundo control.",
+        "nota": "Tras dos dias libres (25 y 26). El largo variado que esta pendiente desde la semana 13: bloques distintos, minutos a 100 y a 70 rpm, unos minutos fuertes en el centro y dos bloques de control iguales; la deriva se mide entre los dos controles. No pases de 150'. Bebe cada 15'. Si llegas muy cansado, cortalo tras el segundo control.",
         "dia": "2026-12-27",
         "corto": "Larga"
       }
