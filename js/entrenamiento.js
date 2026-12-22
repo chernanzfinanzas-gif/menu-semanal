@@ -3761,6 +3761,8 @@
           p.desn = (p.desn || 0) + (a.desn || 0);
           p.esf += a.esf;
           p.trozos = (p.trozos || 1) + 1;
+          /* 22-dic-2026: los nombres de todos los trozos, para decirlo en la ficha del día */
+          if (a.nombre && p.nombres.indexOf(a.nombre) < 0) p.nombres.push(a.nombre);
         }
         p.fin = Math.max(p.fin, a.fin === null ? p.fin : a.fin);
         /* si uno de los trozos lleva el nombre del plan, manda ése */
@@ -3769,7 +3771,7 @@
       }
       out.push({ min: a.min, minTot: a.minTot, esf: a.esf, nombre: a.nombre, id: a.id || null,
                  pulso: a.pulso || null, desn: a.desn || 0,
-                 ms: a.ms, fin: a.fin, fam: a.fam, trozos: 1, dobles: 0 });
+                 ms: a.ms, fin: a.fin, fam: a.fam, trozos: 1, dobles: 0, nombres: a.nombre ? [a.nombre] : [] });
     });
     return out;
   }
@@ -15353,7 +15355,14 @@
         ayuda = "La habías marcado como no hecha, pero después el reloj midió " + tarde.min +
           " min de «" + tarde.nombre + "». Cuenta como hecha.";
       } else if (porElReloj) {
-        ayuda = "El reloj midió " + reloj.min + " min de «" + reloj.nombre + "». Si no la hiciste, desmárcala y se queda desmarcada.";
+        /* 22-dic-2026 (Carlos, tras dos carreras seguidas: «no ha contado la app en mi plan, pero sí está en la aportación
+           de calorías al menú»). Sí las contaba —dos actividades de la misma familia con menos de una hora entre ellas son
+           UNA para el plan, y su carga se suma—, pero la línea sólo nombraba la primera y parecía que la otra faltaba. */
+        var variasA = reloj.trozos > 1 && reloj.nombres && reloj.nombres.length > 1;
+        ayuda = "El reloj midió " + Math.round(reloj.min) + " min " +
+          (variasA ? "en " + reloj.trozos + " actividades seguidas («" + reloj.nombres.join("» y «") + "»): cuentan juntas como esta sesión."
+                   : "de «" + reloj.nombre + "».") +
+          " Si no la hiciste, desmárcala y se queda desmarcada.";
       } else if (v === "no") {
         ayuda = "La has marcado como no hecha.";
       } else if (v === true) {
