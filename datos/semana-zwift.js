@@ -14,7 +14,7 @@
     "nombre": "Crucero 2 de 3 · Navidad",
     "desde": "2026-12-21",
     "hasta": "2026-12-27",
-    "generado": "2026-12-21",
+    "generado": "2026-12-22",
     "total": 348,
     "sesiones": [
       {
@@ -158,12 +158,30 @@
       },
       {
         "id": "s14-2",
+        "t": "Carrera Amateur · Los Sanleonardos",
+        "min": 60,
+        "pts": 75,
+        "fam": "bici",
+        "largo": false,
+        "hueco": 2,
+        "ftp": 195,
+        "perfil": [],
+        "w": null,
+        "pct": null,
+        "persigue": "La carrera de la semana: sustituye a la sesión de intensidad o a la larga, y si llegas a tope a tu umbral te recalibra el FTP.",
+        "pulso": "a tope en la subida: si el pulso de tus 5 minutos mas duros llega a 155, calibra",
+        "nota": "La carrera de la semana. Los Sanleonardos desde Valsain (10 km, 330 m, rampas del 11 %): unos 30' de subida, mas que los 17 de Quebrantaherraduras, asi que tus 20' saldran enteros de subida. Calienta 10'. Sal a 195-200 W y aguanta parejo. Si fuiste a tope, el FTP sale del 95 % de tus mejores 20'; si no, no baja. Reposo en 52 o mas: a ritmo.",
+        "dia": "2026-12-22",
+        "corto": "🏁 Carrera"
+      },
+      {
+        "id": "s14-3",
         "t": "Suave",
         "min": 55,
         "pts": 34,
         "fam": "bici",
         "largo": false,
-        "hueco": 2,
+        "hueco": 3,
         "ftp": 195,
         "perfil": [
           [
@@ -226,27 +244,9 @@
         "pct": 63,
         "persigue": "Sumar tiempo en la bici recuperando, sin cansar.",
         "pulso": "por debajo de 120 ppm",
-        "nota": "El dia antes de la carrera: muy suave, sin apretar nada. Solo soltar piernas.",
-        "dia": "2026-12-22",
-        "corto": "Bici"
-      },
-      {
-        "id": "s14-3",
-        "t": "Carrera Amateur · Los Sanleonardos",
-        "min": 60,
-        "pts": 75,
-        "fam": "bici",
-        "largo": false,
-        "hueco": 3,
-        "ftp": 195,
-        "perfil": [],
-        "w": null,
-        "pct": null,
-        "persigue": "La carrera de la semana: sustituye a la sesión de intensidad o a la larga, y si llegas a tope a tu umbral te recalibra el FTP.",
-        "pulso": "a tope en la subida: si el pulso de tus 5 minutos mas duros llega a 155, calibra",
-        "nota": "La carrera de la semana. Los Sanleonardos desde Valsain (10 km, 330 m, rampas del 11 %): unos 30' de subida, mas que los 17 de Quebrantaherraduras, asi que tus 20' saldran enteros de subida. Calienta 10'. Sal a 195-200 W y aguanta parejo. Si fuiste a tope, el FTP sale del 95 % de tus mejores 20'; si no, no baja. Reposo en 52 o mas: a ritmo.",
+        "nota": "El dia despues de la carrera: muy suave, sin apretar nada. Solo soltar piernas.",
         "dia": "2026-12-23",
-        "corto": "🏁 Carrera"
+        "corto": "Bici"
       },
       {
         "id": "s14-4",
