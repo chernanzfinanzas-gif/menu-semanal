@@ -182,7 +182,7 @@
         "fam": "bici",
         "largo": false,
         "hueco": 3,
-        "ftp": 195,
+        "ftp": 207,
         "perfil": [
           [
             480,
@@ -240,7 +240,7 @@
             40
           ]
         ],
-        "w": 123,
+        "w": 130,
         "pct": 63,
         "persigue": "Sumar tiempo en la bici recuperando, sin cansar.",
         "pulso": "por debajo de 120 ppm",
@@ -256,7 +256,7 @@
         "fam": "bici",
         "largo": false,
         "hueco": 4,
-        "ftp": 195,
+        "ftp": 207,
         "perfil": [
           [
             600,
@@ -354,7 +354,7 @@
             40
           ]
         ],
-        "w": 133,
+        "w": 141,
         "pct": 68,
         "persigue": "Base aeróbica: que el corazón haga menos esfuerzo por cada vatio.",
         "pulso": "el pulso manda hasta 128",
@@ -370,7 +370,7 @@
         "fam": "bici",
         "largo": true,
         "hueco": 5,
-        "ftp": 195,
+        "ftp": 207,
         "perfil": [
           [
             600,
@@ -513,7 +513,7 @@
             40
           ]
         ],
-        "w": 129,
+        "w": 137,
         "pct": 66,
         "persigue": "La base de las dos horas, variada: la deriva se mide entre los dos bloques de control.",
         "pulso": "por debajo de 135 ppm",

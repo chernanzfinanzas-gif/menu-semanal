@@ -9718,7 +9718,7 @@
     out.push("<b>Última actividad recibida:</b> " + U.esc(cuando) + " · " + U.esc(u.nombre || u.tipo || "actividad") +
       (u.min_mov ? " (" + Math.round(u.min_mov) + " min)" : "") + ". Lo que hayas hecho después todavía no ha llegado." + traido);
     var SZ = global.SEMANA_ZWIFT, fPlan = null, fInt = null, i;
-    if (SZ && SZ.sesiones) for (i = 0; i < SZ.sesiones.length; i++) if (SZ.sesiones[i].ftp) { fPlan = +SZ.sesiones[i].ftp; break; }
+    if (SZ && SZ.sesiones) for (i = SZ.sesiones.length - 1; i >= 0; i--) if (SZ.sesiones[i].ftp) { fPlan = +ftpDeFicha(SZ.sesiones[i]); break; }
     for (i = acts.length - 1; i >= 0; i--) if (acts[i].ftp_est) { fInt = +acts[i].ftp_est; break; }
     if (fPlan && fInt && fPlan !== fInt) {
       var pc = Math.round(Math.abs(1 - (fPlan / fInt) * (fPlan / fInt)) * 100);
@@ -11507,6 +11507,19 @@
      después. El perfil viaja en datos/semana-zwift.js, que escribe el mismo
      script que monta los .zwo: lo que se dibuja es exactamente el fichero que
      va a pedalear. Sólo vale para la semana en curso. */
+  /* EL FTP DE LA FICHA  ·  v732, 23-dic-2026. La carrera del 22-dic subió el FTP
+     del plan de 195 a 207 a mitad de semana y las fichas seguían con 195. Las
+     sesiones van en % del FTP: el entreno es el mismo y solo cambian los vatios
+     que se enseñan. El FTP de cada día llega en rodillo.json; el día de la ficha
+     manda: las de antes del cambio se quedan con el suyo. Devuelve el FTP que
+     toca, o el de la ficha si no hay dato. */
+  function ftpDeFicha(z) {
+    var ef = Rodillo.datos && Rodillo.datos.eftp, H = (ef && ef.historia) || [], v = null, i;
+    if (!z || !z.ftp || !H.length || !z.dia) return z && z.ftp;
+    for (i = 0; i < H.length; i++) if (H[i].ftp_plan && String(H[i].fecha) <= z.dia) v = +H[i].ftp_plan;
+    return v || +z.ftp;
+  }
+
   function zwiftDeSesion(s, dia) {
     var SZ = global.SEMANA_ZWIFT;
     if (!SZ || !SZ.sesiones || !s) return null;
@@ -11525,11 +11538,14 @@
     var caja = document.getElementById("modal-caja"), modal = document.getElementById("modal");
     if (!z || !caja || !modal) return;
     var gs = global.GraficoSesion;
+    var fz = ftpDeFicha(z), wz = (z.w && z.pct && fz !== z.ftp) ? Math.round(z.pct * fz / 100) : z.w;
     var h = "<header><h2>" + U.esc(z.t) + "</h2>" +
       '<button class="cerrar" type="button" data-cerrar-guia="1" aria-label="Cerrar">\u00d7</button></header>';
     h += '<div class="sal-cuenta"><b>' + z.min + " min</b> \u00b7 " + z.pts + " puntos" +
-      (z.w ? " \u00b7 " + z.w + " W (" + z.pct + " % de " + z.ftp + ")" : "") + "</div>";
-    if (gs) h += '<div class="prev-graf">' + gs.svg({ perfil: z.perfil, ftp: z.ftp, titulo: z.t }) + "</div>";
+      (wz ? " \u00b7 " + wz + " W (" + z.pct + " % de " + fz + ")" : "") + "</div>";
+    if (fz !== z.ftp) h += '<p class="nota-peque">Tu FTP ha pasado de ' + z.ftp + " a " + fz +
+      " W desde que se escribió esta ficha. El entreno es el mismo; los vatios de aquí ya van con " + fz + ".</p>";
+    if (gs) h += '<div class="prev-graf">' + gs.svg({ perfil: z.perfil, ftp: fz, titulo: z.t }) + "</div>";
     if (z.persigue) h += '<p class="nota-peque">' + U.esc(z.persigue) + "</p>";
     if (z.pulso) h += '<div class="ses-reglas"><b>El pulso</b> ' + U.esc(z.pulso) + "</div>";
     if (z.nota) h += '<div class="ent-fallos">' + U.esc(z.nota) + "</div>";
