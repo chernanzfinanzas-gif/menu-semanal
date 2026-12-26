@@ -17811,6 +17811,25 @@
       }, 500);
     });
   } };
+  /* P128 · 26-dic-2026: las gráficas de Mis Avances, para la pestaña «Rendimiento» de la ficha del simulador. Se llama a
+     `cuerpoAvances()` —lo mismo que pinta la pestaña— con la grabadora de avances-khb.js puesta, y se devuelve lo grabado. */
+  global.KHB_API.v = 3;
+  global.KHB_API.rendimiento = function (alTerminar) {
+    var hecho = false, dar = function () {
+      if (hecho) return; hecho = true;
+      var r = { v: 1, dia: U.hoyISO(), rodillo: Rodillo.estado, sesiones: ((Rodillo.datos && Rodillo.datos.sesiones) || []).length, tarjetas: [] };
+      try {
+        if (global.AvancesKHB && global.AvancesKHB.grabar && Rodillo.datos) r.tarjetas = global.AvancesKHB.grabar(function () { cuerpoAvances(); });
+      } catch (e) { r.error = String(e); }
+      try { alTerminar(r); } catch (e2) {}
+    };
+    CacheGrande.alListo(function () {
+      try { if (!Salud.datos) Salud.deCache(); } catch (e) {}
+      var faltan = 4, pieza = function () { if (--faltan <= 0) dar(); };
+      [Rodillo, Revisiones, ActHistorico, Curva].forEach(function (X) { try { if (X.datos) pieza(); else X.cargar(pieza); } catch (e) { pieza(); } });
+      setTimeout(dar, 12000);                                  /* 12 s como mucho: se contesta con lo que haya */
+    });
+  };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar);
   else arrancar();
 

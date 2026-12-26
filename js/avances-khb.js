@@ -43,6 +43,11 @@
 (function (global) {
   "use strict";
 
+  /* 26-dic-2026: cuando la ficha del simulador pregunta (KHB_API.rendimiento, en entrenamiento.js), `grafico` y `tarjeta`
+     apuntan aquí lo que pintan: los mismos puntos, líneas y textos, como datos. No se calcula nada distinto. */
+  var REC_AV = null;
+  function sinEtq(t) { return String(t == null ? "" : t).replace(/<[^>]*>/g, "").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/\s+/g, " ").trim(); }
+
   /* El objetivo lo fijó Carlos (plan-zwift, 28-sep-2026): 280 W con 75-80 kg. */
   var FTP_OBJETIVO = 280;
   var MES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
@@ -164,6 +169,17 @@
     /* baja · 10-oct-2026: sin puntos el dibujo salía con NaN por todas partes */
     var pts = (o.puntos || []).filter(function (p) { return p && p.y != null && isFinite(p.y) && isFinite(p.x); });
     o.puntos = pts;
+    if (REC_AV) {
+      var dec = 0; try { var mu = String(o.fmt ? o.fmt(1.23456) : "1").match(/[.,](\d+)/); dec = mu ? mu[1].length : 0; } catch (eD) {}
+      REC_AV.g.push({ t: sinEtq(o.titulo), dom: o.dom || null, suf: o.suf || "", dec: dec,
+        p: pts.map(function (p) { return [p.x, Math.round(p.y * 1000) / 1000, p.f || "", sinEtq(p.et || ""), p.mal ? 1 : 0]; }),
+        um: o.umbral ? { y: o.umbral.y, et: sinEtq(o.umbral.et) } : null, ref: o.ref ? { y: o.ref.y, et: sinEtq(o.ref.et) } : null,
+        esc: (o.escalones || []).map(function (e) { return [e.x, e.y]; }),
+        meta: (o.meta || []).map(function (e) { return [e.x, e.y]; }), metaEt: sinEtq(o.metaEt || ""),
+        banda: o.banda ? [o.banda[0], o.banda[1], sinEtq(o.banda[2])] : null, minY: o.minY != null ? o.minY : null, maxY: o.maxY != null ? o.maxY : null, rangoMin: o.rangoMin || null,
+        sem: (o.semanas || []).filter(function (w) { return w && (w.descarga || w.test) && w.desde && w.hasta; })
+                               .map(function (w) { return [msDe(w.desde), msDe(w.hasta) + DIA, w.test && w.descarga ? "descarga · test" : w.test ? "test" : "descarga"]; }) });
+    }
     var ys = pts.map(function (p) { return p.y; });
     if (o.umbral) ys.push(o.umbral.y);
     if (o.ref) ys.push(o.ref.y);
@@ -281,6 +297,7 @@
   }
 
   function tarjeta(titulo, sub, cuerpo, pie) {
+    if (REC_AV) { REC_AV.c.push({ t: sinEtq(titulo), sub: sinEtq(sub), pie: sinEtq(pie), g: REC_AV.g }); REC_AV.g = []; }
     return '<section class="av-tarjeta"><h3>' + titulo + "</h3>" +
       (sub ? '<p class="av-sub">' + sub + "</p>" : "") + cuerpo +
       (pie ? '<p class="av-pie">' + pie + "</p>" : "") + "</section>";
@@ -1108,5 +1125,6 @@
     });
   }
 
-  global.AvancesKHB = { html: html, _md: md2html, _revisiones: htmlRevisiones, _referencia: referencia, _sesiones: sesionesDelPlan, FANTASMA: FANTASMA };
+  global.AvancesKHB = { grabar: function (f) { REC_AV = { g: [], c: [] }; var r; try { f(); } catch (e) {} r = REC_AV.c; REC_AV = null; return r; },
+    html: html, _md: md2html, _revisiones: htmlRevisiones, _referencia: referencia, _sesiones: sesionesDelPlan, FANTASMA: FANTASMA };
 })(this);
