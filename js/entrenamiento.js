@@ -11,6 +11,7 @@
   "use strict";
 
   var U = global.Util, A = global.Almacen, P = global.DATOS_PLAN;
+  var REC_API = null;   /* 26-dic-2026: cuando KHB_API pregunta, `tarjeta` apunta aquí lo que pinta (ver el final del fichero) */
   var DIA_LARGO = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
   /* el icono de «ver histórico», que abre la gráfica emergente */
   var ICONO_GRAF = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" ' +
@@ -11812,6 +11813,7 @@
         (tt.n && tt.estado !== "nada" ? " · " + tt.n + (tt.n === 1 ? " medida" : " medidas") : "") +
         (tt.farmaco ? " · puede ser el corticoide" : "");
     }
+    if (REC_API) REC_API.push({ n: nombre, v: (valor === null || valor === undefined) ? null : String(valor), c: contra || "", k: clave || "", e: est, t: etiqueta, col: (tt && tt.color) || "" });
     return "<" + (abre ? 'button type="button" data-historia="' + clave + '"' : "div") +
       ' class="ent-estim con-tend est-tarj t-' + est + (abre ? " pulsable" : "") + '">' +
       '<div class="est-cab"><span class="est-txt"><b>' + U.esc(nombre) + "</b>" +
@@ -17738,6 +17740,77 @@
     } catch (e) { console.warn("pase tras sincronizar:", e); }
   });
 
+  /* ==================== LA APP CONTESTA AL SIMULADOR  ·  26-dic-2026 ====================
+     Carlos: «quiero que esté en el simulador el hub de entrenamiento, que llegue al simulador
+     información de la app a mi ficha... como Mi estado físico».
+     La ficha del simulador carga esta app por detrás (un marco que no se ve) y llama a
+     KHB_API.hoy(). Aquí NO se calcula nada nuevo: se llama a las mismas funciones que pintan
+     Mi estado y El Plan (htmlMiEstado, estadoSemaforo, semanaDe, cargaSemana), para que el
+     número sea el mismo en los dos sitios. Lo que devuelve son datos, no HTML. */
+  global.KHB_API = { v: 2, hoy: function (alTerminar) {
+    function dar() {
+      var dia = U.hoyISO(), sem = null;
+      var r = { v: 1, dia: dia, salud: Salud.estado, traido: Salud.traidoEl || null, motivo: Salud.motivo || "" };
+      try { sem = semanaDe(dia); } catch (e1) { r.errorSemana = String(e1); }
+      try { REC_API = []; htmlMiEstado(dia, sem); r.estado = REC_API; } catch (e2) { r.errorEstado = String(e2); }
+      REC_API = null;
+      /* P127 (Carlos: «¿estas gráficas de estado guardan histórico? ¿se puede ver la evolución?»): cada medida lleva su serie,
+         la misma de su ventana de historia (defHistoria(clave).serie()), hasta 800 días, con su unidad y su objetivo si lo tiene */
+      try {
+        (r.estado || []).forEach(function (x) {
+          if (!x.k) return;
+          try {
+            var d = defHistoria(x.k);
+            if (!d) return;
+            x.u = d.u || "";
+            x.s = serieDe(x.k, 800).filter(function (p) { return p && p.f && typeof p.v === "number" && p.v === p.v; })
+                                   .map(function (p) { return [p.f, Math.round(p.v * 100) / 100]; });
+            if (typeof d.objetivo === "number") { x.obj = d.objetivo; x.etq = d.etqObj || ""; }
+            if (d.media) x.med = d.media;                      /* la app dibuja el dato del día fino y su media de N días gruesa */
+            if (d.conFranja && d.noches) {                     /* VFC: la serie ya es la media de 7 noches; las noches sueltas van aparte */
+              x.med = -1;
+              x.r = d.noches({ desde: U.sumarDias(dia, -800), hasta: dia })
+                     .filter(function (p) { return p && p.f && typeof p.v === "number" && p.v === p.v; })
+                     .map(function (p) { return [p.f, Math.round(p.v * 100) / 100]; });
+            }
+            var pie = (typeof d.pie === "function") ? d.pie(true) : d.pie;
+            if (pie) x.pie = String(pie).slice(0, 420);
+          } catch (eS) {}
+        });
+      } catch (eSS) { r.errorSeries = String(eSS); }
+      try {
+        var s = estadoSemaforo(dia);
+        r.semaforo = s ? { id: s.id, nombre: s.nombre, dice: s.dice, nota: s.nota,
+                           balance: s.razones.balance, base: s.razones.base, desvio: s.razones.desvio, noches: s.razones.noches } : null;
+      } catch (e3) { r.errorSemaforo = String(e3); }
+      try {
+        r.semana = sem ? { n: sem.n, desde: sem.desde, hasta: sem.hasta, carga: sem.carga, talla: tallaDe(sem), nota: sem.nota || "" } : null;
+        r.hecho = cargaSemana(U.lunesDe(dia), dia);
+      } catch (e4) { r.errorCarga = String(e4); }
+      try {
+        var S = [];
+        for (var k = 119; k >= 0; k--) {
+          var iso = U.sumarDias(dia, -k), c = valorDia("ctl", iso), a = valorDia("atl", iso);
+          S.push([iso, (typeof c === "number") ? Math.round(c * 10) / 10 : null, (typeof a === "number") ? Math.round(a * 10) / 10 : null]);
+        }
+        r.forma = S;
+      } catch (e5) { r.errorForma = String(e5); }
+      try { alTerminar(r); } catch (e6) {}
+    }
+    var hecho = false, una = function () { if (hecho) return; hecho = true; dar(); };
+    CacheGrande.alListo(function () {
+      try { if (!Salud.datos) Salud.deCache(); } catch (e) {}
+      var estaba = Salud.estado === "cargando";
+      /* P127: el histórico largo (antes de nov-2025) también, si este aparato lo tiene o lo puede traer; no se espera más del tope */
+      var faltan = 2, pieza = function () { if (--faltan <= 0) una(); };
+      try { if (Historico.datos) pieza(); else Historico.cargar(pieza); } catch (eH) { pieza(); }
+      try { Salud.cargar(false, pieza); } catch (e2) { pieza(); }
+      var n = 0, t = setInterval(function () {
+        if (hecho) { clearInterval(t); return; }
+        if ((estaba && Salud.estado !== "cargando") || ++n > 24) { clearInterval(t); una(); }   /* 12 s como mucho: se contesta con lo que haya */
+      }, 500);
+    });
+  } };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", arrancar);
   else arrancar();
 
