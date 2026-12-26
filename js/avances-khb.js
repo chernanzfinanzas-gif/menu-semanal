@@ -490,6 +490,9 @@
     var hoy = o.hoy || iso(new Date());
     medidas();
     var inicio = r[0].desde, fin = r[r.length - 1].hasta;
+    if (o.todo) {                                              /* P129 (ficha del simulador): desde la primera sesión analizada, aunque sea de un plan anterior */
+      (o.sesiones || []).forEach(function (s) { var d0 = fechaDe(s.inicio); if (s.analisis && !s.analisis.nada && d0 && iso(d0) < inicio) inicio = iso(d0); });
+    }
     var ses = sesionesDelPlan(o.sesiones, inicio);
     /* SIN REFERENCIA DEL PASADO RECIENTE (Carlos, 1-oct-2026): «no compares la
        subida de 2026… fue de sobreesfuerzo y no sé si todo lo que tengo ahora
@@ -502,7 +505,7 @@
     /* la ventana: desde el principio del plan hasta una semana después de hoy,
        con un mínimo de cuatro semanas para que dos puntos no ocupen todo */
     var x0 = msDe(inicio), x1 = Math.max(msDe(hoy) + 7 * DIA, x0 + 28 * DIA);
-    if (x1 > msDe(fin) + DIA) x1 = msDe(fin) + DIA;
+    if (!o.todo && x1 > msDe(fin) + DIA) x1 = msDe(fin) + DIA;   /* P129: para la ficha, la ventana no se corta donde acaba la rampa */
     var dom = [x0, x1];
     var semVis = sem.filter(function (w) { return msDe(w.desde) <= x1; });
 

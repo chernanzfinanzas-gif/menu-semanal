@@ -7784,6 +7784,7 @@
       cuerpo + "</div>" +
       '<button type="button" class="ent-atras abajo" data-volver="1">' + FLECHA + "Volver a Cómo voy</button>";
   }
+  var API_TODO = false;
   function cuerpoAvances(partes) {
     var cuerpo;
     {
@@ -7800,6 +7801,7 @@
         revisiones: (Revisiones.datos && Revisiones.datos.semanas) || null,
         cargasDe: cargasPlanYTotal,
         revisionesEstado: Revisiones.estado,
+        todo: API_TODO,                                        /* P129: sólo lo pone KHB_API.rendimiento */
         plan: P, hoy: U.hoyISO()
       });
     }
@@ -17769,6 +17771,19 @@
             if (d.media) x.med = d.media;                      /* la app dibuja el dato del día fino y su media de N días gruesa */
             if (d.conFranja && d.noches) {                     /* VFC: la serie ya es la media de 7 noches; las noches sueltas van aparte */
               x.med = -1;
+              /* P129 (Carlos: «en la app sale en una banda de valores normales y se ve si el valor medio está dentro»): la franja de lo normal
+                 en él y la media de 7 noches ya clasificada, con la misma cuenta que la ventana de historia de la app (vfcConFranja) */
+              try {
+                var desdeF = U.sumarDias(dia, -800);
+                var frH = vfcConFranja(d.noches({ desde: U.sumarDias(desdeF, -(VFC_VENTANA + 30)), hasta: dia }), desdeF, dia,
+                                       d.campoMedia7 !== undefined ? d.campoMedia7 : null, d.peor);
+                if (frH) {
+                  var r1 = function (p) { return [p.f, Math.round(p.v * 10) / 10]; };
+                  x.fr = { sup: frH.sup.map(r1), inf: frH.inf.map(r1),
+                           pts: frH.puntos.map(function (p) { return [p.f, Math.round(p.v * 10) / 10, p.e]; }),
+                           ley: d.leyFranja || { verde: "en tu rango", naranja: "por fuera", rojo: "lejos de lo tuyo" } };
+                }
+              } catch (eF) {}
               x.r = d.noches({ desde: U.sumarDias(dia, -800), hasta: dia })
                      .filter(function (p) { return p && p.f && typeof p.v === "number" && p.v === p.v; })
                      .map(function (p) { return [p.f, Math.round(p.v * 100) / 100]; });
@@ -17788,12 +17803,29 @@
         r.hecho = cargaSemana(U.lunesDe(dia), dia);
       } catch (e4) { r.errorCarga = String(e4); }
       try {
-        var S = [];
-        for (var k = 119; k >= 0; k--) {
+        var S = [], cfgB = P.semaforo || {};
+        for (var k = 799; k >= 0; k--) {                       /* P129: 800 días, como las demás series; los días de antes del primer dato no viajan */
           var iso = U.sumarDias(dia, -k), c = valorDia("ctl", iso), a = valorDia("atl", iso);
-          S.push([iso, (typeof c === "number") ? Math.round(c * 10) / 10 : null, (typeof a === "number") ? Math.round(a * 10) / 10 : null]);
+          if (!S.length && typeof c !== "number" && typeof a !== "number") continue;
+          var fila = [iso, (typeof c === "number") ? Math.round(c * 10) / 10 : null, (typeof a === "number") ? Math.round(a * 10) / 10 : null];
+          /* P130 (Carlos: «¿el balance puede pintarse con color para advertir de cuando esté próximo al valor malo?»): el color que la
+             regla del semáforo da al balance con el que se acaba ese día —el de la mañana siguiente—, y su normal de 28 días */
+          if (cfgB.activo && cfgB.umbrales) {
+            try {
+              var man = U.sumarDias(iso, 1), bD = balanceDia(man), rD = baseBalance(man);
+              var refB = (cfgB.modo === "relativo") ? ((bD == null || rD == null) ? null : bD - rD) : bD, idB = null;
+              if (refB != null) { for (var q = 0; q < cfgB.umbrales.length; q++) { if (cfgB.umbrales[q].hasta == null || refB <= cfgB.umbrales[q].hasta) { idB = cfgB.umbrales[q].estado; break; } } }
+              fila.push(idB, rD);
+            } catch (eB) {}
+          }
+          S.push(fila);
         }
         r.forma = S;
+        if (cfgB.activo && cfgB.umbrales) {
+          var nomB = {}; Object.keys(cfgB.estados || {}).forEach(function (k2) { nomB[k2] = cfgB.estados[k2].nombre; });
+          r.balance = { modo: cfgB.modo || "", ventana: (cfgB.base && cfgB.base.ventana) || 28, nombres: nomB,
+                        umbrales: cfgB.umbrales.map(function (u2) { return { hasta: u2.hasta, estado: u2.estado }; }) };
+        }
       } catch (e5) { r.errorForma = String(e5); }
       try { alTerminar(r); } catch (e6) {}
     }
@@ -17813,13 +17845,13 @@
   } };
   /* P128 · 26-dic-2026: las gráficas de Mis Avances, para la pestaña «Rendimiento» de la ficha del simulador. Se llama a
      `cuerpoAvances()` —lo mismo que pinta la pestaña— con la grabadora de avances-khb.js puesta, y se devuelve lo grabado. */
-  global.KHB_API.v = 3;
+  global.KHB_API.v = 4;
   global.KHB_API.rendimiento = function (alTerminar) {
     var hecho = false, dar = function () {
       if (hecho) return; hecho = true;
       var r = { v: 1, dia: U.hoyISO(), rodillo: Rodillo.estado, sesiones: ((Rodillo.datos && Rodillo.datos.sesiones) || []).length, tarjetas: [] };
       try {
-        if (global.AvancesKHB && global.AvancesKHB.grabar && Rodillo.datos) r.tarjetas = global.AvancesKHB.grabar(function () { cuerpoAvances(); });
+        if (global.AvancesKHB && global.AvancesKHB.grabar && Rodillo.datos) r.tarjetas = global.AvancesKHB.grabar(function () { API_TODO = true; try { cuerpoAvances(); } finally { API_TODO = false; } });
       } catch (e) { r.error = String(e); }
       try { alTerminar(r); } catch (e2) {}
     };
