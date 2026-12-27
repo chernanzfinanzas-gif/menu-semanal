@@ -3055,6 +3055,66 @@
         } else { escribirEstado(e); }
       }
 
+      /* CADA PLATO, EN SUS FILAS  ·  27-dic-2026, por la noche
+         Carlos: «la receta son dos platos separados que has metido juntos en un
+         solo campo». Esa ficha se cambia en el plan y en las plantillas por SUS
+         FICHAS del catálogo, una por fila: así, si un día no hay cherry, se quita
+         la fila de los gajos y se pone tomate asado, y la despensa descuenta lo
+         que toca.
+         Las calorías no se escalan: las piezas van a ración normal y él ajusta al
+         comer —«si veo que el menú tiene poco añado más guarnición y digo que he
+         comido 1,2 raciones o x gramos»—, que para eso está «¿cuánto comiste?».
+         Las fichas de bloque NO se ocultan: ocultarlas fue el error de la tarde,
+         porque el planificador descarta las ocultas y le vació huecos. */
+      if (!e.config.v_regimen_piezas) {
+        var TOMASP = ["desayuno", "almuerzo", "comida", "merienda", "cena"];
+        var PIEZAS = {
+          menu_solomillo_gajos: ["base_solomillo_freidora", "guar_patata_cherry"],
+          menu_entrecot_panaderas: ["entrecot_plancha", "guar_patatas_panaderas_freidora"],
+          menu_lomo_tomates: ["base_lomo_plancha", "tomates_airfryer"],
+          menu_pechuga_pina: ["base_pechuga_plancha", "guar_pina_dorada"],
+          menu_salmon_tomates: ["salmon_freidora", "tomates_airfryer"],
+          menu_bacalao_setas_panaderas: ["bacalao_lekue_setas_solo", "guar_patatas_panaderas_freidora", "tost_r_cebolla_caram"],
+          menu_albondigas_panaderas: ["albondigas_tomate", "guar_patatas_panaderas_freidora"],
+          menu_risotto_queso_batido: ["risotto_pera_gorgonzola_boletus", "tost_a_batido"],
+          menu_lubina_cachelos: ["lubina_horno_verduras", "guar_cachelos_vapor"],
+          menu_lacon_cachelos: ["lacon_lonchas_pimenton", "guar_cachelos_vapor"],
+          menu_dorada_gajos: ["base_dorada_freidora", "guar_patata_cherry", "base_gambon_ajillo"]
+        };
+        var selfP = this, falta = false, tocados = 0;
+        Object.keys(PIEZAS).forEach(function (k) {
+          PIEZAS[k].forEach(function (pid) { if (!selfP.receta(pid)) falta = true; });
+        });
+        if (!falta) {
+          var abrir = function (lista) {
+            if (!Array.isArray(lista)) return lista;
+            var out = [], cambio = false;
+            lista.forEach(function (x) {
+              var id = (typeof x === "string") ? x : (x && x.id);
+              var ps = PIEZAS[id];
+              if (!ps) { out.push(x); return; }
+              cambio = true;
+              ps.forEach(function (pid) { if (out.indexOf(pid) < 0) out.push(pid); });
+            });
+            if (cambio) tocados++;
+            return out;
+          };
+          Object.keys(e.plan || {}).forEach(function (f) {
+            var dia = e.plan[f];
+            if (!dia || typeof dia !== "object") return;
+            TOMASP.forEach(function (tm) { if (Array.isArray(dia[tm])) dia[tm] = abrir(dia[tm]); });
+          });
+          (e.plantillas || []).forEach(function (pl) {
+            (pl.dias || []).forEach(function (d) {
+              TOMASP.forEach(function (tm) { if (Array.isArray(d[tm])) d[tm] = abrir(d[tm]); });
+            });
+          });
+          e.config.v_regimen_piezas = 1;
+          escribirEstado(e);
+          if (global.console) console.log("Platos del régimen abiertos en filas: " + tocados + " tomas.");
+        }
+      }
+
       if (false && !e.config.v_regimen_montado) {
         var selfR = this;
         var TOMAS = ["desayuno", "almuerzo", "comida", "merienda", "cena"];
