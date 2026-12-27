@@ -103,3 +103,37 @@ salieron sin mirarlas una a una. Por orden de urgencia según el plan:
 cachelos (cena), 2-ene Macarrones con gorgonzola, 3-ene Tortilla de 3 huevos,
 4-ene Ensalada de cherry, 5-ene Cous cous con setas y langostinos, 23-ene Pasta con
 carne picada, y sin planificar la Ensalada de mango y el Secreto glaseado.
+
+## Segunda tanda de pasos rotos (misma v739)
+
+Las 10 que no dejaron prefijo resultaron ser **copias «a ración del plan» de fichas que
+siguen intactas**, con el mismo número de pasos. Emparejadas por el conjunto de
+ingredientes, no por el nombre:
+
+| receta del plan | original del que se copian los pasos |
+|---|---|
+| Caprese (ración y media) | `ensalada_caprese` |
+| Arroz con langostinos y calamares en su tinta | `arroz_langostinos_tinta` |
+| Ensalada de mango con cottage | `ensalada_mango_cottage` |
+| Tortilla francesa de 3 huevos | `tortilla_calabacin` |
+| Macarrones con gorgonzola y pollo | `macarrones_gorgonzola_pera_pollo` |
+| Pasta con carne picada | `pasta_bolonesa` |
+| Ensalada de cherry con pera | `ensalada_cherry_mozzarella` |
+| Cous cous con setas y langostinos | `cous_langostinos_cherry_ajo` |
+| Lacón con cachelos y pimentón | `guar_cachelos_vapor` + un paso de emplatado nuevo |
+
+En cuatro de ellas el texto de los pasos nombra cantidades de la ficha estándar, que son
+menores que las del plato del plan. NO se han tocado esos números: el primer paso avisa
+de que las cantidades buenas son las de la lista de ingredientes.
+
+**Balance: de 19 recetas y 117 pasos rotos quedan 1 y 15** — «Secreto glaseado con
+berenjena glaseada y cherrys asados», que sale de tres piezas (14 + 7 + 2 = 23 pasos) y
+tiene 22, así que no cuadra exacta y no se toca a ciegas. No está planificada.
+
+## De paso, dos cosas vistas
+
+- `guar_zanahoria_miel` se llama «Berenjena glaseada con miel y comino». El identificador
+  dice zanahoria y la ficha, berenjena. No se ha tocado.
+- El arroz con langostinos y calamares del 28-dic lleva **1,36 g de sal por ración**: 0,58
+  de los langostinos cocidos y 0,52 del calamar en tinta de lata. Es el plato más salado
+  de la semana; conviene dejar el resto del día flojo de sal.
