@@ -2997,6 +2997,90 @@
       if (!e.favoritos) e.favoritos = [];
       if (!e.valoraciones) e.valoraciones = {};
       if (!e.sync) e.sync = { sha: null, ultima: null };
+      /* LOS PLATOS DEL RÉGIMEN, EN PIEZAS  ·  27-dic-2026
+         Carlos, viendo la semana en el planificador: «sale solomillo de cerdo en
+         freidora con gajos de patata y cherry... cuando lo que debería salir es
+         solomillo de cerdo en freidora y guarnición 1 gajos de patata y cherry».
+         Tenía razón: el lote del 15-dic escribió esos platos PLANOS —una ficha de
+         bloque con nombre largo— y así no se puede cambiar una guarnición sin
+         reescribir el plato entero.
+         Aquí se convierten en platos montados de verdad. Los factores no son
+         inventados: las fichas planas se hicieron escalando estas mismas piezas,
+         así que salen de dividir las cantidades de la plana entre las de la pieza.
+         Comprobado uno a uno: ocho de los diez quedan a 0-3 kcal de la ficha plana
+         y los otros dos a 4 y 0. Se hace UNA vez; si falta alguna pieza no se
+         marca y se vuelve a intentar al siguiente arranque. */
+      if (!e.config.v_regimen_montado) {
+        var selfR = this;
+        var TOMAS = ["desayuno", "almuerzo", "comida", "merienda", "cena"];
+        var TABLA = [
+          { plano: "menu_solomillo_gajos", p: "base_solomillo_freidora", g: "guar_patata_cherry", x: { p: 1.25, g: 1.6 } },
+          { plano: "menu_entrecot_panaderas", p: "entrecot_plancha", g: "guar_patatas_panaderas_freidora" },
+          { plano: "menu_lomo_tomates", p: "base_lomo_plancha", g: "tomates_airfryer", x: { p: 1.32 } },
+          { plano: "menu_pechuga_pina", p: "base_pechuga_plancha", g: "guar_pina_dorada" },
+          { plano: "menu_salmon_tomates", p: "salmon_freidora", g: "tomates_airfryer" },
+          { plano: "menu_bacalao_setas_panaderas", p: "bacalao_lekue_setas_solo", g: "guar_patatas_panaderas_freidora",
+            g2: "tost_r_cebolla_caram", x: { p: 1.2, g2: 2.67 } },
+          { plano: "menu_albondigas_panaderas", p: "albondigas_tomate", g: "guar_patatas_panaderas_freidora", x: { p: 0.83 } },
+          { plano: "menu_risotto_queso_batido", p: "risotto_pera_gorgonzola_boletus", g: "tost_a_batido", x: { p: 1.14, g: 6.67 } },
+          { plano: "menu_lubina_cachelos", p: "lubina_horno_verduras", g: "guar_cachelos_vapor" },
+          { plano: "menu_dorada_gajos", p: "base_dorada_freidora", g: "guar_patata_cherry",
+            g2: "base_gambon_ajillo", x: { g: 1.9, g2: 0.32 } }
+        ];
+        var montados = [], faltaAlgo = false;
+        TABLA.forEach(function (t) {
+          var D = selfR.receta(t.plano);
+          if (!D || D.montadoYa) return;
+          if (!selfR.receta(t.p) || !selfR.receta(t.g) || (t.g2 && !selfR.receta(t.g2))) { faltaAlgo = true; return; }
+          var nid = selfR.idConjunto(t.p, t.g, t.g2 || null, null, t.x || null);
+          var r = null, k;
+          for (k = 0; k < e.recetas.length; k++) if (e.recetas[k].id === nid) r = e.recetas[k];
+          if (!r) {
+            var cj = { p: t.p, g: t.g };
+            if (t.g2) cj.g2 = t.g2;
+            if (t.x) cj.x = t.x;
+            r = { id: nid, conj: cj, oculta: true, editado: true,
+                  n: "", tipo: [], grupo: "", raciones: 1, min: 0, tools: [], ing: [], pasos: [] };
+            e.recetas.push(r);
+          }
+          selfR.armarConjunto(r, true);
+          if (!r.n) { faltaAlgo = true; return; }
+          /* el plato montado hereda de la ficha plana en qué tomas encaja */
+          if ((D.tipo || []).length) r.tipo = D.tipo.slice();
+          var cambiar = function (lista) {
+            if (!Array.isArray(lista)) return lista;
+            return lista.map(function (x) {
+              if (x === t.plano) return nid;
+              if (x && typeof x === "object" && x.id === t.plano) { x.id = nid; }
+              return x;
+            });
+          };
+          Object.keys(e.plan || {}).forEach(function (f) {
+            var dia = e.plan[f];
+            if (!dia || typeof dia !== "object") return;
+            TOMAS.forEach(function (tm) { if (Array.isArray(dia[tm])) dia[tm] = cambiar(dia[tm]); });
+          });
+          (e.plantillas || []).forEach(function (pl) {
+            (pl.dias || []).forEach(function (d) {
+              TOMAS.forEach(function (tm) { if (Array.isArray(d[tm])) d[tm] = cambiar(d[tm]); });
+            });
+          });
+          /* La ficha plana no se borra —puede estar en días ya congelados— pero
+             sale del recetario para que no la elijas por error. */
+          D.oculta = true;
+          D.montadoYa = nid;
+          D.nota = (D.nota ? D.nota + " " : "") +
+                   "RETIRADA el 27-dic-2026: este plato ahora se monta con sus piezas (" +
+                   t.p + " + " + t.g + (t.g2 ? " + " + t.g2 : "") + "), para poder cambiar una guarnición sin tocar el resto.";
+          montados.push(t.plano);
+        });
+        if (montados.length) {
+          escribirEstado(e);
+          if (global.console) console.log("Platos del régimen convertidos en montados: " + montados.join(", "));
+        }
+        if (!faltaAlgo) { e.config.v_regimen_montado = 1; escribirEstado(e); }
+      }
+
       /* EL CIERRE DEL DÍA: todo día ya pasado se congela aquí. Ver «la foto de
          lo comido» más abajo. Se hace al final, cuando el recetario ya está
          completo, y no guarda: de eso se encarga quien haya llamado. */

@@ -137,3 +137,51 @@ tiene 22, así que no cuadra exacta y no se toca a ciegas. No está planificada.
 - El arroz con langostinos y calamares del 28-dic lleva **1,36 g de sal por ración**: 0,58
   de los langostinos cocidos y 0,52 del calamar en tinta de lata. Es el plato más salado
   de la semana; conviene dejar el resto del día flojo de sal.
+
+---
+
+# v741 · los platos del régimen se convierten solos en montados
+
+Carlos, viendo la semana: «sale solomillo de cerdo en freidora con gajos de patata y
+cherry... cuando lo que debería salir es solomillo de cerdo en freidora y guarnición 1
+gajos de patata y cherry». Tenía razón: arreglar los pasos no cambiaba que siguieran
+siendo fichas PLANAS.
+
+## Los factores no se inventan: se deducen
+
+Las fichas planas del 15-dic se hicieron escalando piezas que siguen existiendo, así que
+el factor sale de **dividir** las cantidades de la plana entre las de la pieza. Resultado
+comprobado plato a plato contra la ficha plana:
+
+| plato | piezas | factores | kcal plana → montada |
+|---|---|---|---|
+| Solomillo con gajos | base_solomillo_freidora + guar_patata_cherry | p×1,25 g×1,6 | 656 → 656 |
+| Entrecot con panaderas | entrecot_plancha + guar_patatas_panaderas_freidora | — | 667 → 667 |
+| Lomo con tomates | base_lomo_plancha + tomates_airfryer | p×1,32 | 659 → 660 |
+| Pechuga con piña | base_pechuga_plancha + guar_pina_dorada | — | 351 → 351 |
+| Salmón con tomates | salmon_freidora + tomates_airfryer | — | 442 → 442 |
+| Bacalao con setas y panaderas | bacalao_lekue_setas_solo + panaderas + **cebolla caramelizada** | p×1,2 g2×2,67 | 646 → 646 |
+| Albóndigas con panaderas | albondigas_tomate + panaderas | p×0,83 | 659 → 659 |
+| Risotto con queso batido | risotto_pera_gorgonzola_boletus + tost_a_batido | p×1,14 g×6,67 | 658 → 661 |
+| Lubina con cachelos | lubina_horno_verduras + guar_cachelos_vapor | — | 444 → 444 |
+| Dorada con gajos | base_dorada_freidora + gajos + **gambón** | g×1,9 g2×0,32 | 661 → 665 |
+
+Dos necesitaban la segunda ranura: al bacalao le faltaban 40 g de cebolla caramelizada y
+a la dorada los 80 g de gambón por ración. Las dos piezas ya existían
+(`tost_r_cebolla_caram` y `base_gambon_ajillo`), no se ha creado ninguna ficha nueva.
+
+## Cómo se aplica
+
+Migración de una sola vez en `reparar()`, marca `v_regimen_montado`. Crea el plato
+montado, lo sustituye en **el plan** (todas las fechas) y en **las plantillas**, y deja la
+ficha plana oculta con `montadoYa` apuntando al montado — no se borra, porque puede estar
+en días ya congelados. Si falta una pieza no se marca y se reintenta al siguiente arranque.
+
+La semilla `datos/plantillas.js` se actualiza también (Régimen A y B a rev 4) para que el
+refresco desde el catálogo no devuelva los ids planos.
+
+## Lo que NO se convierte, y está bien
+
+17 fichas `menu_*` siguen planas: ensaladas, tostas, arroz, pasta, macarrones, tortilla,
+revuelto, caprese. Son platos de una sola preparación: no hay base y guarnición que
+separar. Convertirlas sería inventarse una división que no existe.

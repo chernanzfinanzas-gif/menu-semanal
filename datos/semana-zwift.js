@@ -15,7 +15,7 @@
     "desde": "2026-12-28",
     "hasta": "2027-01-03",
     "generado": "2026-12-27",
-    "total": 374,
+    "total": 369,
     "sesiones": [
       {
         "id": "s15-1",
@@ -173,9 +173,9 @@
       },
       {
         "id": "s15-2",
-        "t": "Carrera Amateur · Guadarrama a Las Dehesas",
-        "min": 85,
-        "pts": 85,
+        "t": "Carrera · Cotos desde Rascafría",
+        "min": 95,
+        "pts": 80,
         "fam": "bici",
         "largo": false,
         "hueco": 2,
@@ -184,8 +184,8 @@
         "w": null,
         "pct": null,
         "persigue": "La carrera de la semana: sustituye a la sesión de intensidad o a la larga, y si llegas a tope a tu umbral te recalibra el FTP.",
-        "pulso": "a tope en los 20 minutos finales: si su pulso llega a 155, calibra",
-        "nota": "Subida larga y tendida: Guadarrama a Las Dehesas (11,5 km, +328 m, 2,9 % de media), unos 38' a tu ritmo, para que los 20' quepan de sobra. Mira el perfil antes de salir: la rampa maxima no esta comprobada; si ves un repecho duro, baja la dificultad. Calienta 10'. Los primeros 15' a 200 W, sin pasarte; los 20' finales, a tope: son los que calibran. Al cruzar la meta, 20-30' suaves. Si fuiste a tope, el FTP sale del 95 % de tus mejores 20'; si no, no baja. Reposo en 52 o mas: a ritmo.",
+        "pulso": "a tope: si el pulso de tu mejor tramo llega a 155, calibra",
+        "nota": "Subida sostenida: Cotos desde Rascafria (6,7 km, +237 m, 3,5 % de media, rampa maxima 6,9 %), unos 27' a tu ritmo. Calienta 10' y corre a tu manera: calibra tu mejor tramo de 10 a 20 minutos, este donde este. Al cruzar la meta sigue rodando suave unos 55': hoy cuentan (carga del dia 80). Si fuiste a tope y sale mas alto, el FTP sube; si no, no baja. Reposo en 52 o mas: a ritmo.",
         "dia": "2026-12-29",
         "corto": "🏁 Carrera"
       },
