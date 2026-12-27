@@ -3371,17 +3371,38 @@
       return out;
     },
 
-    idConjunto: function (pId, gId, sId) {
-      return "conj_" + pId + "__" + gId + (sId ? "__" + sId : "");
+    /* SEGUNDA GUARNICIÓN  ·  27-dic-2026
+       Carlos: «podríamos poner... lubina - guarnición 1 tomate, berenjena y
+       calabacín - guarnición 2 (si es preciso) - cachelos.. y si tengo que gastar
+       unas setas y no tengo cachelos, puedo hacer el cambio». Hasta hoy el plato
+       montado era base + guarnición + salsa, así que las verduras y los cachelos
+       tenían que ir fundidos en una sola ficha y no se podía cambiar uno sin
+       reescribir el otro. La segunda guarnición es OPCIONAL y se porta igual que
+       la primera: pieza caliente que acaba a la vez que las demás.
+       El identificador de los platos que YA existen no cambia —`conj_p__g`—,
+       porque esos están puestos en el plan. */
+    idConjunto: function (pId, gId, g2Id, sId) {
+      return "conj_" + pId + "__" + gId + (g2Id ? "__g2-" + g2Id : "") + (sId ? "__s-" + sId : "");
     },
-    crearConjunto: function (pId, gId, sId) {
+    crearConjunto: function (pId, gId, g2Id, sId) {
       if (!this.receta(pId) || !this.receta(gId)) return null;
+      if (g2Id && !this.receta(g2Id)) return null;
       if (sId && !this.receta(sId)) return null;
-      var id = this.idConjunto(pId, gId, sId);
+      var id = this.idConjunto(pId, gId, g2Id, sId);
       var r = null;
       for (var i = 0; i < this.estado.recetas.length; i++) if (this.estado.recetas[i].id === id) r = this.estado.recetas[i];
+      /* Los platos con aderezo de antes del 27-dic llevan el identificador viejo
+         (`conj_p__g__s`). Si existe uno, se reaprovecha en vez de crear un gemelo
+         escondido con el nombre nuevo. */
+      if (!r && !g2Id && sId) {
+        var idV = "conj_" + pId + "__" + gId + "__" + sId;
+        for (var j = 0; j < this.estado.recetas.length; j++) if (this.estado.recetas[j].id === idV) { r = this.estado.recetas[j]; id = idV; }
+      }
       if (!r) {
-        r = { id: id, conj: sId ? { p: pId, g: gId, s: sId } : { p: pId, g: gId },
+        var cj = { p: pId, g: gId };
+        if (g2Id) cj.g2 = g2Id;
+        if (sId) cj.s = sId;
+        r = { id: id, conj: cj,
               oculta: true, editado: true,
               n: "", tipo: [], grupo: "", raciones: 1, min: 0, tools: [], ing: [], pasos: [] };
         this.estado.recetas.push(r);
@@ -3393,29 +3414,36 @@
     cortoDe: function (r) { return r.corto || String(r.n || "").split(" ")[0]; },
     armarConjunto: function (r, forzar) {
       if (this._armando) return;
-      var P = null, G = null, S = null, i;
+      var P = null, G = null, G2 = null, S = null, i;
       for (i = 0; i < this.estado.recetas.length; i++) {
         var x = this.estado.recetas[i];
         if (x.id === r.conj.p) P = x;
         if (x.id === r.conj.g) G = x;
+        if (r.conj.g2 && x.id === r.conj.g2) G2 = x;
         if (r.conj.s && x.id === r.conj.s) S = x;
       }
       if (!P || !G) return;
+      if (r.conj.g2 && !G2) return;
       if (r.conj.s && !S) return;
-      var clave = r.conj.p + "|" + r.conj.g + (r.conj.s ? "|" + r.conj.s : "");
+      /* La clave de los cuadres a mano se deja IGUAL cuando no hay segunda
+         guarnición, que si no se perderían los que ya están guardados. */
+      var clave = r.conj.p + "|" + r.conj.g + (r.conj.g2 ? "|g2-" + r.conj.g2 : "") +
+                  (r.conj.s ? "|" + r.conj.s : "");
       var cu = (global.DATOS_CUADRES || {})[clave] || null;
+      var deG2 = G2 ? [G2.n, G2.raciones, G2.ing, G2.pasos, G2.trucos, G2.tools] : null;
       var deS = S ? [S.n, S.raciones, S.ing, S.pasos, S.trucos, S.tools] : null;
-      var firma = JSON.stringify([3, P.n, P.raciones, P.ing, P.pasos, P.trucos, P.tipo, P.grupo, P.tools,
-                                  G.n, G.raciones, G.ing, G.pasos, G.trucos, G.tools, deS, cu]);
+      var firma = JSON.stringify([4, P.n, P.raciones, P.ing, P.pasos, P.trucos, P.tipo, P.grupo, P.tools,
+                                  G.n, G.raciones, G.ing, G.pasos, G.trucos, G.tools, deG2, deS, cu]);
       if (!forzar && r._firma === firma) return;
       this._armando = true;
-      try { this._armar(r, P, G, S, cu); } finally { this._armando = false; }
+      try { this._armar(r, P, G, G2, S, cu); } finally { this._armando = false; }
       r._firma = firma;
     },
-    _armar: function (r, P, G, S, cu) {
+    _armar: function (r, P, G, G2, S, cu) {
       var self = this;
-      var PIEZAS = S ? [P, G, S] : [P, G];
-      var cP = this.cortoDe(P), cG = this.cortoDe(G), cS = S ? this.cortoDe(S) : "";
+      var PIEZAS = [P, G]; if (G2) PIEZAS.push(G2); if (S) PIEZAS.push(S);
+      var cP = this.cortoDe(P), cG = this.cortoDe(G),
+          cG2 = G2 ? this.cortoDe(G2) : "", cS = S ? this.cortoDe(S) : "";
       /* INGREDIENTES: por ración de cada una, sumados. El conjunto es de 1 ración
          y la ficha lo escala a los comensales como cualquier plato. */
       var ing = [], pos = {};
@@ -3456,7 +3484,8 @@
         });
         return { antes: antes, reloj: reloj, despues: despues, fin: Math.round(fin * 10) / 10 };
       };
-      var a = partes(P, cP), b = partes(G, cG), c = S ? partes(S, cS) : null;
+      var a = partes(P, cP), b = partes(G, cG), b2 = G2 ? partes(G2, cG2) : null,
+          c = S ? partes(S, cS) : null;
       var ocupa = function (pt, off) {          /* {aparato: [[desde, hasta]]} */
         var o = {};
         pt.reloj.forEach(function (q, k) {
@@ -3478,11 +3507,14 @@
       };
       var NOMBRE = { airfryer: "la freidora", micro: "el microondas", sarten: "la sartén", horno: "el horno", cazuela: "la cazuela" };
       var reloj, fin, nota, sinCuadrar = false;
-      var preparacion = a.antes.concat(b.antes, c ? c.antes : []);
+      var qEs = S ? (G2 ? "Plato, guarniciones y aderezo" : "Plato, guarnición y aderezo")
+                  : (G2 ? "Plato y guarniciones" : "Plato y guarnición");
+      var nomG = "«" + G.n + "»" + (G2 ? " + «" + G2.n + "»" : "");
+      var preparacion = a.antes.concat(b.antes, b2 ? b2.antes : [], c ? c.antes : []);
       if (cu) {
         reloj = cu.pasos;
         fin = cu.min || 0;
-        nota = "Plato" + (S ? ", guarnición y aderezo" : " y guarnición") + ": «" + P.n + "» + «" + G.n + "»" +
+        nota = qEs + ": «" + P.n + "» + " + nomG +
                (S ? " + «" + S.n + "»" : "") + ". Cuadrado a mano y guardado." +
                (cu.nota ? " " + cu.nota : "");
       } else {
@@ -3507,10 +3539,13 @@
         var espS = (S && S.espera) ? Number(S.espera) : 0;
         var cFrio = !!(c && (c.reloj || []).length &&
                        (c.reloj || []).every(function (q) { return !q.ap || q.ap === "no"; }));
-        var E = Math.max(a.fin, b.fin, (c && !cFrio) ? c.fin : 0);
-        var offA = E - a.fin, offB = E - b.fin, offC = c ? (cFrio ? 0 : E - c.fin) : 0;
+        var E = Math.max(a.fin, b.fin, b2 ? b2.fin : 0, (c && !cFrio) ? c.fin : 0);
+        var offA = E - a.fin, offB = E - b.fin, offB2 = b2 ? E - b2.fin : 0,
+            offC = c ? (cFrio ? 0 : E - c.fin) : 0;
         var ap = choca(ocupa(a, offA), ocupa(b, offB));
-        if (!ap && c && !cFrio) ap = choca(ocupa(a, offA), ocupa(c, offC)) || choca(ocupa(b, offB), ocupa(c, offC));
+        if (!ap && b2) ap = choca(ocupa(a, offA), ocupa(b2, offB2)) || choca(ocupa(b, offB), ocupa(b2, offB2));
+        if (!ap && c && !cFrio) ap = choca(ocupa(a, offA), ocupa(c, offC)) || choca(ocupa(b, offB), ocupa(c, offC)) ||
+                                     (b2 ? choca(ocupa(b2, offB2), ocupa(c, offC)) : null);
         if (ap) {
           /* TODO A LA VEZ, AUNQUE CHOQUE  ·  11-nov-2026
              Antes, si dos piezas querían el mismo aparato, se ponían una detrás de
@@ -3526,15 +3561,17 @@
              El aviso nombra SOLO lo que choca de verdad: una salsa en frío no
              enciende nada (Carlos, 11-nov, viendo su contramuslo con piña). */
           sinCuadrar = true;
-          nota = "OJO AL COCINAR: «" + P.n + "» y «" + G.n + "»" + ((S && !cFrio) ? " y «" + S.n + "»" : "") +
+          nota = "OJO AL COCINAR: «" + P.n + "» y «" + G.n + "»" + (G2 ? " y «" + G2.n + "»" : "") +
+                 ((S && !cFrio) ? " y «" + S.n + "»" : "") +
                  " quieren " + (NOMBRE[ap] || ap) +
                  " a la vez. Van en paralelo para que todo salga caliente y junto (" +
                  Math.round(E) + " min). Si no caben, saca primero lo que mejor aguante tapado y dímelo: lo dejo cuadrado y deja de avisar." +
                  (cFrio ? " El aderezo no ocupa aparato: se hace al principio." : "");
         } else {
-          nota = "Plato" + (S ? ", guarnición y aderezo" : " y guarnición") + ": «" + P.n + "» + «" + G.n + "»" +
+          var nCal = 2 + (G2 ? 1 : 0) + ((S && !cFrio) ? 1 : 0);
+          nota = qEs + ": «" + P.n + "» + " + nomG +
                  (S ? " + «" + S.n + "»" : "") + ". Los tiempos los ha cuadrado la app: " +
-                 "empieza el que tarda más y " + ((S && !cFrio) ? "los tres acaban" : "los dos acaban") + " a la vez." +
+                 "empieza el que tarda más y " + (nCal > 2 ? "todas acaban" : "los dos acaban") + " a la vez." +
                  (cFrio ? " El aderezo va el primero, en paralelo, porque no ocupa aparato." : "");
         }
         var desplaza = function (pt, off) {
@@ -3544,6 +3581,7 @@
           });
         };
         var relB = desplaza(b, offB);
+        var relB2 = b2 ? desplaza(b2, offB2) : [];
         var relC = c ? desplaza(c, offC) : [];
         if (relC.length && cFrio) {
           var ultF = relC[relC.length - 1];
@@ -3552,7 +3590,7 @@
           var ultC = relC[relC.length - 1];
           ultC.d = (ultC.d ? ultC.d + " " : "") + "Resérvalo tapado hasta el final.";
         }
-        reloj = desplaza(a, offA).concat(relB, relC);
+        reloj = desplaza(a, offA).concat(relB, relB2, relC);
         reloj.sort(function (x, y) { return x.min - y.min; });   /* estable: a igual minuto, el principal primero */
         /* Con cinco minutos de margen: avisar porque falta uno es ruido. */
         if (cFrio && espS > 0 && (c.fin + espS) > E + 5) {
@@ -3567,24 +3605,27 @@
                             d: "El aderezo va al final y en crudo: calentado pierde.", ap: "no", de: cS });
         fin = E;
       }
-      r.n = P.n + " + " + G.n + (S ? " + " + S.n : "");
+      r.n = P.n + " + " + G.n + (G2 ? " + " + G2.n : "") + (S ? " + " + S.n : "");
       /* NOMBRE CORTO PARA LA TARJETA  ·  11-nov-2026. En el planificador el plato
          montado ocupaba cuatro líneas, porque el conjunto se quedaba con el nombre
          largo de cada pieza: «Cerdo · solomillo a la freidora + Patatas fritas de
          patata fresca en airfryer + Crema de queso azul con queso batido». Cada
          pieza ya tiene su nombre corto, así que la tarjeta usa esos y el largo
          sigue estando al pasar por encima. */
-      r.corto = cP + " + " + cG + (S ? " + " + cS : "");
+      r.corto = cP + " + " + cG + (G2 ? " + " + cG2 : "") + (S ? " + " + cS : "");
       r.tipo = (P.tipo || []).slice();
       r.grupo = P.grupo;
       r.raciones = 1;
-      r.min = Math.round(fin) || Math.max(P.min || 0, G.min || 0, S ? (S.min || 0) : 0);
-      r.tools = S ? union(union(P.tools, G.tools), S.tools) : union(P.tools, G.tools);
-      r.cesta = S ? union(union(P.cesta, G.cesta), S.cesta) : union(P.cesta, G.cesta);
+      r.min = Math.round(fin) || Math.max(P.min || 0, G.min || 0, G2 ? (G2.min || 0) : 0, S ? (S.min || 0) : 0);
+      var tls = union(P.tools, G.tools); if (G2) tls = union(tls, G2.tools); if (S) tls = union(tls, S.tools);
+      var cst = union(P.cesta, G.cesta); if (G2) cst = union(cst, G2.cesta); if (S) cst = union(cst, S.cesta);
+      r.tools = tls;
+      r.cesta = cst;
       r.ing = ing;
-      r.pasos = preparacion.concat(reloj, a.despues, b.despues, c ? c.despues : []);
+      r.pasos = preparacion.concat(reloj, a.despues, b.despues, b2 ? b2.despues : [], c ? c.despues : []);
       r.trucos = (P.trucos || []).map(function (t) { return cP + " · " + t; })
                  .concat((G.trucos || []).map(function (t) { return cG + " · " + t; }),
+                         G2 ? (G2.trucos || []).map(function (t) { return cG2 + " · " + t; }) : [],
                          S ? (S.trucos || []).map(function (t) { return cS + " · " + t; }) : []);
       r.nota = nota;
       r.sinCuadrar = sinCuadrar;
@@ -3598,7 +3639,10 @@
         if (!r.conj) return false;
         self.armarConjunto(r);
         return r.sinCuadrar;
-      }).map(function (r) { return r.conj.p + "|" + r.conj.g; });
+      }).map(function (r) {
+        return r.conj.p + "|" + r.conj.g + (r.conj.g2 ? "|g2-" + r.conj.g2 : "") +
+               (r.conj.s ? "|" + r.conj.s : "");
+      });
     },
     ingrediente: function (id) {
       for (var i = 0; i < this.estado.ingredientes.length; i++) if (this.estado.ingredientes[i].id === id) return this.estado.ingredientes[i];
@@ -4563,6 +4607,12 @@
          Lo segundo se mira COMPARANDO, no por la marca `editado`: si no, un
          ingrediente que corregiste hace meses y que ya absorbí en el catálogo
          seguiría subiendo una copia idéntica para siempre. */
+      function esqConj(c) {
+        var o = { p: c.p, g: c.g };
+        if (c.g2) o.g2 = c.g2;
+        if (c.s) o.s = c.s;
+        return o;
+      }
       function mio(x, dic) {
         if (!x || !x.id) return false;
         var base = dic[x.id];
@@ -4572,11 +4622,16 @@
       return {
         ingredientes: (this.estado.ingredientes || []).filter(function (x) { return mio(x, base.ing); }),
         /* Un plato + guarnición viaja en ESQUELETO: el otro aparato lo rehace
-           con sus dos recetas al abrirlo (`armarConjunto`). Entero pesaría lo
-           que sus dos fichas juntas, y el estado tiene tope. */
+           con sus recetas al abrirlo (`armarConjunto`). Entero pesaría lo que
+           sus fichas juntas, y el estado tiene tope.
+           EL ESQUELETO LLEVA LAS CUATRO PIEZAS (27-dic-2026): antes copiaba solo
+           `p` y `g`, así que un plato con aderezo PERDÍA la salsa al viajar entre
+           el PC y el móvil. Ninguno de los platos montados de hoy lleva salsa, así
+           que nunca llegó a morder; con la segunda guarnición habría pasado igual
+           y esa sí se va a usar. */
         recetas: (this.estado.recetas || []).filter(function (x) { return mio(x, base.rec) && !x.borrada; })
           .map(function (x) {
-            return x.conj ? { id: x.id, conj: { p: x.conj.p, g: x.conj.g }, oculta: true, editado: true,
+            return x.conj ? { id: x.id, conj: esqConj(x.conj), oculta: true, editado: true,
                               n: x.n, tipo: [], grupo: "", raciones: 1, ing: [], pasos: [] } : x;
           })
       };

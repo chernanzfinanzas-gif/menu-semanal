@@ -4466,7 +4466,7 @@ var mont = null;
 function abrirMontador(fecha, toma, ranura, grupo) {
   mont = { fecha: fecha, toma: toma, ranura: ranura, paso: 1,
            grupo: (grupo && grupo.id) || null, fam: (grupo && grupo.tipo) || null,
-           base: null, acomp: null, ader: null, soloEso: false, verTodo: false };
+           base: null, acomp: null, acomp2: null, ader: null, soloEso: false, verTodo: false };
   pintarMontador();
 }
 /* Si el montador viene de un hueco del panel, ese hueco pide una familia: las
@@ -4566,10 +4566,13 @@ function pintarMontador() {
           : mont.paso === 2 ? (mont.base ? (mont.pide === false ? 'Y el relleno, que esta base no pide aderezo'
                                                                 : 'Y ahora el acompañamiento')
                                          : 'Y ahora, ¿con qué lo montas?')
+          : mont.paso === 4 ? 'La segunda guarnición, la que luego puedes cambiar sola'
           : 'Por último, el aderezo';
   var depasos = (mont.base && mont.pide === false) ? 2 : 3;
+  var etiqPaso = mont.paso === 4 ? 'Guarnición 2 · ' + esc(sub)
+                                 : 'Paso ' + mont.paso + ' de ' + depasos + ' · ' + esc(sub);
   var cab = el('div', 'modcab', '<div style="flex:1"><div class="t">' + esc(destino) +
-             '</div><div class="s">Paso ' + mont.paso + ' de ' + depasos + ' · ' + esc(sub) + '</div></div>');
+             '</div><div class="s">' + etiqPaso + '</div></div>');
   var cerrar = el('button', 'mini', EQUIS);
   cerrar.style.cssText = 'width:34px;height:34px;border-radius:9px';
   cerrar.setAttribute('aria-label', 'Cerrar el montador');
@@ -4579,10 +4582,11 @@ function pintarMontador() {
   var lista = el('div', 'modlista');
   var h = '';
   /* lo elegido hasta ahora, siempre visible */
-  if (mont.base || mont.acomp || mont.ader) {
+  if (mont.base || mont.acomp || mont.acomp2 || mont.ader) {
     h += '<div class="mont-resumen nota-peque">' +
       (mont.base ? '<b>' + esc(nombreMont(mont.base)) + '</b>' : '') +
       (mont.acomp ? (mont.base ? ' + ' : '') + '<b>' + esc(nombreMont(mont.acomp)) + '</b>' : '') +
+      (mont.acomp2 ? ' + <b>' + esc(nombreMont(mont.acomp2)) + '</b>' : '') +
       (mont.soloEso ? ' · solo eso' : '') +
       (mont.ader ? ' + <b>' + esc(nombreMont(mont.ader)) + '</b>' : '') + '</div>';
   }
@@ -4625,9 +4629,32 @@ function pintarMontador() {
       h += bs2.length ? listaMont(bs2, 'base')
            : '<div class="vacio">No hay bases escritas.</div>';
     }
+  } else if (mont.paso === 4) {
+    /* SEGUNDA GUARNICIÓN  ·  27-dic-2026. Carlos: «lubina - guarnición 1 tomate,
+       berenjena y calabacín - guarnición 2 (si es preciso) - cachelos.. y si
+       tengo que gastar unas setas y no tengo cachelos, puedo hacer el cambio».
+       Es opcional y por eso vive fuera de los tres pasos: no estorba a quien
+       monta un plato con una sola guarnición. */
+    h += '<p class="instrucciones-compra">Dos guarniciones en vez de una. Cada una sigue siendo su ' +
+         'propia ficha, así que luego puedes cambiar solo esta sin tocar el resto del plato.</p>';
+    if (mont.acomp2) {
+      h += '<button type="button" class="fila-compacta mont-fila" data-mont="acomp2|"><span class="fc-n">' +
+           '<b>Quitar la segunda guarnición</b><small class="nota-peque" style="display:block">' +
+           'Dejar el plato con una sola</small></span></button>';
+    }
+    var yaG = [mont.acomp, mont.acomp2];
+    var ac4 = acompFam(pz.acompana, famDeGrupo(mont.baseGrupo) || mont.fam || null)
+              .filter(function (x) { return yaG.indexOf(x.id) < 0; });
+    h += ac4.length ? listaMont(ac4, 'acomp2')
+         : '<div class="vacio">No queda ninguna otra guarnición que le pegue a esta base.</div>';
   } else {
     h += '<button type="button" class="fila-compacta mont-fila" data-mont="ader|"><span class="fc-n">' +
          '<b>Sin aderezo</b><small class="nota-peque" style="display:block">Así está bien</small></span></button>';
+    if (mont.base && mont.acomp && !mont.acomp2) {
+      h += '<button type="button" class="fila-compacta mont-fila" data-mont="otra|"><span class="fc-n">' +
+           '<b>Añadir otra guarnición</b><small class="nota-peque" style="display:block">' +
+           'Dos guarniciones: luego puedes cambiar una sin tocar la otra</small></span></button>';
+    }
     var ad = aderFam(pz.aderezos, famDeGrupo(mont.baseGrupo) || mont.fam || null);
     h += ad.length ? listaMont(ad, 'ader')
          : '<div class="vacio">Todavía no hay salsas escritas que le peguen a esta base.</div>';
@@ -4643,7 +4670,8 @@ function pintarMontador() {
       (mont.paso > 1 ? '<button type="button" class="btn" data-montatras="1">Atrás</button>' : '') +
       '<button type="button" class="btn principal" data-montfin="1"' +
       ((mont.base || mont.acomp) ? '' : ' disabled') + '>' +
-      (mont.paso === depasos ? 'Montar el plato' : 'Saltar') + '</button></span>';
+      (mont.paso === 4 ? 'Seguir' : mont.paso === depasos ? 'Montar el plato' : 'Saltar') +
+      '</button></span>';
   m.appendChild(pie);
   capa.appendChild(m);
   capa.onclick = function (ev) { if (ev.target === capa) cerrarMontador(); };
@@ -4652,7 +4680,7 @@ function pintarMontador() {
 function cerrarMontaje() {
   var id = null;
   if (mont.base && mont.acomp) {
-    try { id = Almacen.crearConjunto(mont.base, mont.acomp, mont.ader || null); } catch (e) { id = null; }
+    try { id = Almacen.crearConjunto(mont.base, mont.acomp, mont.acomp2 || null, mont.ader || null); } catch (e) { id = null; }
   } else {
     id = mont.base || mont.acomp;
   }
@@ -4711,17 +4739,21 @@ document.addEventListener('click', function (e) {
       if (mont.base && mont.pide === false) { cerrarMontaje(); return; }
       mont.paso = mont.base ? 3 : 2;
     }
+    else if (k === 'acomp2') { mont.acomp2 = id; mont.paso = 3; }
+    else if (k === 'otra') { mont.paso = 4; }
     else if (k === 'solo') { mont.soloEso = true; mont.paso = 3; }
     else if (k === 'ader') { mont.ader = id; cerrarMontaje(); return; }
     pintarMontador(); return;
   }
   if (e.target.closest('[data-monttodo]')) { mont.verTodo = !mont.verTodo; pintarMontador(); return; }
   if (e.target.closest('[data-montatras]')) {
-    if (mont.paso === 3) { mont.ader = null; mont.paso = 2; }
+    if (mont.paso === 4) { mont.paso = 3; }
+    else if (mont.paso === 3) { mont.ader = null; mont.paso = 2; }
     else { mont.base = null; mont.baseGrupo = null; mont.pide = true; mont.acomp = null; mont.soloEso = false; mont.paso = 1; }
     pintarMontador(); return;
   }
   if (e.target.closest('[data-montfin]')) {
+    if (mont.paso === 4) { mont.paso = 3; pintarMontador(); return; }
     var tope = (mont.base && mont.pide === false) ? 2 : 3;
     if (mont.paso < tope) { mont.paso = tope; pintarMontador(); return; }
     cerrarMontaje(); return;
@@ -6617,9 +6649,13 @@ function pintarTodo() {
     /* Un plato + guarnición no se edita: se rehace solo de sus dos recetas.
        Lo que haya que cambiar, se cambia en ellas. */
     if (r.conj) {
-      html += '<p class="nota-peque" style="margin-top:14px">Este plato son dos recetas juntas. ' +
-              'Para cambiar algo, edita «' + esc((Almacen.receta(r.conj.p) || {}).n || "") + '» o «' +
-              esc((Almacen.receta(r.conj.g) || {}).n || "") + '»: el conjunto se pone al día solo.</p>';
+      var pzs = [r.conj.p, r.conj.g, r.conj.g2, r.conj.s].filter(Boolean).map(function (x) {
+        return '«' + esc((Almacen.receta(x) || {}).n || x) + '»';
+      });
+      html += '<p class="nota-peque" style="margin-top:14px">Este plato son ' +
+              (pzs.length > 2 ? pzs.length + ' recetas juntas' : 'dos recetas juntas') + '. ' +
+              'Para cambiar algo, edita ' + pzs.join(', ').replace(/, ([^,]*)$/, ' o $1') +
+              ': el conjunto se pone al día solo.</p>';
       abrirModal(html);
       return;
     }
