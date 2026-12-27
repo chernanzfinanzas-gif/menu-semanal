@@ -2457,7 +2457,7 @@
        Los ids son los mismos que da `idEstable` (`largo`, `rod-1`…), asi que
        el reparto de dias que Carlos ya tenia hecho no se mueve. La fuerza NO
        entra aqui: la sigue poniendo la plantilla, mas abajo. */
-    var SZ = global.SEMANA_ZWIFT;
+    var SZ = semanaZwiftDe(sem.desde);
     if (SZ && SZ.desde === sem.desde && SZ.sesiones && SZ.sesiones.length) {
       SZ.sesiones.forEach(function (x) {
         /* 29-nov-2026 (v696, Carlos: «no ha modificado el plan de la semana que viene»):
@@ -11523,8 +11523,24 @@
     return v || +z.ftp;
   }
 
+  /* 27-dic-2026, v743: datos/semana-zwift.js trae VARIAS semanas (SEMANAS_ZWIFT) y aquí se busca
+     la que se está pintando, no «la del fichero». Antes el fichero traía una sola: al montar la
+     semana siguiente el domingo, la que estaba en curso se quedaba sin sus sesiones —«Carga 0»,
+     todo «sin colocar»— y lo mismo pasaba al volver atrás a cualquier semana ya cerrada. */
+  function semanaZwiftDe(desde) {
+    var L = global.SEMANAS_ZWIFT || [], i;
+    for (i = 0; i < L.length; i++) if (L[i] && L[i].desde === desde) return L[i];
+    var z = global.SEMANA_ZWIFT;
+    return (z && z.desde === desde) ? z : null;
+  }
+  function semanaZwiftDelDia(dia) {
+    var L = global.SEMANAS_ZWIFT || [], i;
+    if (dia) for (i = 0; i < L.length; i++) if (L[i] && L[i].desde <= dia && (!L[i].hasta || dia <= L[i].hasta)) return L[i];
+    return global.SEMANA_ZWIFT;
+  }
+
   function zwiftDeSesion(s, dia) {
-    var SZ = global.SEMANA_ZWIFT;
+    var SZ = semanaZwiftDelDia(dia);
     if (!SZ || !SZ.sesiones || !s) return null;
     if (dia && SZ.desde && (dia < SZ.desde || (SZ.hasta && dia > SZ.hasta))) return null;
     for (var i = 0; i < SZ.sesiones.length; i++) {
@@ -11537,7 +11553,9 @@
 
   function abrirFichaPrevista(sid) {
     var SZ = global.SEMANA_ZWIFT, z = null, i;
-    if (SZ && SZ.sesiones) for (i = 0; i < SZ.sesiones.length; i++) if (SZ.sesiones[i].id === sid) z = SZ.sesiones[i];
+    (global.SEMANAS_ZWIFT || []).concat(SZ ? [SZ] : []).forEach(function (W) {
+      if (!z && W && W.sesiones) for (var k = 0; k < W.sesiones.length; k++) if (W.sesiones[k].id === sid) z = W.sesiones[k];
+    });
     var caja = document.getElementById("modal-caja"), modal = document.getElementById("modal");
     if (!z || !caja || !modal) return;
     var gs = global.GraficoSesion;
