@@ -3010,7 +3010,52 @@
          Comprobado uno a uno: ocho de los diez quedan a 0-3 kcal de la ficha plana
          y los otros dos a 4 y 0. Se hace UNA vez; si falta alguna pieza no se
          marca y se vuelve a intentar al siguiente arranque. */
-      if (!e.config.v_regimen_montado) {
+      /* DESHECHO el 27-dic-2026 por la tarde. Carlos: «no me entiendes... quiero
+         que me presente lacón, otra fila con cachelos y otra fila con la segunda
+         guarnición si es necesario... así si no tengo patatas puedo poner setas
+         como guarnición y descontarlo».
+         Lo que hice fue un plato montado, que en el planificador sigue siendo UNA
+         línea con nombre largo — justo lo contrario de lo que pide. Y además los
+         platos montados son `oculta`, y el planificador filtra las ocultas al
+         copiar una semana (`vivaFicha`), así que le vació huecos del plan y le
+         dijo «5 fichas ya no existen». Se revierte entero. */
+      if (!e.config.v_regimen_desmontado) {
+        var TOMASD = ["desayuno", "almuerzo", "comida", "merienda", "cena"];
+        var vueltos = [];
+        (e.recetas || []).forEach(function (D) {
+          if (!D.montadoYa) return;
+          var nid = D.montadoYa, viejo = D.id;
+          var volver = function (lista) {
+            if (!Array.isArray(lista)) return lista;
+            return lista.map(function (x) {
+              if (x === nid) return viejo;
+              if (x && typeof x === "object" && x.id === nid) { x.id = viejo; }
+              return x;
+            });
+          };
+          Object.keys(e.plan || {}).forEach(function (f) {
+            var dia = e.plan[f];
+            if (!dia || typeof dia !== "object") return;
+            TOMASD.forEach(function (tm) { if (Array.isArray(dia[tm])) dia[tm] = volver(dia[tm]); });
+          });
+          (e.plantillas || []).forEach(function (pl) {
+            (pl.dias || []).forEach(function (d) {
+              TOMASD.forEach(function (tm) { if (Array.isArray(d[tm])) d[tm] = volver(d[tm]); });
+            });
+          });
+          delete D.oculta;
+          delete D.montadoYa;
+          if (D.nota) D.nota = D.nota.replace(/ ?RETIRADA el 27-dic-2026:[^]*$/, "");
+          vueltos.push(viejo);
+        });
+        e.config.v_regimen_desmontado = 1;
+        if (vueltos.length) {
+          escribirEstado(e);
+          if (global.console) console.log("Deshecha la conversión; vuelven las fichas: " + vueltos.join(", "));
+        } else { escribirEstado(e); }
+      }
+
+      if (false && !e.config.v_regimen_montado) {
         var selfR = this;
         var TOMAS = ["desayuno", "almuerzo", "comida", "merienda", "cena"];
         var TABLA = [
