@@ -2711,6 +2711,31 @@ function vaciarSemana(lunes) {
 }
 
 function plantillas() { if (!E.plantillas) E.plantillas = []; return E.plantillas; }
+
+/* LAS PLANTILLAS DEL CATÁLOGO, EN EL MISMO CAJÓN  ·  27-dic-2026
+   Carlos: «¿no habíamos hecho unos menús semanales A y B para hacer siempre lo
+   mismo?». Sí: Semana A/B y Régimen A/B viven en `datos/plantillas.js` y entran
+   en el estado del motor. Pero «Copiar una plantilla» leía SOLO las que guarda
+   el planificador en este aparato (`E.plantillas`), que estaban a cero, así que
+   el cuadro decía «todavía no has guardado ninguna» y las cuatro no había forma
+   de alcanzarlas.
+   Aquí se traen y se traducen a la forma del planificador. La del catálogo trae
+   dos cosas más que la suya no tiene y que importan en el Régimen: el día que se
+   cena FUERA (viernes) y la comida que es para UNO (miércoles). */
+function plantillasCatalogo() {
+  var lis = [];
+  try { var AL = window.Almacen; lis = (AL && AL.estado && AL.estado.plantillas) || []; } catch (e) { lis = []; }
+  return lis.map(function (p) {
+    var dias = (p.dias || []).map(function (d) {
+      var fu = d.fuera || [], cm = d.comensales || {};
+      return { comida: (d.comida || []).slice(), cena: (d.cena || []).slice(),
+               fueraC: fu.indexOf('comida') >= 0, fueraN: fu.indexOf('cena') >= 0,
+               unoC: cm.comida === 1, unoN: cm.cena === 1 };
+    });
+    return { id: 'cat:' + p.id, nombre: p.nombre || p.id, dias: dias, catalogo: true };
+  });
+}
+function plantillasTodas() { return plantillas().concat(plantillasCatalogo()); }
 function platosDePlantilla(p) {
   var n = 0;
   (p.dias || []).forEach(function (d) { n += (d.comida || []).length + (d.cena || []).length; });
@@ -2735,12 +2760,19 @@ function guardarPlantilla(lunes, nombre, idSustituir) {
    es la regla de su app, y la que evita que una plantilla borre una semana
    buena por un botón mal pulsado. */
 function aplicarPlantilla(lunes, id) {
-  var p = plantillas().filter(function (x) { return x.id === id; })[0];
-  var r = { tomas: 0, pasados: 0, perdidas: 0 };
+  var p = plantillasTodas().filter(function (x) { return x.id === id; })[0];
+  var r = { tomas: 0, pasados: 0, perdidas: 0, solo: 0 };
   if (!p) return r;
   fechasDe(lunes).forEach(function (f, i) {
     var src = p.dias[i] || {};
     if (f < HOY) { if ((src.comida || []).length || (src.cena || []).length) r.pasados++; return; }
+    /* «para uno» es una costumbre de la semana, no de una fecha: se marca si no
+       lo estaba ya, y no se quita nunca desde aquí. */
+    if (src.unoC || src.unoN) {
+      if (!E.solo) E.solo = soloNuevo();
+      if (src.unoC && !E.solo.comida[i]) { E.solo.comida[i] = true; r.solo++; }
+      if (src.unoN && !E.solo.cena[i]) { E.solo.cena[i] = true; r.solo++; }
+    }
     var d = dia(f);
     [['comida', 'fueraC'], ['cena', 'fueraN']].forEach(function (x) {
       var tm = x[0];
@@ -2860,7 +2892,7 @@ var API = { grupos: function () { return PL().grupos; }, topeSal: topeSal, topeF
                  estaComido: estaComido, marcarComido: marcarComido, unidades: unidades, paso: paso, cualSemana: cualSemana, tirar: tirar, POR_ID: POR_ID, RECETAS: RECETAS, esGuar: esGuar,
                  valeCC: valeCC, TIPOS: TIPOS, ETIQ: ETIQ, HOY: HOY, refrescarHoy: refrescarHoy, DIAS: DIAS, diaNum: diaNum,
                  mesDe: mesDe,
-                 corregidoEl: corregidoEl, vaciarSemana: vaciarSemana, plantillas: plantillas, platosDePlantilla: platosDePlantilla,
+                 corregidoEl: corregidoEl, vaciarSemana: vaciarSemana, plantillas: plantillas, plantillasTodas: plantillasTodas, platosDePlantilla: platosDePlantilla,
                  guardarPlantilla: guardarPlantilla, aplicarPlantilla: aplicarPlantilla,
                  borrarPlantilla: borrarPlantilla, renombrarPlantilla: renombrarPlantilla,
                  platosPendientes: platosPendientes, recetasDisponibles: recetasDisponibles,
@@ -5848,7 +5880,9 @@ function cerrarHerr() { herr = null; pintarHerr(); }
 function filaPlantilla(p, lunes, modo) {
   var fl = el('div', 'plfila');
   fl.appendChild(el('span', 'n', '<b>' + esc(p.nombre || p.id) + '</b><small>' +
-    P.platosDePlantilla(p) + ' platos · guardada el ' + P.fechaCorta(p.cuando || P.HOY) + '</small>'));
+    P.platosDePlantilla(p) +
+    (p.catalogo ? ' platos · del catálogo'
+                : ' platos · guardada el ' + P.fechaCorta(p.cuando || P.HOY)) + '</small>'));
   if (modo === 'copiar') {
     var bc = el('button', 'btn', 'Copiar aquí');
     bc.onclick = function () {
@@ -5882,7 +5916,7 @@ function filaPlantilla(p, lunes, modo) {
     if (!confirm('¿Borrar la plantilla «' + (p.nombre || p.id) + '»? No se puede deshacer.')) return;
     P.borrarPlantilla(p.id); pintarHerr(); aviso('Plantilla borrada');
   };
-  fl.appendChild(br); fl.appendChild(bb);
+  if (!p.catalogo) { fl.appendChild(br); fl.appendChild(bb); }
   return fl;
 }
 
@@ -5908,7 +5942,9 @@ function pintarHerr() {
   var pie = '';
 
   if (herr.modo === 'copiar' || herr.modo === 'guardar') {
-    var pls = P.plantillas();
+    /* Al guardar solo se listan las tuyas, que son las que se pueden sustituir;
+       al copiar, las tuyas y las del catálogo (27-dic-2026). */
+    var pls = (herr.modo === 'guardar') ? P.plantillas() : P.plantillasTodas();
     if (herr.modo === 'guardar') {
       var caja = el('div', 'nueva-pla');
       var inp = el('input'); inp.type = 'text'; inp.placeholder = 'Nombre de la plantilla…';
@@ -5929,12 +5965,19 @@ function pintarHerr() {
       }
       setTimeout(function () { inp.focus(); }, 20);
     } else if (!pls.length) {
-      lista.appendChild(el('div', 'vacio', 'Todavía no has guardado ninguna plantilla. ' +
+      lista.appendChild(el('div', 'vacio', 'Todavía no hay ninguna plantilla. ' +
         'Monta una semana como te guste y dale a «Guardar como plantilla».'));
     } else {
-      pls.forEach(function (p) { lista.appendChild(filaPlantilla(p, herr.lunes, 'copiar')); });
+      var mias = pls.filter(function (p) { return !p.catalogo; });
+      var cat = pls.filter(function (p) { return !!p.catalogo; });
+      mias.forEach(function (p) { lista.appendChild(filaPlantilla(p, herr.lunes, 'copiar')); });
+      if (cat.length) {
+        if (mias.length) lista.appendChild(el('div', 'gtit', '<span>LAS DEL CATÁLOGO</span><i></i>'));
+        cat.forEach(function (p) { lista.appendChild(filaPlantilla(p, herr.lunes, 'copiar')); });
+      }
     }
-    pie = plural(pls.length, 'plantilla guardada', 'plantillas guardadas');
+    pie = (herr.modo === 'guardar') ? plural(pls.length, 'plantilla guardada', 'plantillas guardadas')
+                                    : plural(pls.length, 'plantilla', 'plantillas');
 
   } else if (herr.modo === 'pendientes') {
     var ps = P.platosPendientes(21), porDia = {}, orden = [];
