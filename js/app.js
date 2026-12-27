@@ -4466,7 +4466,8 @@ var mont = null;
 function abrirMontador(fecha, toma, ranura, grupo) {
   mont = { fecha: fecha, toma: toma, ranura: ranura, paso: 1,
            grupo: (grupo && grupo.id) || null, fam: (grupo && grupo.tipo) || null,
-           base: null, acomp: null, acomp2: null, ader: null, soloEso: false, verTodo: false };
+           base: null, acomp: null, acomp2: null, ader: null, soloEso: false, verTodo: false,
+           fac: { g: 1, g2: 1 } };
   pintarMontador();
 }
 /* Si el montador viene de un hueco del panel, ese hueco pide una familia: las
@@ -4534,6 +4535,24 @@ function piezasMont() {
   try { return Almacen.montables(mont.toma) || { bases: [], acompana: [], aderezos: [] }; }
   catch (e) { return { bases: [], acompana: [], aderezos: [] }; }
 }
+/* CUÁNTO DE ESA GUARNICIÓN  ·  27-dic-2026
+   Las guarniciones del catálogo están escritas a ración normal y los platos del
+   plan de régimen no: la cena de lubina montada con las tres piezas enteras da
+   516 kcal y el tope de la cena es 425-450. Con los cachelos al 60% se queda en
+   439. La pieza no se toca —sigue valiendo igual en los demás platos—; es EL
+   PLATO el que dice cuánto lleva. Sin esto habría que duplicar cada guarnición
+   en versión grande y pequeña. */
+var PCTS = [50, 60, 75, 100, 150];
+function pctDe(cual) {
+  var f = (mont.fac && mont.fac[cual]) || 1;
+  var h = '<span class="mont-pct"> · ';
+  PCTS.forEach(function (v) {
+    var sel = Math.round(f * 100) === v;
+    h += '<button type="button" class="btn peq' + (sel ? ' principal' : '') +
+         '" data-montfac="' + cual + '|' + (v / 100) + '">' + v + '%</button>';
+  });
+  return h + '</span>';
+}
 function nombreMont(id) {
   var r = POR_ID[id] || (MOTOR && Almacen.receta(id));
   return r ? r.n : id;
@@ -4585,8 +4604,8 @@ function pintarMontador() {
   if (mont.base || mont.acomp || mont.acomp2 || mont.ader) {
     h += '<div class="mont-resumen nota-peque">' +
       (mont.base ? '<b>' + esc(nombreMont(mont.base)) + '</b>' : '') +
-      (mont.acomp ? (mont.base ? ' + ' : '') + '<b>' + esc(nombreMont(mont.acomp)) + '</b>' : '') +
-      (mont.acomp2 ? ' + <b>' + esc(nombreMont(mont.acomp2)) + '</b>' : '') +
+      (mont.acomp ? (mont.base ? ' + ' : '') + '<b>' + esc(nombreMont(mont.acomp)) + '</b>' + pctDe('g') : '') +
+      (mont.acomp2 ? ' + <b>' + esc(nombreMont(mont.acomp2)) + '</b>' + pctDe('g2') : '') +
       (mont.soloEso ? ' · solo eso' : '') +
       (mont.ader ? ' + <b>' + esc(nombreMont(mont.ader)) + '</b>' : '') + '</div>';
   }
@@ -4680,7 +4699,12 @@ function pintarMontador() {
 function cerrarMontaje() {
   var id = null;
   if (mont.base && mont.acomp) {
-    try { id = Almacen.crearConjunto(mont.base, mont.acomp, mont.acomp2 || null, mont.ader || null); } catch (e) { id = null; }
+    var fac = null;
+    ['g', 'g2'].forEach(function (k) {
+      var v = (mont.fac && mont.fac[k]) || 1;
+      if (v !== 1) { fac = fac || {}; fac[k] = v; }
+    });
+    try { id = Almacen.crearConjunto(mont.base, mont.acomp, mont.acomp2 || null, mont.ader || null, fac); } catch (e) { id = null; }
   } else {
     id = mont.base || mont.acomp;
   }
@@ -4739,10 +4763,16 @@ document.addEventListener('click', function (e) {
       if (mont.base && mont.pide === false) { cerrarMontaje(); return; }
       mont.paso = mont.base ? 3 : 2;
     }
-    else if (k === 'acomp2') { mont.acomp2 = id; mont.paso = 3; }
+    else if (k === 'acomp2') { mont.acomp2 = id; if (!id) mont.fac.g2 = 1; mont.paso = 3; }
     else if (k === 'otra') { mont.paso = 4; }
     else if (k === 'solo') { mont.soloEso = true; mont.paso = 3; }
     else if (k === 'ader') { mont.ader = id; cerrarMontaje(); return; }
+    pintarMontador(); return;
+  }
+  var bf = e.target.closest && e.target.closest('[data-montfac]');
+  if (bf) {
+    var pf = bf.getAttribute('data-montfac').split('|');
+    mont.fac[pf[0]] = parseFloat(pf[1]) || 1;
     pintarMontador(); return;
   }
   if (e.target.closest('[data-monttodo]')) { mont.verTodo = !mont.verTodo; pintarMontador(); return; }

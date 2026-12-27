@@ -3381,14 +3381,24 @@
        la primera: pieza caliente que acaba a la vez que las demás.
        El identificador de los platos que YA existen no cambia —`conj_p__g`—,
        porque esos están puestos en el plan. */
-    idConjunto: function (pId, gId, g2Id, sId) {
-      return "conj_" + pId + "__" + gId + (g2Id ? "__g2-" + g2Id : "") + (sId ? "__s-" + sId : "");
+    idConjunto: function (pId, gId, g2Id, sId, fac) {
+      /* Las raciones a medida entran en el identificador: el mismo trío de piezas
+         con los cachelos al 60% y al 100% son DOS platos distintos, y si
+         compartieran identificador el segundo se quedaría con las raciones del
+         primero sin avisar. Sin factores el identificador no cambia. */
+      var r = "";
+      ["p", "g", "g2", "s"].forEach(function (k) {
+        var v = fac && Number(fac[k]);
+        if (v && isFinite(v) && v > 0 && v !== 1) r += "-" + k + Math.round(v * 100);
+      });
+      return "conj_" + pId + "__" + gId + (g2Id ? "__g2-" + g2Id : "") + (sId ? "__s-" + sId : "") +
+             (r ? "__r" + r : "");
     },
-    crearConjunto: function (pId, gId, g2Id, sId) {
+    crearConjunto: function (pId, gId, g2Id, sId, fac) {
       if (!this.receta(pId) || !this.receta(gId)) return null;
       if (g2Id && !this.receta(g2Id)) return null;
       if (sId && !this.receta(sId)) return null;
-      var id = this.idConjunto(pId, gId, g2Id, sId);
+      var id = this.idConjunto(pId, gId, g2Id, sId, fac);
       var r = null;
       for (var i = 0; i < this.estado.recetas.length; i++) if (this.estado.recetas[i].id === id) r = this.estado.recetas[i];
       /* Los platos con aderezo de antes del 27-dic llevan el identificador viejo
@@ -3402,6 +3412,7 @@
         var cj = { p: pId, g: gId };
         if (g2Id) cj.g2 = g2Id;
         if (sId) cj.s = sId;
+        if (fac) cj.x = fac;
         r = { id: id, conj: cj,
               oculta: true, editado: true,
               n: "", tipo: [], grupo: "", raciones: 1, min: 0, tools: [], ing: [], pasos: [] };
@@ -3432,7 +3443,8 @@
       var cu = (global.DATOS_CUADRES || {})[clave] || null;
       var deG2 = G2 ? [G2.n, G2.raciones, G2.ing, G2.pasos, G2.trucos, G2.tools] : null;
       var deS = S ? [S.n, S.raciones, S.ing, S.pasos, S.trucos, S.tools] : null;
-      var firma = JSON.stringify([4, P.n, P.raciones, P.ing, P.pasos, P.trucos, P.tipo, P.grupo, P.tools,
+      var firma = JSON.stringify([5, r.conj.x || null,
+                                  P.n, P.raciones, P.ing, P.pasos, P.trucos, P.tipo, P.grupo, P.tools,
                                   G.n, G.raciones, G.ing, G.pasos, G.trucos, G.tools, deG2, deS, cu]);
       if (!forzar && r._firma === firma) return;
       this._armando = true;
@@ -3446,9 +3458,26 @@
           cG2 = G2 ? this.cortoDe(G2) : "", cS = S ? this.cortoDe(S) : "";
       /* INGREDIENTES: por ración de cada una, sumados. El conjunto es de 1 ración
          y la ficha lo escala a los comensales como cualquier plato. */
+      /* CUÁNTO DE CADA PIEZA  ·  27-dic-2026
+         Las piezas del catálogo están escritas a ración normal, y los platos del
+         plan de régimen no: la cena pide 425-450 kcal y la comida 650-670. Montar
+         la cena de lubina con las tres piezas tal cual da 515, y la comida de
+         dorada 391. Antes esto obligaba a escribir el plato entero en una ficha
+         plana —que es justo lo que Carlos no quería, porque así no se puede
+         cambiar una guarnición—, o a duplicar cada guarnición en versión grande y
+         pequeña, que es el doble de fichas que mantener.
+         Con `conj.x` el PLATO dice cuánto lleva de cada pieza: {g2: 0.6} son seis
+         décimos de esa guarnición. La pieza no se toca, así que sigue valiendo
+         igual en los demás platos. Por defecto, 1. */
+      var FAC = r.conj && r.conj.x ? r.conj.x : {};
+      var factorDe = function (C) {
+        var f = C === P ? FAC.p : C === G ? FAC.g : C === G2 ? FAC.g2 : C === S ? FAC.s : 1;
+        f = Number(f);
+        return (isFinite(f) && f > 0) ? f : 1;
+      };
       var ing = [], pos = {};
       PIEZAS.forEach(function (C) {
-        var rc = C.raciones || 1;
+        var rc = (C.raciones || 1) / factorDe(C);
         (C.ing || []).forEach(function (l) {
           var k = l.i + "|" + (l.uso || "");
           var c = Math.round(l.c / rc * 1000) / 1000;
@@ -3627,6 +3656,15 @@
                  .concat((G.trucos || []).map(function (t) { return cG + " · " + t; }),
                          G2 ? (G2.trucos || []).map(function (t) { return cG2 + " · " + t; }) : [],
                          S ? (S.trucos || []).map(function (t) { return cS + " · " + t; }) : []);
+      /* Si alguna pieza no va a ración entera, que se lea en la ficha: el plato
+         dice «tres cuartos de los cachelos» y no hay que adivinarlo. */
+      var dich = [];
+      [[P, cP], [G, cG], [G2, cG2], [S, cS]].forEach(function (par) {
+        if (!par[0]) return;
+        var f = factorDe(par[0]);
+        if (f !== 1) dich.push(par[1] + " al " + Math.round(f * 100) + "%");
+      });
+      if (dich.length) nota += " Raciones a medida: " + dich.join(", ") + ".";
       r.nota = nota;
       r.sinCuadrar = sinCuadrar;
       r.oculta = true;
@@ -4611,6 +4649,7 @@
         var o = { p: c.p, g: c.g };
         if (c.g2) o.g2 = c.g2;
         if (c.s) o.s = c.s;
+        if (c.x) o.x = c.x;
         return o;
       }
       function mio(x, dic) {

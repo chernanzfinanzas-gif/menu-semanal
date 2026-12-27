@@ -920,3 +920,9 @@
 #vista-menu .rec .m .resta{color:var(--verde);font-weight:650}
 #vista-menu .rec .m .resta.pocas{color:var(--ambar)}
 #vista-menu .rec .m .resta.nada{color:var(--tinta-3);font-weight:600}
+
+/* RACIONES A MEDIDA EN EL MONTADOR · 27-dic-2026
+   Los botones de porcentaje van dentro del resumen del montador, que es texto
+   pequeño: sin esto se pegan al nombre de la guarnición y rompen la línea. */
+.mont-pct { display: inline-flex; gap: 4px; flex-wrap: wrap; vertical-align: middle; margin-left: 2px; }
+.mont-pct .btn.peq { padding: 2px 7px; font-size: .78rem; line-height: 1.5; border-radius: 7px; }

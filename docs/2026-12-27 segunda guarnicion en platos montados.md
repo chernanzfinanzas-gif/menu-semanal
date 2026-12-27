@@ -60,3 +60,46 @@ Recortar los platos de pescado del plan de régimen en piezas de verdad: la lubi
 como base (`lubina_espalda` ya lo es), las verduras como guarnición (`parrillada_airfryer`),
 los cachelos como la otra (`guar_cachelos_vapor`) — las tres fichas ya existen. Al hacerlo
 desaparecen de paso los `[object Object]`. Toca tu plan, así que lo decides tú.
+
+---
+
+# Añadido en la v739 · raciones a medida y pasos rotos
+
+## Por qué hizo falta un factor
+
+Montar la cena de lubina con las tres piezas enteras da **516 kcal** y el tope de la
+cena del régimen es 425-450. La comida de dorada montada con sus piezas da **391**, y
+el tope es 650-670. Las piezas del catálogo están escritas a ración normal; los platos
+del plan de régimen, no. Sin resolver esto, componer un plato del régimen obliga a
+escribirlo plano —que es lo que impide cambiar una guarnición— o a duplicar cada
+guarnición en versión grande y pequeña.
+
+**`conj.x`**: el PLATO dice cuánto lleva de cada pieza. `{g2: 0.6}` son seis décimos de
+esa guarnición. La pieza no se toca y sigue valiendo igual en los demás platos.
+- El identificador recoge el factor (`__r-g260`), porque el mismo trío al 60% y al 100%
+  son dos platos distintos; sin eso el segundo heredaría las raciones del primero.
+- Viaja en el esqueleto de sincronización junto a las piezas.
+- La ficha lo dice: «Raciones a medida: Cachelos al 60%».
+- En el montador, cada guarnición elegida trae debajo los botones 50 · 60 · 75 · 100 · 150 %.
+
+Medido: lubina + parrillada + **cachelos al 60% = 439 kcal**, 27,3 g de proteína, 0,28 g
+de sal, dentro del tope de cena. Cambiando los cachelos por setas enteras: **448 kcal** y
+30,5 g de proteína, también dentro. Los 31 platos montados existentes siguen idénticos
+(comprobado dos veces, cero diferencias).
+
+## Los pasos «[object Object]»
+
+El lote del 15-dic aplanó los platos haciendo `texto + paso` sobre los pasos de reloj,
+que son objetos: **19 recetas con 117 pasos ilegibles**. Se reconstruyen desde las piezas
+de origen, que se identifican por el prefijo que quedó en los pasos de texto.
+
+Arregladas 11 (quedan 10 con 60 pasos): lubina del régimen, dorada, entrecot con
+panaderas, lomo con tomates, solomillo con gajos, pechuga con piña, salmón con tomates,
+parrillada con cottage, bacalao con setas, albóndigas con panaderas y risotto.
+
+**Las 10 que quedan no dejaron prefijo**, así que no se puede saber de qué piezas
+salieron sin mirarlas una a una. Por orden de urgencia según el plan:
+28-dic Caprese (cena) y Arroz con langostinos y calamares (comida), 30-dic Lacón con
+cachelos (cena), 2-ene Macarrones con gorgonzola, 3-ene Tortilla de 3 huevos,
+4-ene Ensalada de cherry, 5-ene Cous cous con setas y langostinos, 23-ene Pasta con
+carne picada, y sin planificar la Ensalada de mango y el Secreto glaseado.
