@@ -830,7 +830,7 @@
       }
       if (!e.arreglos["2026-12-15-calculo-nuevo"]) {
         if (!e.config) e.config = {};
-        e.config.devolucionFamilia = { bici: 0.5, sender: 0.5, caminar: 0, fuerza: 0.5, movilidad: 0, otra: 0.5 };
+        e.config.devolucionFamilia = { bici: 1, sender: 1, caminar: 1, fuerza: 1, movilidad: 1, otra: 1 };
         if (!e.perfil) e.perfil = {};
         if (!e.perfil.ajusteDesde) e.perfil.ajusteDesde = "2027-01-04";
         e.arreglos["2026-12-15-calculo-nuevo"] = true;
@@ -3066,6 +3066,30 @@
          comido 1,2 raciones o x gramos»—, que para eso está «¿cuánto comiste?».
          Las fichas de bloque NO se ocultan: ocultarlas fue el error de la tarde,
          porque el planificador descarta las ocultas y le vació huecos. */
+      /* EL EJERCICIO ENTERO, Y EL TOPE EN LA MERIENDA  ·  27-dic-2026
+         Carlos: «suma todas las calorías de ejercicio, lo que se exceda se
+         recupera en las meriendas y almuerzos pero con un límite, no pasar de
+         300 kcal por almuerzo o merienda... pero si un ejercicio hace 600 kcal
+         hay que sumarlas a la necesidad calórica de ese día».
+         Y sobre los paseos: «mete el ejercicio, si se anda se gastan calorías».
+         Por qué se puede contar entero: el solapamiento con el metabolismo de
+         esas horas YA está descontado dos veces antes de llegar aquí —las
+         actividades del reloj entran por `kcal_netas`, y a las estimadas se les
+         resta 1 MET en `kcalDeEntrada`—. El factor por familia del 15-dic venía
+         en realidad de que la báscula no se movía, que es otra cosa y tiene su
+         propio mando: `perfil.ajusteKcal` en la revisión de las 4 semanas.
+         El freno pasa a estar donde él lo ha puesto: la merienda no puede pasar
+         de 300 kcal (3 bloques de 100), así que un día de monte de 1.300 kcal
+         devuelve 300 y el resto se queda como déficit de ese día.
+         Si algún día los cambia a mano, se respetan: esto se hace una vez. */
+      if (!e.config.v_ejercicio_entero) {
+        e.config.devolucionFamilia = { bici: 1, sender: 1, caminar: 1, fuerza: 1, movilidad: 1, otra: 1 };
+        if (e.config.meriendaEscalera) e.config.meriendaEscalera.maxBloques = 3;
+        e.config.v_ejercicio_entero = 1;
+        escribirEstado(e);
+        if (global.console) console.log("Ejercicio al 100 % y merienda con tope de 300 kcal.");
+      }
+
       if (!e.config.v_regimen_piezas) {
         var TOMASP = ["desayuno", "almuerzo", "comida", "merienda", "cena"];
         var PIEZAS = {
@@ -8628,7 +8652,7 @@
        y lo demás devuelven la MITAD; caminar (los paseos) NADA. */
     factorFamilia: function (fam) {
       var t = (this.estado.config || {}).devolucionFamilia;
-      if (!t) t = { bici: 0.5, sender: 0.5, caminar: 0, fuerza: 0.5, movilidad: 0, otra: 0.5 };
+      if (!t) t = { bici: 1, sender: 1, caminar: 1, fuerza: 1, movilidad: 1, otra: 1 };
       var v = t[fam];
       if (typeof v !== "number") v = (typeof t.otra === "number") ? t.otra : 0.5;
       return v;
