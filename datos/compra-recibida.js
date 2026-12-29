@@ -3,11 +3,12 @@
    preparación = 164,51 €. Cuatro líneas de droguería (papel higiénico, colgador de
    WC, papel de cocina y las patatas fritas ultracongeladas) NO entran: no tienen
    ficha ni en ingredientes ni en hogar. */
-window.DATOS_COMPRA_RECIBIDA = {
-  ref: "93206",
+window.COMPRA_RECIBIDA = {
+  ref: "mercadona-93206",
   fecha: "2026-12-29",
-  titulo: "Pedido Mercadona del 29 de diciembre",
-  extra: 8.20,
+  n: "Pedido Mercadona del 29-dic-2026",
+  tienda: "Mercadona",
+  extra: 8.20,          /* coste de preparación. Productos 156,31 € · total 164,51 € */
   lineas: [
     { i: "tomate_triturado_merca", p: 2, e: 1.10 },   /* Tomate triturado Hacendado */
     { i: "nueces", p: 1, e: 2.40 },   /* Nuez natural Hacendado pelada */
