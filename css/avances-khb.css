@@ -168,3 +168,26 @@ details.rev > summary.rev-cab { cursor: pointer; list-style: revert; }
 .av-hecha.av-mes, .av-bok.av-agr { fill: #3a8a6e; }
 .av-l-mes, .av-l-agr { background: #3a8a6e; }
 .av-subgraf { margin: 8px 0 -4px; font-weight: 600; }
+
+/* 29-dic-2026 · Tiempo en zonas de pulso */
+.zp-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12.5px; color: var(--gris, #667a70); }
+.zp-ctl label { display: inline-flex; align-items: center; gap: 5px; }
+.zp-ctl input[type=date] { font: inherit; padding: 4px 6px; border: 1px solid var(--borde, #dfe5e2); border-radius: 7px; background: var(--blanco, #fff); color: inherit; }
+.zp-sep { flex: 1 1 12px; }
+.zp-b { font: inherit; font-weight: 600; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--borde, #dfe5e2); background: var(--blanco, #fff); color: var(--azul, #2f5c8a); cursor: pointer; }
+.zp-b.on { background: var(--azul, #2f5c8a); border-color: var(--azul, #2f5c8a); color: #fff; }
+.zp-tot { margin: 4px 0 8px; font-size: 13px; color: var(--gris, #667a70); }
+.zp-tot b { font-size: 17px; color: var(--azul-hondo, #133253); }
+.zp-fila { display: grid; grid-template-columns: 26px minmax(74px, 150px) minmax(60px, 1fr) 92px 58px; align-items: center; gap: 8px; padding: 3px 0; font-size: 13px; }
+.zp-res .zp-fila { grid-template-columns: minmax(108px, 184px) minmax(60px, 1fr) 92px 58px; }
+.zp-z { font-weight: 700; color: var(--azul-hondo, #133253); }
+.zp-n { color: var(--gris, #667a70); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zp-ng { font-weight: 600; color: var(--azul-hondo, #133253); }
+.zp-barra { height: 12px; border-radius: 6px; background: var(--azul-claro, #eaf0f6); overflow: hidden; }
+.zp-barra i { display: block; height: 100%; border-radius: 6px; min-width: 2px; }
+.zp-t { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zp-p { text-align: right; color: var(--gris, #667a70); font-variant-numeric: tabular-nums; }
+.zp-res { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--borde, #dfe5e2); }
+.zp-c1 { background: #3fb3a0; } .zp-c2 { background: #3fae49; } .zp-c3 { background: #e9c93c; } .zp-c4 { background: #f0983a; }
+.zp-c5 { background: #e0457b; } .zp-c6 { background: #8a52c9; } .zp-c7 { background: #5b6470; }
+@media (max-width: 520px) { .zp-fila { grid-template-columns: 24px minmax(0, 1fr) 84px 50px; } .zp-fila .zp-n { display: none; } .zp-res .zp-fila { grid-template-columns: max-content minmax(30px, 1fr) 84px 50px; } .zp-res .zp-fila .zp-n { display: block; } }

@@ -86,8 +86,25 @@
     return "base";
   }
   var TIPO_ET = { base: "de base", series: "de series", fuerte: "a tope", test: "test" };
+  /* 29-dic-2026 · RODAJE DESPUÉS DE UNA CARRERA. Carlos, el día que subió el FTP a 221 en Cotos y luego rodó dos veces
+     más: «considera solo el rodaje después de dos carreras de hoy, parece que he empeorado el día que mejor lo he
+     hecho». Un rodaje hecho el mismo día DESPUÉS de un esfuerzo duro va con el pulso y las piernas cargados: no se
+     compara con los rodajes de base. Esfuerzo duro = sesión de series, a tope o test, o cualquiera (aunque no tenga
+     análisis, como las carreras) con un bloque de pulso alto (`eftp.bloques`). Lleva `tras: true` y sale de deriva,
+     vatios por pulsación, pulso y cadencia; sigue contando en horas, carga y sesiones. */
+  function esDura(s) {
+    var a = s.analisis, e = s.eftp;
+    if (a && !a.nada && tipoDe(a) !== "base") return true;
+    return !!(e && e.bloques && (e.bloques.length > 0 || e.bloques > 0));   /* `bloques` es una lista de [vatios, pulso] */
+  }
   function sesionesDelPlan(sesiones, inicio) {
-    var out = [];
+    var out = [], duro = {};
+    (sesiones || []).forEach(function (s) {
+      var d = fechaDe(s.inicio);
+      if (!d || !esDura(s)) return;
+      var f = iso(d);
+      if (duro[f] == null || d.getTime() < duro[f]) duro[f] = d.getTime();
+    });
     (sesiones || []).forEach(function (s) {
       var a = s.analisis, d = fechaDe(s.inicio);
       if (!a || a.nada || !d) return;
@@ -97,6 +114,7 @@
       (a.objetivos || []).forEach(function (o) { tot++; if (o.ok) ok++; });
       var tipo = tipoDe(a), ruta = s.ruta ? String(s.ruta).split(" desde ")[0] : "";
       out.push({ f: f, t: d.getTime(), a: a, ok: ok, tot: tot, min: s.min, tipo: tipo, ef: s.eftp || null,
+                 tras: tipo === "base" && duro[f] != null && d.getTime() > duro[f],
                  nombre: tipo === "fuerte" ? "A tope" + (ruta ? " · " + ruta : "")
                        : a.libre ? "Sesión libre" + (ruta ? " · " + ruta : "") : (a.sesion || "Rodillo") });
     });
@@ -345,7 +363,7 @@
 
   function porSemanas(acts, curvas, inicio, factor, nSem, sem2) {
     var i0 = msDe(inicio), out = [];
-    for (var k = 1; k <= nSem; k++) out.push({ k: k, min: 0, n: 0, wp: [], m20: null });
+    for (var k = 1; k <= nSem; k++) out.push({ k: k, min: 0, n: 0, wp: [], dia: {}, m20: null });
     (acts || []).forEach(function (a) {
       if (!esBici(a)) return;
       var f = String(a.fecha || "").slice(0, 10);
@@ -357,11 +375,15 @@
       if (k < 1 || k > nSem) return;
       var s = out[k - 1];
       s.n++; s.min += a.min_mov || 0;
-      if (a.pot_media && a.pulso_med && (a.min_mov || 0) >= 30) s.wp.push(a.pot_media * factor / a.pulso_med);
+      /* 29-dic-2026 (Carlos: «¿y no poner el mejor del día?… ver ese dato cuando he batido en 15 W mi FTP no es muy
+         esclarecedor»): antes entraban todas las de 30 min o más y se cogía la del medio; el día de la carrera de Cotos
+         la carrera (26 min) quedaba fuera y el rodar suelto de después tiraba hacia abajo. Ahora cada DÍA aporta un
+         valor, el mejor de sus actividades de 20 min o más, y la semana es la mediana de sus días. Igual en los dos años. */
+      if (a.pot_media && a.pulso_med && (a.min_mov || 0) >= 20) { var wpA = a.pot_media * factor / a.pulso_med; if (!(s.dia[f] >= wpA)) s.dia[f] = wpA; }
       var c = curvas && a.id && curvas[a.id];
       if (c && c["1200"]) s.m20 = Math.max(s.m20 || 0, c["1200"] * factor);
     });
-    out.forEach(function (s) { s.wppm = mediana(s.wp); s.h = s.min / 60; });
+    out.forEach(function (s) { s.wp = Object.keys(s.dia).map(function (d) { return s.dia[d]; }); s.wppm = mediana(s.wp); s.h = s.min / 60; });
     return out;
   }
 
@@ -469,7 +491,7 @@
       }
     }
     return tarjeta("Tú ahora y tú en " + F.et,
-      "Las dos subidas alineadas por semanas desde su primer día (las de ahora son las semanas del plan, de lunes a domingo). No es para competir con aquel: es para ver si el ritmo de mejora se parece. " +
+      "Las dos subidas alineadas por semanas desde su primer día (las de ahora son las semanas del plan, de lunes a domingo). No es para competir con aquel: es para ver si el ritmo de mejora se parece. Vatios por pulsación: de cada día, su mejor actividad de 20 minutos o más; de la semana, el día del medio. " +
       F.aviso,
       leyenda +
       '<h4 class="av-h4">Vatios por pulsación</h4>' + g1 +
@@ -484,6 +506,129 @@
   }
 
   /* ---------- la pantalla ---------- */
+  /* ============ TIEMPO EN ZONAS DE PULSO  ·  29-dic-2026 ============
+     Carlos, con la pantalla de totales de Intervals delante: «¿podemos pintar el
+     tiempo en zonas de frecuencia cardiaca para saber el dato? Con algo similar a
+     esta captura y selector de fechas».
+     · El dato YA venía: cada actividad de salud.json trae `min_zonas`, los minutos
+       en cada una de las 7 zonas de pulso, contados por Intervals con el umbral
+       que tuviera puesto ese día (161 desde el 29-dic-2026; antes, 164). Aquí no
+       se recalcula nada: se suma.
+     · La fuerza queda fuera, como en Intervals (no es trabajo cardiovascular).
+     · Es la única tarjeta con botones: periodo (esta semana, 4 semanas, este plan,
+       este año, todo, o dos fechas a mano) y qué se cuenta (todo, bici, a pie).
+       Lo elegido se recuerda mientras la app esté abierta.
+     · No pasa por `tarjeta()`: así no viaja a la ficha del simulador, que sólo
+       sabe pintar gráficas. */
+  var ZP = { acts: [], hoy: "", inicio: "", per: "plan", desde: "", hasta: "", tipo: "todo" };
+  var ZP_NOM = ["Recuperación", "Aeróbica", "Tempo", "Bajo el umbral", "Sobre el umbral", "Capacidad aeróbica", "Anaeróbica"];
+  var ZP_PER = [["sem", "Esta semana"], ["4s", "4 semanas"], ["plan", "Este plan"], ["anio", "Este año"], ["todo", "Todo"]];
+  var ZP_TIPO = [["todo", "Todo"], ["bici", "Bici"], ["pie", "A pie"]];
+  function zpDia(a) { return String(a.fecha || "").slice(0, 10); }
+  function zpVale(a) { return a && a.min_zonas && a.min_zonas.length && a.tipo !== "WeightTraining"; }
+  function zpEsBici(a) { return a.rodillo === true || a.tipo === "VirtualRide" || a.tipo === "Ride"; }
+  function zpHM(min) {
+    min = Math.round(min || 0);
+    var h = Math.floor(min / 60), m = min % 60;
+    return h ? h + " h " + dosD(m) + " min" : m + " min";
+  }
+  function zpRango() {
+    var hoy = ZP.hoy, con = ZP.acts.filter(zpVale).map(zpDia).sort(), primero = con[0] || hoy;
+    if (ZP.per === "fechas") {
+      var d = ZP.desde || primero, h = ZP.hasta || hoy;
+      return d <= h ? [d, h] : [h, d];
+    }
+    if (ZP.per === "sem") { var t = new Date(msDe(hoy)); return [iso(new Date(t.getTime() - ((t.getDay() + 6) % 7) * DIA)), hoy]; }
+    if (ZP.per === "4s") return [iso(new Date(msDe(hoy) - 27 * DIA)), hoy];
+    if (ZP.per === "anio") return [hoy.slice(0, 4) + "-01-01", hoy];
+    if (ZP.per === "todo") return [primero, hoy];
+    return [ZP.inicio || primero, hoy];
+  }
+  function zpDentro() {
+    var r = zpRango(), d0 = r[0], d1 = r[1];
+    var acts = ZP.acts.filter(function (a) {
+      if (!zpVale(a)) return false;
+      var f = zpDia(a);
+      if (f < d0 || f > d1) return false;
+      return ZP.tipo === "todo" || (ZP.tipo === "bici") === zpEsBici(a);
+    });
+    var z = [0, 0, 0, 0, 0, 0, 0], tot = 0;
+    acts.forEach(function (a) { for (var i = 0; i < 7; i++) { var v = +a.min_zonas[i] || 0; z[i] += v; tot += v; } });
+    var max = Math.max.apply(null, z) || 1;
+    var pc = function (v) { return tot ? num(v / tot * 100, 1) + " %" : "—"; };
+    var bot = function (lista, attr, sel) {
+      return lista.map(function (b) {
+        return '<button type="button" class="zp-b' + (b[0] === sel ? " on" : "") + '" ' + attr + '="' + b[0] + '">' + b[1] + "</button>";
+      }).join("");
+    };
+    var h = '<div class="zp-ctl">' + bot(ZP_PER, "data-zp-per", ZP.per) + "</div>" +
+      '<div class="zp-ctl"><label>Del <input type="date" data-zp-f="desde" value="' + d0 + '" max="' + ZP.hoy + '"></label>' +
+      '<label>al <input type="date" data-zp-f="hasta" value="' + d1 + '" max="' + ZP.hoy + '"></label>' +
+      '<span class="zp-sep"></span>' + bot(ZP_TIPO, "data-zp-tipo", ZP.tipo) + "</div>";
+    if (!acts.length) return h + '<p class="av-sub">No hay actividades con pulso entre el ' + diaCorto(d0) + " y el " + diaCorto(d1) + ".</p>";
+    h += '<p class="zp-tot"><b>' + zpHM(tot) + "</b> con pulso en " + acts.length + (acts.length === 1 ? " actividad" : " actividades") +
+      " · del " + diaCorto(d0) + (d0.slice(0, 4) !== d1.slice(0, 4) ? " de " + d0.slice(0, 4) : "") + " al " + diaCorto(d1) + (d0.slice(0, 4) !== d1.slice(0, 4) ? " de " + d1.slice(0, 4) : "") + "</p>";
+    h += '<div class="zp-filas">' + z.map(function (v, i) {
+      return '<div class="zp-fila"><span class="zp-z">Z' + (i + 1) + '</span><span class="zp-n">' + ZP_NOM[i] + "</span>" +
+        '<span class="zp-barra"><i class="zp-c' + (i + 1) + '" style="width:' + (v / max * 100).toFixed(1) + '%"></i></span>' +
+        '<span class="zp-t">' + (v ? zpHM(v) : "—") + '</span><span class="zp-p">' + (v ? pc(v) : "") + "</span></div>";
+    }).join("") + "</div>";
+    var g = [["Suave · Z1 y Z2", z[0] + z[1], "zp-c2"], ["Medio · Z3 y Z4", z[2] + z[3], "zp-c4"], ["Fuerte · Z5 o más", z[4] + z[5] + z[6], "zp-c5"]];
+    h += '<div class="zp-res">' + g.map(function (x) {
+      return '<div class="zp-fila"><span class="zp-n zp-ng">' + x[0] + '</span><span class="zp-barra"><i class="' + x[2] + '" style="width:' +
+        (tot ? x[1] / tot * 100 : 0).toFixed(1) + '%"></i></span><span class="zp-t">' + zpHM(x[1]) + '</span><span class="zp-p">' + pc(x[1]) + "</span></div>";
+    }).join("") + "</div>";
+    /* los datos: actividad a actividad si el periodo es corto; por meses si es largo */
+    var largo = (msDe(d1) - msDe(d0)) / DIA > 62, filas;
+    if (largo) {
+      var mes = {};
+      acts.forEach(function (a) { var k = zpDia(a).slice(0, 7); if (!mes[k]) mes[k] = [0, 0, 0, 0, 0, 0, 0]; for (var i = 0; i < 7; i++) mes[k][i] += +a.min_zonas[i] || 0; });
+      filas = Object.keys(mes).sort().reverse().map(function (k) {
+        return [MES[+k.slice(5, 7) - 1] + " " + k.slice(0, 4)].concat(mes[k].map(function (v) { return v ? num(v, 0) : "·"; }));
+      });
+    } else {
+      filas = acts.slice().sort(function (a, b) { return a.fecha < b.fecha ? 1 : -1; }).map(function (a) {
+        return [diaCorto(zpDia(a)) + " · " + esc(String(a.nombre || a.tipo || "").replace(/^Simulador · /, ""))].concat(a.min_zonas.slice(0, 7).map(function (v) { return +v ? num(v, 0) : "·"; }));
+      });
+    }
+    h += tabla([largo ? "Mes (minutos)" : "Actividad (minutos)", "Z1", "Z2", "Z3", "Z4", "Z5", "Z6", "Z7"], filas);
+    return h;
+  }
+  function htmlZonas(o, inicio, hoy) {
+    ZP.acts = o.actividades || []; ZP.hoy = hoy; ZP.inicio = inicio;
+    if (!ZP.acts.some(zpVale)) return "";
+    return '<section class="av-tarjeta"><h3>Tiempo en zonas de pulso</h3>' +
+      '<p class="av-sub">Cuánto rato has pasado en cada zona. Elige el periodo y qué se cuenta.</p>' +
+      '<div class="av-zonas">' + zpDentro() + "</div>" +
+      '<p class="av-pie">Las zonas y sus cortes son los de Intervals, que los cuenta con el umbral de pulso que tuviera puesto cada día. ' +
+      "La fuerza no entra. El pulso tarda en subir: en esfuerzos cortos marca menos zona de la que dicen los vatios.</p></section>";
+  }
+  if (global.document && !global.__zpZonas) {
+    global.__zpZonas = true;
+    var zpPinta = function (el) {
+      var caja = el.closest ? el.closest(".av-zonas") : null;
+      if (!caja) return;
+      var ab = caja.querySelector(".av-datos"), abierta = !!(ab && ab.open);
+      caja.innerHTML = zpDentro();
+      if (abierta) { ab = caja.querySelector(".av-datos"); if (ab) ab.open = true; }
+    };
+    global.document.addEventListener("click", function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest("[data-zp-per],[data-zp-tipo]") : null;
+      if (!b) return;
+      if (b.hasAttribute("data-zp-per")) ZP.per = b.getAttribute("data-zp-per"); else ZP.tipo = b.getAttribute("data-zp-tipo");
+      zpPinta(b);
+    });
+    global.document.addEventListener("change", function (ev) {
+      var i = ev.target;
+      if (!i || !i.getAttribute || !i.getAttribute("data-zp-f") || !/^\d{4}-\d\d-\d\d$/.test(i.value || "")) return;
+      var r = zpRango();
+      ZP.desde = r[0]; ZP.hasta = r[1]; ZP.per = "fechas";
+      ZP[i.getAttribute("data-zp-f")] = i.value;
+      zpPinta(i);
+    });
+  }
+
+
   function html(o) {
     var plan = o.plan || {}, r = plan.rampa || [];
     if (!r.length) return '<p class="nota-peque">No encuentro la rampa del plan (datos/plan.js).</p>';
@@ -517,7 +662,7 @@
     /* 3-dic-2026: y lo mismo las series y las carreras o salidas a tope. Aquí
        sólo entran las de base (rodajes, la larga, la grupeta, la libre suave):
        se compara lo mismo con lo mismo. Lo demás tiene su tarjeta. */
-    var sesZ = ses.filter(function (s) { return s.tipo === "base"; });
+    var sesZ = ses.filter(function (s) { return s.tipo === "base" && !s.tras; });   /* 29-dic-2026: sin los rodajes de después de una carrera */
     var sesF = ses.filter(function (s) { return s.tipo !== "base"; });
     var prim = sesZ[0], ult = sesZ[sesZ.length - 1];
     var horas = ses.reduce(function (t, s) { return t + (s.min || 0); }, 0) / 60;
@@ -609,11 +754,11 @@
                 umbral: { y: 5, et: "5 %" }, semanas: semFondo, fmt: function (v) { return num(v, 1); }, suf: " %", rangoMin: 4, minY: 0 }) +
       tabla(["Sesión", "Deriva", "Pulso 1.ª mitad", "2.ª mitad"],
             sesZ.map(function (s) { return [diaCorto(s.f) + " · " + esc(s.nombre), num(s.a.deriva, 1) + " %", num(s.a.ppm_1, 0), num(s.a.ppm_2, 0)]; })),
-      "Por debajo del 5 % es base aeróbica sólida para esa potencia. Sólo salen los rodajes de base (los de cada día, el largo y la grupeta), sin calentamiento ni vuelta a la calma. " +
+      "Por debajo del 5 % es base aeróbica sólida para esa potencia. Sólo salen los rodajes de base (los de cada día, el largo y la grupeta), sin calentamiento ni vuelta a la calma. Un rodaje hecho el mismo día después de una carrera o de series no entra: va con el pulso cargado. " +
       "Las series, las carreras y las salidas a tope no salen aquí: con vatios que cambian, partir la sesión en dos mitades no mide deriva. Los minutos de rampa tampoco cuentan.");
 
     var gEf = tarjeta("Vatios por pulsación",
-      "Potencia media dividida por el pulso medio del bloque principal: cuánto trabajo saca el corazón de cada latido. Subir es mejorar. Sólo rodajes de base. Ojo: sube también sólo con subir los vatios, y baja al bajarlos; la tarjeta de abajo quita ese efecto.",
+      "Potencia media dividida por el pulso medio del bloque principal: cuánto trabajo saca el corazón de cada latido. Subir es mejorar. Sólo rodajes de base, y no los de después de una carrera el mismo día. Ojo: sube también sólo con subir los vatios, y baja al bajarlos; la tarjeta de abajo quita ese efecto.",
       grafico({ titulo: "Vatios por pulsación", puntos: P("w_ppm"), dom: dom, semanas: semFondo,
                 ref: ref ? { y: ref.wppm, et: ref.et } : null, fmt: function (v) { return num(v, 2); }, rangoMin: 0.2 }) +
       tabla(["Sesión", "W/ppm", "W", "ppm"],
@@ -644,7 +789,7 @@
         cambio(eq1, eqN, 0, " ppm", true) + ".</p>" : "") +
       tabla(["Sesión", "W", "ppm", "W/ppm", "Pulso a " + W_REF + " W"],
             sesZ.map(function (s) { return [diaCorto(s.f) + " · " + esc(s.nombre), num(s.a.w, 0), num(s.a.ppm, 0), num(s.a.w_ppm, 2), num(eq(s), 0)]; })),
-      "Sólo rodajes de base, sin calentamiento ni vuelta a la calma y sin los minutos de rampa. Es una cuenta, no una medida: supone que cada pulsación de más o de menos vale " +
+      "Sólo rodajes de base, sin calentamiento ni vuelta a la calma y sin los minutos de rampa; los de después de una carrera el mismo día no entran. Es una cuenta, no una medida: supone que cada pulsación de más o de menos vale " +
       String(PEND).replace(".", ",") + " W, la misma regla con que se calcula tu FTP.");
 
     /* 5-oct-2026: Carlos quiere recuperar la cadencia y hacerla costumbre (86
@@ -947,8 +1092,9 @@
        Entrenamiento y Gráficas). `o.partes` dice cuáles y en qué orden; sin
        él, todas, como siempre. */
     var PARTES = { cab: cab, aviso: aviso, rev: gRev, fant: gFant, deriva: gDeriva, ef: gEf, pulso: gPulso, cad: gCad,
-                   fuerte: gFuerte, vo2: gVo2, obj: gObj, carga: gCarga, ftp: gFtp };
-    var orden = o.partes || ["cab", "aviso", "rev", "fant", "deriva", "ef", "pulso", "cad", "fuerte", "vo2", "obj", "carga", "ftp"];
+                   fuerte: gFuerte, vo2: gVo2, obj: gObj, carga: gCarga, ftp: gFtp,
+                   zonas: o.partes && o.partes.indexOf("zonas") < 0 ? "" : htmlZonas(o, r[0].desde, hoy) };   /* 29-dic-2026: tiempo en zonas de pulso */
+    var orden = o.partes || ["cab", "aviso", "rev", "fant", "deriva", "ef", "pulso", "cad", "fuerte", "vo2", "obj", "carga", "zonas", "ftp"];
     return '<div class="av">' + orden.map(function (k) { return PARTES[k] || ""; }).join("") + "</div>";
   }
 

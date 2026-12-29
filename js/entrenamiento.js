@@ -12990,7 +12990,7 @@
         }
       }
       if (cvTab === "graficas" && window.AvancesKHB && Rodillo.datos) {
-        h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + /* 16-dic-2026 (Carlos: «¿y esas gráficas no estarían más visibles en Gráficas también?»): las de series, carreras y días a tope, además de en el Plan */ cuerpoAvances(["cab", "aviso", "fant", "deriva", "ef", "pulso", "cad", "fuerte", "vo2", "ftp"]) + "</div>";
+        h += '<h3 class="cv-mas">La bici, sesión a sesión</h3><div class="tarjeta">' + /* 16-dic-2026 (Carlos: «¿y esas gráficas no estarían más visibles en Gráficas también?»): las de series, carreras y días a tope, además de en el Plan */ cuerpoAvances(["cab", "aviso", "fant", "deriva", "ef", "pulso", "cad", "fuerte", "vo2", /* 29-dic-2026: tiempo en zonas de pulso */ "zonas", "ftp"]) + "</div>";
       }
       return h;
     } catch (e) {
@@ -17871,6 +17871,17 @@
       try {
         if (global.AvancesKHB && global.AvancesKHB.grabar && Rodillo.datos) r.tarjetas = global.AvancesKHB.grabar(function () { API_TODO = true; try { cuerpoAvances(); } finally { API_TODO = false; } });
       } catch (e) { r.error = String(e); }
+      /* 29-dic-2026 (Carlos: «dame lo que tenga que tener el chat del simulador para añadirlo allí»): el tiempo en zonas de
+         pulso, actividad a actividad, para que la ficha del simulador pinte su tarjeta con su propio selector de fechas.
+         Son los `min_zonas` de salud.json tal cual (los cuenta Intervals); la fuerza no entra. */
+      try {
+        var rampaZ = (window.DATOS_PLAN && window.DATOS_PLAN.rampa) || [];
+        r.zonas = { v: 1, nombres: ["Recuperación", "Aeróbica", "Tempo", "Bajo el umbral", "Sobre el umbral", "Capacidad aeróbica", "Anaeróbica"],
+          plan: rampaZ.length ? rampaZ[0].desde : null,
+          acts: ((Salud.datos && Salud.datos.actividades) || []).filter(function (a) { return a && a.min_zonas && a.min_zonas.length && a.tipo !== "WeightTraining"; })
+            .map(function (a) { return { f: String(a.fecha || "").slice(0, 10), bici: a.rodillo === true || a.tipo === "VirtualRide" || a.tipo === "Ride",
+                                         n: String(a.nombre || a.tipo || ""), z: a.min_zonas.slice(0, 7).map(function (v) { return +v || 0; }) }; }) };
+      } catch (eZ) { r.errorZonas = String(eZ); }
       try { alTerminar(r); } catch (e2) {}
     };
     CacheGrande.alListo(function () {
