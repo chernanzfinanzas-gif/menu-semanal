@@ -530,7 +530,7 @@
       "desde": "2026-12-28",
       "hasta": "2027-01-03",
       "generado": "2026-12-29",
-      "total": 363,
+      "total": 342,
       "sesiones": [
         {
           "id": "s15-1",
@@ -738,7 +738,7 @@
           "id": "s15-3",
           "t": "Largo variado",
           "min": 150,
-          "pts": 114,
+          "pts": 100,
           "fam": "bici",
           "largo": true,
           "hueco": 3,
@@ -892,7 +892,7 @@
           "id": "s15-4",
           "t": "Rodaje extra",
           "min": 90,
-          "pts": 60,
+          "pts": 53,
           "fam": "bici",
           "largo": false,
           "hueco": 4,
