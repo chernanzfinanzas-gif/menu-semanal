@@ -3821,6 +3821,7 @@
     return !suyo || !esta || esta.indexOf(suyo) >= 0 || suyo.indexOf(esta) >= 0;
   }
 
+  var CUBRE_DESDE = "2026-12-30", CUBRE_MARGEN = 0.9;
   function emparejaDia(iso, ss) {
     if (!ss) ss = ssDe(iso);
     var act = fusionadas(iso), porSesion = {}, usado = {}, pares = [];
@@ -3860,7 +3861,30 @@
       porSesion[p.i] = p.j;
       usado[p.j] = true;
     });
-    return { act: act, porSesion: porSesion, usado: usado };
+    /* 30-dic-2026 · UNA SALIDA LARGA PUEDE CUBRIR DOS SESIONES DEL MISMO DÍA.
+       Carlos tenía el miércoles «Largo variado 150'» y «Rodaje extra 90'» y, en vez de dos sesiones, rodó una sola vez
+       231 minutos hasta completar la carga: «ha aplicado los 231 minutos al entrenamiento de 2 horas y media y no da
+       como hecho el de 90 minutos, por lo tanto las calorías de ese suman a las necesidades calóricas».
+       Si una sesión se queda sin actividad y la actividad que ya cubre a otra del mismo día duró lo bastante para las
+       dos (los minutos de las sesiones que cubre no pasan de lo rodado más un 10 %), también la cubre. No cambia la
+       carga —se cuenta por actividad, no por sesión—; sólo deja de dar por pendiente lo que ya está hecho.
+       La fuerza y la movilidad no entran. Sólo desde el 30-dic: las semanas cerradas se quedan como se juzgaron.
+       La misma regla, para las calorías del menú, está en almacen.js (`entrenoDelDia`). */
+    var comparte = {};
+    if (iso >= CUBRE_DESDE) {
+      var minDe = {};
+      Object.keys(porSesion).forEach(function (k) { var jj = porSesion[k]; minDe[jj] = (minDe[jj] || 0) + (ss[k].min || 0); });
+      pares.forEach(function (p) {
+        if (porSesion[p.i] !== undefined || !usado[p.j]) return;
+        var a = act[p.j], sx = ss[p.i];
+        if (FAM_SIN_CARGA[a.fam] || !(sx.min > 0)) return;
+        if ((minDe[p.j] || 0) + sx.min > (a.min || 0) / CUBRE_MARGEN) return;
+        porSesion[p.i] = p.j;
+        minDe[p.j] = (minDe[p.j] || 0) + sx.min;
+        comparte[p.i] = true;
+      });
+    }
+    return { act: act, porSesion: porSesion, usado: usado, comparte: comparte };
   }
 
   /* LOS CUATRO NÚMEROS DEL DÍA.
@@ -15397,10 +15421,14 @@
            de calorías al menú»). Sí las contaba —dos actividades de la misma familia con menos de una hora entre ellas son
            UNA para el plan, y su carga se suma—, pero la línea sólo nombraba la primera y parecía que la otra faltaba. */
         var variasA = reloj.trozos > 1 && reloj.nombres && reloj.nombres.length > 1;
-        ayuda = "El reloj midió " + Math.round(reloj.min) + " min " +
+        /* 30-dic-2026: una salida larga que cubre dos sesiones del día se dice en la segunda, para que no parezca un error */
+        var empC = emparejaDia(dia, ses), compartida = !!(empC.comparte && empC.comparte[i]);
+        ayuda = compartida
+          ? "Cubierta por la misma salida de " + Math.round(reloj.min) + " min («" + reloj.nombre + "»), que dio para las dos sesiones de hoy. Su carga se cuenta una sola vez."
+          : "El reloj midió " + Math.round(reloj.min) + " min " +
           (variasA ? "en " + reloj.trozos + " actividades seguidas («" + reloj.nombres.join("» y «") + "»): cuentan juntas como esta sesión."
-                   : "de «" + reloj.nombre + "».") +
-          " Si no la hiciste, desmárcala y se queda desmarcada.";
+                   : "de «" + reloj.nombre + "».");
+        ayuda += " Si no la hiciste, desmárcala y se queda desmarcada.";
       } else if (v === "no") {
         ayuda = "La has marcado como no hecha.";
       } else if (v === true) {

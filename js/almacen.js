@@ -8542,10 +8542,32 @@
          kcal/min (6,9 contra 4,9): esto es sólo qué tapa qué.
          OJO: se publicó el 24-oct sólo desde el buzón y el 26-oct lo pisó un
          almacen.js hecho desde esta copia. Los arreglos van SIEMPRE aquí. */
-      function tapaDe(fam) {
-        if (tapas[fam] > 0) { tapas[fam]--; return true; }
-        var hermana = (fam === "sender") ? "caminar" : (fam === "caminar" ? "sender" : null);
-        if (hermana && tapas[hermana] > 0) { tapas[hermana]--; return true; }
+      /* UNA SALIDA LARGA TAPA VARIAS PREVISIONES  ·  30-dic-2026
+         Carlos tenía dos sesiones de bici el mismo día (150' y 90') y las hizo en una sola salida de 231 minutos: «no da
+         como hecho el de 90 minutos, por lo tanto las calorías de ese suman a las necesidades calóricas». Cada salida real
+         tapaba UNA previsión, así que la segunda se quedaba «del plan» y sus kilocalorías se sumaban encima de las reales.
+         Ahora, cuando ya no quedan salidas sin usar, la previsión se tapa igual si cabe en el tiempo: los minutos de las
+         previsiones tapadas de esa familia no pasan de lo que duró lo real más un 10 %. La misma regla, para dar la
+         sesión por hecha en El Plan, está en entrenamiento.js (`emparejaDia`). */
+      var minReal = {}, minTapado = {};
+      reales.forEach(function (r) { minReal[r.fam] = (minReal[r.fam] || 0) + (r.min || 0); });
+      guardadas.forEach(function (x) {
+        if (x.fuente !== "garmin") return;
+        var fg = self.famDeActividad(x.a);
+        minReal[fg] = (minReal[fg] || 0) + (x.min || 0);
+      });
+      function tapaDe(fam, min) {
+        var usada = null;
+        if (tapas[fam] > 0) { tapas[fam]--; usada = fam; }
+        else {
+          var hermana = (fam === "sender") ? "caminar" : (fam === "caminar" ? "sender" : null);
+          if (hermana && tapas[hermana] > 0) { tapas[hermana]--; usada = hermana; }
+        }
+        if (usada) { minTapado[usada] = (minTapado[usada] || 0) + (min || 0); return true; }
+        if (min > 0 && minReal[fam] > 0 && minTapado[fam] != null && minTapado[fam] + min <= minReal[fam] / 0.9) {
+          minTapado[fam] += min;
+          return true;
+        }
         return false;
       }
 
@@ -8580,7 +8602,7 @@
         var esPlanificada = !esReloj && (x.ref === "estandar" || x.ref === "ruta") && !x.confirmada;
         var tapada = false;
         if (!esReloj) {
-          tapada = tapaDe(f);
+          tapada = tapaDe(f, x.min || 0);
         }
         out.push({ x: x, idx: idx, n: self.nombreDeEntrada(x), min: x.min || 0,
                    kcal: Math.round(self.kcalDeEntrada(x)), fam: f,
@@ -8594,7 +8616,7 @@
       if (pu) {
         (pu.previsto(fecha) || []).forEach(function (sx) {
           if (!sx.kcal) return;
-          var tapada = tapaDe(sx.fam);
+          var tapada = tapaDe(sx.fam, sx.min || 0);
           out.push({ n: sx.t, min: sx.min, kcal: sx.kcal, fam: sx.fam,
                      clase: "previsto", tapada: tapada,
                      caducada: !tapada && pasado });
